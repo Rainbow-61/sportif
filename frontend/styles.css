@@ -458,11 +458,6 @@ textarea {
   font-size: 0.82rem;
   letter-spacing: 0.06em;
   text-transform: uppercase;
-}
-
-.process-btn:hover:not(:disabled) {
-  background: var(--ink);
-  color: var(--paper);
 }.back-link {
   color: var(--ink);
   text-decoration: none;
@@ -1599,10 +1594,6 @@ textarea {
   color: var(--muted);
 }
 
-.form-message:not(:empty) {
-  display: block;
-}
-
 .login-footer {
   margin-top: 2rem;
   padding-top: 1.5rem;
@@ -1632,10 +1623,6 @@ textarea {
   font-family: var(--font-display);
   background: var(--paper-warm);
   color: var(--ink);
-}
-
-.full-width {
-  grid-column: 1 / -1;
 }
 
 /* Gene index slips (on profile page) */
@@ -1984,30 +1971,12 @@ html, body { max-width: 100%; overflow-x: clip; }.dashboard-grid > * { min-width
   .home-shell .muscle-map-hint { max-width: 100%; overflow-wrap: anywhere; }
 }
 
-.star {
-  color: var(--muted);
-  display: inline-block;
-}
-
-.star.filled {
-  color: var(--gulf-orange);
-}
-
 .detail-header {
   margin-bottom: 32px;
   display: flex;
   align-items: baseline;
   justify-content: space-between;
   gap: 20px;
-}
-
-.star.large {
-  font-size: 1.8rem;
-  color: var(--muted);
-}
-
-.star.large.filled {
-  color: var(--gulf-orange);
 }
 
 .section-title {
