@@ -446,10 +446,12 @@ textarea {
   margin-inline: 0.08em;
 }
 
-/* 位点列表（genes.html「与训练相关的位点」）里紧跟基因名的 rsID：
-   基因名斜体后靠着它太挤，这里显式留出间距，不依赖单个空格的宽度。 */
+/* 位点列表（genes.html「与训练相关的位点」）里紧跟基因名的 rsID。
+   基因名是 16px 粗体斜体、rsID 是 12px 淡色，两者贴在一起会糊成一团 ——
+   这里显式留出间距（用 rem 而不是 em：em 会跟着 rsID 自己的小字号缩水，不好调）。
+   想更松/更紧就改这一个数。 */
 .locus-rsid {
-  margin-left: 0.5em;
+  margin-left: 0.75rem;
   font-size: 0.75rem;
   color: var(--muted);
 }
