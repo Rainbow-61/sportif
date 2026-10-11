@@ -329,6 +329,11 @@ const translations = {
 
 // ─── Language ───
 //
+// 词条分两层：
+//   ① 公共层：下面的 `translations`（导航、登录、通用词）；
+//   ② 页面层：`i18n/<page>.js` 在加载时挂到 `window.SPORTIF_I18N_PAGE`，结构 { key: { zh, en } }。
+// 页面层优先，命中不了再回落公共层，最后原样返回 key（漏配会直接显示出来，便于发现）。
+//
 // ⚠️ initLanguage() 是 DOMContentLoaded 里第一个被调用的函数，也是 setLanguage() 的唯一入口。
 // 它曾经被"清理死代码"的脚本连带删掉（当时它恰好夹在 translations 对象和 function t 之间），
 // 结果整个 DOMContentLoaded 处理函数在这一行抛 ReferenceError 中断：
@@ -338,9 +343,23 @@ function initLanguage() {
   setLanguage(localStorage.getItem('sportif-lang') || DEFAULT_LANG);
 }
 
+/** 当前语言（zh / en）。 */
+function currentLang() {
+  return localStorage.getItem('sportif-lang') || DEFAULT_LANG;
+}
+
+/** 查词：页面词典 → 公共词典（当前语言）→ 公共词典（en）→ null。 */
+function lookupText(key, lang) {
+  const page = (window.SPORTIF_I18N_PAGE || {})[key];
+  if (page && (page.zh || page.en)) {
+    return page[lang] || page.zh || page.en;
+  }
+  return translations[lang]?.[key] ?? translations.en?.[key] ?? null;
+}
+
 function t(key, params = {}) {
-  const lang = localStorage.getItem('sportif-lang') || DEFAULT_LANG;
-  const template = translations[lang]?.[key] ?? translations.en?.[key] ?? key;
+  const lang = currentLang();
+  const template = lookupText(key, lang) ?? key;
   return Object.entries(params).reduce(
     (text, [name, value]) => text.replaceAll(`{${name}}`, String(value)),
     template
@@ -369,8 +388,13 @@ function setLanguage(lang) {
 // Update all i18n text on page
 function updateI18n() {
   document.querySelectorAll('[data-i18n]').forEach((el) => {
-    const key = el.getAttribute('data-i18n');
-    el.textContent = t(key);
+    el.textContent = t(el.getAttribute('data-i18n'));
+  });
+
+  // 少数词条本身带标记（如 my_professional_feature_1 里的 <strong>）。
+  // 只有显式写了 data-i18n-html 的元素走 innerHTML，普通文案一律 textContent（不引入注入面）。
+  document.querySelectorAll('[data-i18n-html]').forEach((el) => {
+    el.innerHTML = t(el.getAttribute('data-i18n-html'));
   });
 
   ['title', 'aria-label', 'placeholder'].forEach((attribute) => {
@@ -378,6 +402,8 @@ function updateI18n() {
       el.setAttribute(attribute, t(el.getAttribute(`data-i18n-${attribute}`)));
     });
   });
+
+  if (typeof emphasizeGeneNames === 'function') emphasizeGeneNames(document.body);
 }
 
 const pageI18nBindings = {
@@ -477,3 +503,104 @@ document.addEventListener('DOMContentLoaded', () => {
     return entry ? entry[lang] : levelName;
   };
 });
+
+// ─── 基因名称斜体 ───
+//
+// 产品要求：**所有**基因名称（MYBPC3、ACTN3…）一律斜体显示。
+// 基因名会出现在很多地方：基因页/详情页的卡片、体质画像悬停卡片、计划页"科学依据"，
+// 还有后端返回的规则解释与证据文本（`explanation` / `evidence_note` / `training_impact`），
+// 靠"在每个模板里手写 <em>"必然漏。所以做成**渲染后统一处理**：
+//   · 词表来自现役面板的 29 个基因符号（+/backend/gene_panel_v3.json 对齐）；
+//   · 只改文本节点，且绝不进入 <script>/<style>/<textarea>、也不重复包裹已处理过的节点；
+//   · MutationObserver 监听后续动态渲染（防抖，且不会自激）。
+// tests/gene-name-italic.test.mjs 守住这条链路。
+const GENE_SYMBOLS = [
+  'ACE', 'ACTN3', 'ADRB2', 'ADRB3', 'AMPD1', 'CHST3', 'COL12A1', 'COL1A1', 'COL5A1',
+  'CRP', 'FTO', 'GDF5', 'HIF1A', 'IGF1', 'IL6', 'KCNQ1', 'LMNA', 'MMP3', 'MYBPC3',
+  'NAT2', 'PAPSS2', 'PPARA', 'PPARD', 'PPARG', 'PPARGC1A', 'SMOC1', 'SOD2', 'TNF', 'VEGFA',
+];
+const GENE_NAME_CLASS = 'gene-name';
+// 词表里没有的基因符号（例如报告里出现的面板外基因）也可以显式标注
+const GENE_NAME_SELECTOR = `.${GENE_NAME_CLASS}`;
+
+function geneSymbolPattern(flags = '') {
+  return new RegExp(`\\b(?:${GENE_SYMBOLS.join('|')})\\b`, flags);
+}
+
+/** split() 需要捕获组才会把匹配项留在结果里。 */
+function geneSymbolSplitPattern() {
+  return new RegExp(`\\b(${GENE_SYMBOLS.join('|')})\\b`, 'g');
+}
+
+function shouldSkipTextNode(node) {
+  const parent = node.parentNode;
+  if (!parent) return true;
+  const tag = (parent.nodeName || '').toUpperCase();
+  if (tag === 'SCRIPT' || tag === 'STYLE' || tag === 'TEXTAREA' || tag === 'TITLE') return true;
+  return !!(parent.closest && parent.closest(GENE_NAME_SELECTOR));
+}
+
+/** 把 root 子树里出现的基因符号包成 <em class="gene-name">，返回包裹数量。 */
+function emphasizeGeneNames(root) {
+  if (!root) return 0;
+  if (typeof document.createTreeWalker !== 'function' || typeof NodeFilter === 'undefined') return 0;
+
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null);
+  const targets = [];
+  let node = walker.nextNode();
+  while (node) {
+    const text = node.nodeValue || '';
+    if (geneSymbolPattern().test(text) && !shouldSkipTextNode(node)) targets.push(node);
+    node = walker.nextNode();
+  }
+
+  let wrapped = 0;
+  for (const target of targets) {
+    const parts = target.nodeValue.split(geneSymbolSplitPattern());
+    if (parts.length < 2) continue;
+    const fragment = document.createDocumentFragment();
+    for (const part of parts) {
+      if (!part) continue;
+      if (geneSymbolPattern().test(part)) {
+        const em = document.createElement('em');
+        em.className = GENE_NAME_CLASS;
+        em.textContent = part;
+        fragment.appendChild(em);
+        wrapped += 1;
+      } else {
+        fragment.appendChild(document.createTextNode(part));
+      }
+    }
+    target.parentNode.replaceChild(fragment, target);
+  }
+  return wrapped;
+}
+
+let geneEmphasisQueued = false;
+function queueGeneEmphasis() {
+  if (geneEmphasisQueued) return;
+  geneEmphasisQueued = true;
+  const run = () => {
+    geneEmphasisQueued = false;
+    emphasizeGeneNames(document.body);
+  };
+  if (typeof requestAnimationFrame === 'function') requestAnimationFrame(run);
+  else setTimeout(run, 0);
+}
+
+window.emphasizeGeneNames = emphasizeGeneNames;
+window.splitGeneSymbols = (text) => String(text).split(geneSymbolSplitPattern());
+
+if (typeof document.addEventListener === 'function') {
+  document.addEventListener('DOMContentLoaded', () => emphasizeGeneNames(document.body));
+  window.addEventListener('languageChanged', () => queueGeneEmphasis());
+}
+
+if (typeof MutationObserver === 'function') {
+  // 动态渲染（基因页、计划页、悬停卡片…）之后自动补上斜体；自己的包裹不会再触发新的包裹。
+  new MutationObserver(() => queueGeneEmphasis()).observe(document.documentElement, {
+    childList: true,
+    subtree: true,
+    characterData: true,
+  });
+}

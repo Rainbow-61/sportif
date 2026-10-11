@@ -433,6 +433,15 @@ textarea {
   margin: 0;
 }
 
+/* 基因名称一律斜体（script.js 的 emphasizeGeneNames() 在渲染后统一包裹）。
+   单独成规则而不是靠 <em> 的浏览器默认值：确保它在卡片、表格、图例等所有语境里都生效，
+   也不会被父级 font-style 覆盖。 */
+.gene-name {
+  font-style: italic;
+  /* 拉丁字母斜体在小字号下容易糊，稍微放宽字距；不改变字重以免和强调色打架 */
+  letter-spacing: 0.01em;
+}
+
 .upload-zone {
   display: flex;
   align-items: center;
