@@ -63,6 +63,23 @@ const STROKE = 'rgba(29, 93, 142, 0.35)';
 const STROKE_SELECTED = '#f46c0b';
 const FALLBACK_SCALE = ['#bcd4ec', '#7fb2dd', '#f0a35e', '#e8722f'];
 
+/**
+ * 基因风险的标记：45° 双色斜纹叠加层（不是描边）。
+ *
+ * 为什么不用描边/虚线：整张图按 `CROP_VIEWBOX`(高 1500) 缩放到 600–1200px 显示，
+ * 缩放系数只有 **0.4–0.8**，所以 0.7 的描边在屏幕上仅 0.3–0.5 像素（亚像素，抗锯齿后
+ * 基本消失），虚线更会糊成一片；而 LOAD 色阶（`#1e293b→…→#f97316→#ef4444`）已经把
+ * 颜色通道占满，橙/红在地图里等于"高负荷"，所以风险也不能靠换色调区分。
+ *
+ * 双色斜纹同时解决这两点：纹理不随缩放变细，且深/浅两色**交替**，
+ * 无论肌肉底色是近白（未训练 `#eef2f7`）还是近黑（刚开练的低分位），
+ * 至少有一半条纹是可见的。透明度压得比较低，底下的负荷色仍然能读出来。
+ */
+const RISK_HATCH_ID = 'mm-risk-hatch';
+const RISK_HATCH_DARK = 'rgba(15, 76, 117, 0.45)';
+const RISK_HATCH_LIGHT = 'rgba(255, 255, 255, 0.62)';
+const RISK_HATCH_TILE = 12; // SVG 单位；配合 0.4–0.8 的缩放约合 5–10 屏幕像素
+
 /** core 提供颜色函数；加载失败时降级为固定色阶，地图本身仍然可用。 */
 let colorModulePromise = null;
 function loadColorModule() {
@@ -239,6 +256,19 @@ export function createBodyMap({
     neutral.appendChild(svgEl('stop', { offset: '0%', 'stop-color': NEUTRAL_TOP }));
     neutral.appendChild(svgEl('stop', { offset: '100%', 'stop-color': NEUTRAL_BOTTOM }));
     defs.appendChild(neutral);
+
+    // 风险斜纹：深浅交替，任何肌肉底色上至少有一半条纹可见（见 RISK_HATCH_* 注释）
+    const hatch = svgEl('pattern', {
+      id: RISK_HATCH_ID,
+      width: String(RISK_HATCH_TILE),
+      height: String(RISK_HATCH_TILE),
+      patternUnits: 'userSpaceOnUse',
+      patternTransform: 'rotate(45)',
+    });
+    const half = RISK_HATCH_TILE / 2;
+    hatch.appendChild(svgEl('rect', { width: String(half), height: String(RISK_HATCH_TILE), fill: RISK_HATCH_DARK }));
+    hatch.appendChild(svgEl('rect', { x: String(half), width: String(half), height: String(RISK_HATCH_TILE), fill: RISK_HATCH_LIGHT }));
+    defs.appendChild(hatch);
     svg.appendChild(defs);
 
     const outlineGroup = svgEl('g', { class: 'mm-outline' });
@@ -256,7 +286,10 @@ export function createBodyMap({
     svg.appendChild(outlineGroup);
 
     const muscleGroup = svgEl('g', { class: 'mm-muscles' });
+    // 斜纹单独成组、叠在所有肌肉之上：相邻肌群边缘互相压盖时，风险标记不会被后画的肌肉盖住。
+    const hatchGroup = svgEl('g', { class: 'mm-risk-hatches', 'pointer-events': 'none' });
     const paths = new Map(); // group -> [path, ...]
+    const hatches = new Map(); // group -> [path, ...]
 
     diagram.muscles.forEach((muscle) => {
       const group = muscle.group;
@@ -276,10 +309,27 @@ export function createBodyMap({
       list.push(path);
       paths.set(group, list);
       muscleGroup.appendChild(path);
+
+      // 同一段 d 的斜纹副本，平时 opacity=0；只有命中基因风险时才打开（只改属性，不增删节点）
+      const hatchPath = svgEl('path', {
+        d: muscle.d,
+        class: 'muscle-risk-hatch',
+        fill: `url(#${RISK_HATCH_ID})`,
+        stroke: 'none',
+        opacity: '0',
+        'data-group': group,
+        'data-part-id': muscle.id || '',
+        'data-side': side,
+      });
+      const hatchList = hatches.get(group) || [];
+      hatchList.push(hatchPath);
+      hatches.set(group, hatchList);
+      hatchGroup.appendChild(hatchPath);
     });
     svg.appendChild(muscleGroup);
+    svg.appendChild(hatchGroup);
 
-    return { svg, defs, paths, gradientIndex: new Map() };
+    return { svg, defs, paths, hatches, gradientIndex: new Map() };
   }
 
   function ensureGradients(colors) {
@@ -416,10 +466,15 @@ export function createBodyMap({
           path.setAttribute('stroke-width', selected ? '1.8' : '0.7');
         }
         if (path.classList.contains('is-risk') !== risk) path.classList.toggle('is-risk', risk);
+      });
 
-        const dash = risk && !selected ? '4 3' : 'none';
-        if (path.getAttribute('stroke-dasharray') !== dash) {
-          path.setAttribute('stroke-dasharray', dash);
+      // 风险标记：打开/关闭同一段 d 的斜纹副本。
+      // 原来的做法是给描边加 stroke-dasharray，但那是一条 0.3–0.5 屏幕像素的亚像素虚线，
+      // 实际几乎不可见（图例样本还画成橙色 1.5px，与实际完全不符）。
+      const hatchOpacity = risk ? '1' : '0';
+      (current.hatches.get(group) || []).forEach((hatchPath) => {
+        if (hatchPath.getAttribute('opacity') !== hatchOpacity) {
+          hatchPath.setAttribute('opacity', hatchOpacity);
         }
       });
     });

@@ -21,8 +21,8 @@ window.SPORTIF_I18N_PAGE = Object.assign(window.SPORTIF_I18N_PAGE || {}, {
   physique_view_front: { zh: '正面', en: 'Front' },
   physique_view_back: { zh: '背面', en: 'Back' },
   physique_risk_note: {
-    zh: '虚线边框：该部位相关基因有风险提示 ·',
-    en: 'Dashed outline: a related gene carries a risk flag for this area ·',
+    zh: '斜纹填充：该部位相关基因有风险提示 ·',
+    en: 'Hatched fill: a related gene carries a risk flag for this area ·',
   },
   physique_view_genes: { zh: '查看基因档案', en: 'View gene archive' },
   physique_hint: {

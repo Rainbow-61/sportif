@@ -11,11 +11,19 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
 
 import { createBodyMap } from '../body-map-musclemap.js';
 import { BODY_PALETTE, CROP_VIEWBOX } from '../body-map-musclemap.js';
 import { EMPTY_MUSCLE_COLOR, buildMuscleMapModel } from '../data/muscle-map-mapping.js';
 import { createNode, findAll, musclePaths, settle } from './helpers/svg-dom-stub.mjs';
+import { FRONTEND_DIR } from './helpers/dom-stub.mjs';
+
+/** 风险斜纹叠加层（与肌肉表面同形的第二份 path）。 */
+function riskHatches(root) {
+  return findAll(root, (node) => String(node.attrs && node.attrs.class || '').includes('muscle-risk-hatch'));
+}
 
 globalThis.document = {
   createElement: (tag) => createNode(tag),
@@ -81,7 +89,9 @@ test('渲染：使用 MuscleMap 分布数据，左右表面成对', async () => 
   // 身体轮廓必须真的画出来：既有底色渐变，也有描边。
   // （曾经轮廓只有 fill、没有 stroke，颜色又几乎等于卡片底 → "看得见肌肉、看不见人形"。）
   const outlinePaths = findAll(svg, (node) =>
-    node.tagName === 'PATH' && !String(node.attrs.class || '').includes('muscle-path'));
+    node.tagName === 'PATH'
+    && !String(node.attrs.class || '').includes('muscle-path')
+    && !String(node.attrs.class || '').includes('muscle-risk-hatch'));
   assert.ok(outlinePaths.length > 0, '应该有人体轮廓 path');
   outlinePaths.forEach((path) => {
     assert.equal(path.attrs.fill, 'url(#mm-neutral)');
@@ -192,7 +202,7 @@ test('渲染：女体 + 背面同样能出图', async () => {
   bodyMap.destroy();
 });
 
-test('渲染：基因风险部位带虚线描边提示', async () => {
+test('渲染：基因风险部位靠 45° 双色斜纹叠加层提示（不是看不见的细虚线）', async () => {
   const container = createNode('div');
   const riskModel = buildMuscleMapModel({
     sessions: [],
@@ -215,9 +225,45 @@ test('渲染：基因风险部位带虚线描边提示', async () => {
 
   const quads = musclePaths(container).filter((path) => path.attrs['data-group'] === 'QUADS');
   assert.ok(quads[0].classList.contains('is-risk'));
-  assert.equal(quads[0].attrs['stroke-dasharray'], '4 3');
+
+  // 风险几何体与肌肉表面同形：斜纹副本复用同一段 d，靠 opacity 开关
+  const quadsHatch = riskHatches(container).filter((path) => path.attrs['data-group'] === 'QUADS');
+  assert.ok(quadsHatch.length > 0, '风险肌群应有斜纹叠加层');
+  assert.equal(quadsHatch[0].attrs.d, quads[0].attrs.d, '斜纹必须与肌肉表面同形');
+  assert.match(quadsHatch[0].attrs.fill, /^url\(#mm-risk-hatch\)$/);
+  assert.equal(quadsHatch[0].attrs.opacity, '1', '风险肌群的斜纹应打开');
+
+  // 未命中的肌群：斜纹存在但关着（只改属性，不增删节点）
+  const chestHatch = riskHatches(container).filter((path) => path.attrs['data-group'] === 'CHEST');
+  assert.ok(chestHatch.length > 0);
+  assert.equal(chestHatch.every((path) => path.attrs.opacity === '0'), true);
 
   const chest = musclePaths(container).find((path) => path.attrs['data-group'] === 'CHEST');
   assert.equal(chest.classList.contains('is-risk'), false);
+
+  // 图例样本必须和实际渲染一致（曾经图例画橙色 1.5px 虚线、地图是淡蓝 0.7px，完全对不上）
+  const html = fs.readFileSync(path.join(FRONTEND_DIR, 'physique.html'), 'utf8');
+  const sample = /\.muscle-map-legend-note \.risk-sample\s*\{([^}]*)\}/.exec(html);
+  assert.ok(sample, '图例里应有 .risk-sample 样本');
+  assert.match(sample[1], /repeating-linear-gradient\(/, '样本要用斜纹预览，不能用虚线');
+  assert.doesNotMatch(sample[1], /dashed/, '样本不该再是虚线');
+  bodyMap.destroy();
+});
+
+test('斜纹图案是深浅交替的双色（任何肌肉底色上至少一半可见）', async () => {
+  const container = createNode('div');
+  const bodyMap = createBodyMap({ container });
+  bodyMap.render(buildMuscleMapModel({ sessions: [], findings: [], now: new Date() }));
+  await settle();
+
+  const pattern = findAll(container, (node) => node.attrs && node.attrs.id === 'mm-risk-hatch')[0];
+  assert.ok(pattern, '缺少 mm-risk-hatch 图案定义');
+  assert.equal(pattern.attrs.patternTransform, 'rotate(45)');
+
+  const bands = pattern.children.filter((child) => child.tagName === 'RECT');
+  assert.equal(bands.length, 2, '斜纹应由两条交替色带组成');
+  const fills = bands.map((band) => band.attrs.fill).join(' ');
+  assert.match(fills, /rgba\(15, 76, 117/, '应有深色带');
+  assert.match(fills, /rgba\(255, 255, 255/, '应有浅色带（深色带在深底色上不可见时兜底）');
   bodyMap.destroy();
 });

@@ -140,9 +140,9 @@
             outline: none;
         }
 
-        .muscle-path.is-risk {
-            stroke-dasharray: 4 3;
-        }
+        /* 基因风险不再用描边表示（0.3–0.5 屏幕像素的虚线在缩放后根本看不见），
+           改为同一段 d 的 45° 双色斜纹叠加层，样式在 body-map-musclemap.js 的 RISK_HATCH_*。
+           保留 .is-risk 类只为可读性与测试断言。 */
 
         .muscle-path:focus-visible {
             stroke: var(--accent);
@@ -364,7 +364,7 @@
             margin: 0.2rem 0;
         }
 
-        /* 图例下面的一行说明：解释风险虚线 + 指向基因档案页。
+        /* 图例下面的一行说明：解释风险斜纹 + 指向基因档案页。
            页面上不再有独立的"基因影响"卡片（内容与悬停卡片、基因档案页重复）。 */
         .muscle-map-legend-note {
             margin: 0.6rem 0 0;
@@ -378,10 +378,18 @@
 
         .muscle-map-legend-note .risk-sample {
             display: inline-block;
-            width: 22px;
-            height: 12px;
-            border: 1.5px dashed #e8722f;
+            width: 24px;
+            height: 13px;
+            border: 1px solid var(--border, #d8dde6);
             border-radius: 3px;
+            /* 与地图上的斜纹参数保持一致（body-map-musclemap.js 的 RISK_HATCH_*）：
+               深蓝 / 白交替、45°，否则图例又变成"说了谎的样本"。
+               带宽按图的实际显示比例（viewBox 640 宽 → 卡片宽）取的近似值。 */
+            background-image: repeating-linear-gradient(
+                45deg,
+                rgba(15, 76, 117, 0.45) 0 4px,
+                rgba(255, 255, 255, 0.62) 4px 8px
+            );
         }
 
         .muscle-map-legend-note a {
@@ -465,7 +473,7 @@
                         <div id="bodyMapLegend" class="muscle-map-legend" aria-hidden="true"></div>
                         <p class="muscle-map-legend-note">
                             <span class="risk-sample" aria-hidden="true"></span>
-                            <span data-i18n="physique_risk_note">虚线边框：该部位相关基因有风险提示 ·</span>
+                            <span data-i18n="physique_risk_note">斜纹填充：该部位相关基因有风险提示 ·</span>
                             <a href="genes.html" data-i18n="physique_view_genes">查看基因档案</a>
                         </p>
                         <div class="body-map-stage">
