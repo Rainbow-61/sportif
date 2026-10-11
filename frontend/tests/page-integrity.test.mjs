@@ -60,10 +60,11 @@ const REMOVED_REFERENCES = [
 /** 断言本身也要提到这些名字，扫描时互相跳过。 */
 const SELF = 'page-integrity.test.mjs';
 
-/** 前端所有 HTML / JS / MJS（同 i18n 清理脚本的语料范围）。 */
+/** 前端所有 HTML / JS / MJS（同 i18n 清理脚本的语料范围）。
+ *  排除 tests/：测试不是随页面发布的代码，里面出现的键名不代表界面需要它。 */
 function frontendFiles(dir = FRONTEND_DIR, found = []) {
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-    if (entry.name === 'node_modules') continue;
+    if (entry.name === 'node_modules' || entry.name === 'tests') continue;
     const full = path.join(dir, entry.name);
     if (entry.isDirectory()) frontendFiles(full, found);
     else if (/\.(html|js|mjs)$/.test(entry.name)) found.push(full);

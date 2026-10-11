@@ -84,11 +84,13 @@ function createNode(id) {
       (listeners[type] = listeners[type] || []).push(handler);
     },
     removeEventListener() {},
+    remove() {},
     appendChild(child) {
       node.__children.push(child);
       return child;
     },
     setAttribute(name, value) { node[name] = value; },
+    getAttribute(name) { return name in node ? node[name] : null; },
     removeAttribute() {},
     focus() {},
     click() {
@@ -163,6 +165,10 @@ export function createEnvironment({
     return nodes.get(id);
   }
 
+  // document 级事件（DOMContentLoaded 等）会被记录，测试可用 fireDocumentEvent 触发。
+  // 这很重要：script.js 的 i18n 初始化全在 DOMContentLoaded 里，静默不触发就测不出
+  // "处理函数中途抛错导致后面全不执行" 这类回归。
+  const documentListeners = {};
   const documentStub = {
     readyState: 'complete',
     getElementById: getNode,
@@ -191,7 +197,17 @@ export function createEnvironment({
       }
       return [];
     },
-    addEventListener() {},
+    addEventListener(type, handler) {
+      (documentListeners[type] = documentListeners[type] || []).push(handler);
+    },
+    removeEventListener() {},
+    dispatchEvent(event) {
+      const handlers = documentListeners[event && event.type] || [];
+      for (const handler of handlers) handler(event);
+      return true;
+    },
+    documentElement: { lang: 'zh-CN' },
+    body: createNode('body'),
     createElement: (tag) => createNode(`<${tag}>`),
   };
 
@@ -210,7 +226,16 @@ export function createEnvironment({
     localStorage: localStorageStub,
     location: { search, pathname: '/page.html', href: '' },
     URLSearchParams,
+    CustomEvent: class CustomEvent {
+      constructor(type, init = {}) {
+        this.type = type;
+        this.detail = init.detail;
+      }
+    },
     console,
+    // 启动动画在测试里直接走"用户偏好减少动画"分支，避免留下 3 秒的定时器
+    matchMedia: () => ({ matches: true, addEventListener() {}, removeEventListener() {} }),
+    requestAnimationFrame: (callback) => setTimeout(callback, 0),
     setTimeout,
     clearTimeout,
     setInterval,
@@ -240,7 +265,17 @@ export function createEnvironment({
   sandbox.window = sandbox;
   sandbox.globalThis = sandbox;
 
-  return { sandbox, nodes, calls, store, alerts, confirms };
+  return { sandbox, nodes, calls, store, alerts, confirms, documentListeners };
+}
+
+/** 触发 document 上注册过的监听器（如 DOMContentLoaded）。
+ *  监听器里抛出的异常会原样冒出，因此可以用来断言"初始化不会中途炸掉"。 */
+export function fireDocumentEvent(env, type, detail) {
+  const handlers = env.documentListeners[type] || [];
+  for (const handler of handlers) {
+    handler({ type, detail });
+  }
+  return handlers.length;
 }
 
 /** 在沙箱里按顺序执行前端脚本（路径相对 `frontend/`）。 */

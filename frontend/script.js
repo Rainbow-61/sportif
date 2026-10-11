@@ -1,5 +1,9 @@
 // ─── Splash screen ───
 
+// 默认语言：页面正文以中文撰写（<html lang="zh-CN">），因此默认 zh；
+// 点 EN 会切换并记在 localStorage，下次进站沿用。
+const DEFAULT_LANG = 'zh';
+
 function initSplashScreen() {
   const splash = document.getElementById('splashScreen');
   if (!splash) return;
@@ -323,8 +327,19 @@ const translations = {
   }
 };
 
+// ─── Language ───
+//
+// ⚠️ initLanguage() 是 DOMContentLoaded 里第一个被调用的函数，也是 setLanguage() 的唯一入口。
+// 它曾经被"清理死代码"的脚本连带删掉（当时它恰好夹在 translations 对象和 function t 之间），
+// 结果整个 DOMContentLoaded 处理函数在这一行抛 ReferenceError 中断：
+// 语言按钮全部失效、data-i18n 从不生效、translateMuscle/translateLevel 也没挂上 —— 全站 i18n 瘫痪。
+// tests/i18n-smoke.test.mjs 守住这条链路。
+function initLanguage() {
+  setLanguage(localStorage.getItem('sportif-lang') || DEFAULT_LANG);
+}
+
 function t(key, params = {}) {
-  const lang = localStorage.getItem('sportif-lang') || 'en';
+  const lang = localStorage.getItem('sportif-lang') || DEFAULT_LANG;
   const template = translations[lang]?.[key] ?? translations.en?.[key] ?? key;
   return Object.entries(params).reduce(
     (text, [name, value]) => text.replaceAll(`{${name}}`, String(value)),
@@ -334,7 +349,7 @@ function t(key, params = {}) {
 
 // Set language and update UI
 function setLanguage(lang) {
-  if (!translations[lang]) lang = 'en';
+  if (!translations[lang]) lang = DEFAULT_LANG;
   localStorage.setItem('sportif-lang', lang);
   document.documentElement.lang = lang === 'zh' ? 'zh-CN' : lang;
   applyPageI18nBindings();
