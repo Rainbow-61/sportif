@@ -119,6 +119,7 @@
     console.log('🚀 Training Plan App initialized');
     initYearSelector();
     initMonthSelector();
+    initRationaleToggle();
     loadPlan();
     setupEventListeners();
   }
@@ -358,6 +359,68 @@
       clamps_applied: (last || {}).clamps_applied || (genetic || {}).clamps_applied || [],
       science: [],
     };
+  }
+
+  /**
+   * "当前计划为何是这样"卡片的折叠状态。
+   *
+   * 折叠的是 #rationaleBody（来源/信号/前后变化/安全项/命中规则/可追溯行/操作按钮）；
+   * 头部（标题 + 最后微调一行 + 参数）**始终可见** —— 卡片的作用是"一屏看懂现状与决策"，
+   * 整个收起来会让这页丢掉它唯一的结论面。
+   *
+   * 状态记在 localStorage：用户收起后，换页/刷新回来仍是收起的。
+   */
+  const RATIONALE_COLLAPSED_KEY = 'sportif-rationale-collapsed';
+
+  function readRationaleCollapsed() {
+    try {
+      return localStorage.getItem(RATIONALE_COLLAPSED_KEY) === '1';
+    } catch (error) {
+      // 隐私模式/禁用存储：只是记不住偏好，不影响折叠本身
+      return false;
+    }
+  }
+
+  function writeRationaleCollapsed(collapsed) {
+    try {
+      localStorage.setItem(RATIONALE_COLLAPSED_KEY, collapsed ? '1' : '0');
+    } catch (error) {
+      /* 忽略 */
+    }
+  }
+
+  /** 应用折叠状态：只改 aria / hidden / class 与一个按钮文案。 */
+  function applyRationaleState(collapsed) {
+    const card = document.getElementById('planRationaleCard');
+    const body = document.getElementById('rationaleBody');
+    const toggle = document.getElementById('rationaleToggle');
+    const label = document.getElementById('rationaleToggleLabel');
+    if (!card || !body || !toggle) return;
+
+    body.hidden = collapsed;
+    toggle.setAttribute('aria-expanded', String(!collapsed));
+    card.classList.toggle('is-collapsed', collapsed);
+
+    if (label) {
+      // 同时改 data-i18n：否则切语言时 updateI18n() 会把标签改回相反的那一个
+      const key = collapsed ? 'plan_rationale_expand' : 'plan_rationale_collapse';
+      label.setAttribute('data-i18n', key);
+      label.textContent = t(key, collapsed ? '展开' : '收起');
+    }
+  }
+
+  function initRationaleToggle() {
+    const toggle = document.getElementById('rationaleToggle');
+    if (!toggle) return;
+
+    applyRationaleState(readRationaleCollapsed());
+
+    toggle.addEventListener('click', () => {
+      const body = document.getElementById('rationaleBody');
+      const next = !(body && body.hidden);
+      applyRationaleState(next);
+      writeRationaleCollapsed(next);
+    });
   }
 
   /**
@@ -1038,6 +1101,8 @@
     document.addEventListener('languageChanged', () => {
       updatePlanSelector();
       if (currentPlan) renderPlan();
+      // 折叠按钮的文案（收起/展开）也要跟着语言走
+      applyRationaleState(readRationaleCollapsed());
       const session = activeSessionId ? sessions.find(s => s.id === activeSessionId) : null;
       if (session) {
         elements.sessionSelector.value = session.id;

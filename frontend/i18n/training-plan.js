@@ -73,6 +73,9 @@ window.SPORTIF_I18N_PAGE = Object.assign(window.SPORTIF_I18N_PAGE || {}, {
 
   // ─── "当前计划为何是这样"卡片 ───
   'plan_rationale_title': { zh: '当前计划为何是这样', en: 'Why this plan looks the way it does' },
+  // 折叠按钮：内联兜底在 training-plan-app.js 的 applyRationaleState()
+  'plan_rationale_collapse': { zh: '收起', en: 'Collapse' },
+  'plan_rationale_expand': { zh: '展开', en: 'Expand' },
   'plan_origin_genetic': { zh: '基因优化', en: 'Genetic optimization' },
   'plan_origin_feedback': { zh: '练后反馈', en: 'Post-session feedback' },
   'plan_where_feedback': { zh: '训练反馈', en: 'Training feedback' },

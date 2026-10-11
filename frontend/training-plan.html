@@ -257,6 +257,74 @@
             border-color: var(--accent);
         }
 
+        /* "当前计划为何是这样"卡片的折叠头 */
+        .rationale-head {
+            display: flex;
+            align-items: flex-start;
+            gap: 1rem;
+        }
+
+        .rationale-icon { font-size: 2rem; line-height: 1; }
+
+        .rationale-heading { flex: 1; min-width: 0; }
+
+        .rationale-title {
+            margin: 0 0 0.35rem 0;
+            font-size: 1.1rem;
+            color: #667eea;
+        }
+
+        .rationale-fine-tune {
+            margin: 0;
+            color: var(--muted);
+            line-height: 1.6;
+        }
+
+        .rationale-toggle {
+            flex: none;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.35rem;
+            padding: 0.25rem 0.6rem;
+            border: 1px solid var(--line);
+            border-radius: 999px;
+            background: transparent;
+            color: var(--muted);
+            font-size: 0.8rem;
+            cursor: pointer;
+        }
+
+        .rationale-toggle:hover { color: var(--text); border-color: #667eea; }
+
+        .rationale-toggle:focus-visible { outline: 2px solid #667eea; outline-offset: 2px; }
+
+        /* 只转属性、不加 transition 之外的重绘：一个 10px 的箭头，代价可忽略 */
+        .rationale-toggle-chevron {
+            width: 0.45rem;
+            height: 0.45rem;
+            border-right: 1.5px solid currentColor;
+            border-bottom: 1.5px solid currentColor;
+            transform: rotate(45deg) translate(-1px, -1px);
+            transition: transform 150ms ease;
+        }
+
+        .rationale-card.is-collapsed .rationale-toggle-chevron {
+            transform: rotate(-135deg) translate(-1px, -1px);
+        }
+
+        .rationale-params {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 1rem;
+            margin-top: 1rem;
+        }
+
+        .rationale-param { display: flex; align-items: center; gap: 0.5rem; }
+
+        .rationale-param-label { font-size: 0.875rem; color: var(--muted); }
+
+        .rationale-body { margin-top: 1rem; }
+
         @media (max-width: 768px) {
             .archive-desk > div:first-child {
                 flex-direction: column;
@@ -272,6 +340,10 @@
                 right: auto;
                 left: 0;
             }
+
+            /* 窄屏放不下"标题 + 收起按钮"一行时，让按钮换行，别把标题挤成两字一行 */
+            .rationale-head { flex-wrap: wrap; }
+            .rationale-toggle { margin-left: auto; }
         }
     </style>
 </head>
@@ -354,75 +426,83 @@
             </div>
 
 
-            <!-- 当前计划为何是这样：基因优化 + 练后反馈微调（统一数据源 /plans/<id>/optimization） -->
-            <div id="planRationaleCard" class="panel reveal" style="display: none; margin: 2rem 0; border-left: 4px solid #667eea;">
-                <div style="display: flex; align-items: flex-start; gap: 1rem;">
-                    <span style="font-size: 2rem;">🧬</span>
-                    <div style="flex: 1;">
-                        <h3 style="margin: 0 0 0.35rem 0; font-size: 1.1rem; color: #667eea;" data-i18n="plan_rationale_title">当前计划为何是这样</h3>
-
-                        <!-- 最后微调：时间 + 原因（基因数据 / 练后反馈） -->
-                        <p id="rationaleFineTune" style="margin: 0 0 1rem 0; color: var(--muted); line-height: 1.6;"></p>
-
-                        <!-- 来源标签 -->
-                        <div id="rationaleOrigins" style="display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 1rem;"></div>
-
-                        <!-- 调整依据（反馈信号） -->
-                        <div id="rationaleSignals" style="display: none; margin-bottom: 1rem; font-size: 0.875rem; color: var(--muted); line-height: 1.7;"></div>
-
-                        <!-- 当前参数 -->
-                        <div style="display: flex; flex-wrap: wrap; gap: 1rem; margin-bottom: 1rem;">
-                            <div style="display: flex; align-items: center; gap: 0.5rem;">
-                                <span style="font-size: 1.25rem;">🏃</span>
-                                <span style="font-size: 0.875rem; color: var(--muted);" data-i18n="plan_param_aerobic">有氧</span>
-                                <strong id="aerobicValue" style="color: #4ade80;">—</strong>
-                            </div>
-                            <div style="display: flex; align-items: center; gap: 0.5rem;">
-                                <span style="font-size: 1.25rem;">💪</span>
-                                <span style="font-size: 0.875rem; color: var(--muted);" data-i18n="plan_param_strength">力量</span>
-                                <strong id="strengthValue" style="color: #f87171;">—</strong>
-                            </div>
-                            <div style="display: flex; align-items: center; gap: 0.5rem;">
-                                <span style="font-size: 1.25rem;">⚡</span>
-                                <span style="font-size: 0.875rem; color: var(--muted);" data-i18n="plan_param_intensity">强度</span>
-                                <strong id="intensityValue" style="color: var(--text);">—</strong>
-                            </div>
-                            <div style="display: flex; align-items: center; gap: 0.5rem;">
-                                <span style="font-size: 1.25rem;">📊</span>
-                                <span style="font-size: 0.875rem; color: var(--muted);" data-i18n="plan_param_volume">训练量</span>
-                                <strong id="volumeValue" style="color: var(--text);">—</strong>
-                            </div>
-                            <div style="display: flex; align-items: center; gap: 0.5rem;">
-                                <span style="font-size: 1.25rem;">🛌</span>
-                                <span style="font-size: 0.875rem; color: var(--muted);" data-i18n="plan_param_rest">休息</span>
-                                <strong id="restDaysValue" style="color: var(--text);">—</strong>
-                            </div>
-                        </div>
-
-                        <!-- 本次微调的前后变化 -->
-                        <div id="rationaleChanges" style="display: none; margin-bottom: 1rem; font-size: 0.9rem; line-height: 1.8;"></div>
-
-                        <!-- 安全提示（暂停 / 就医 / 训练限制 / 恢复手段） -->
-                        <div id="geneticAlerts" style="display: none; margin-bottom: 1rem;"></div>
-
-                        <!-- 命中的规则摘要（完整依据见基因页） -->
-                        <div id="geneticDetails" style="display: none; margin-bottom: 1rem; font-size: 0.875rem; color: var(--muted); line-height: 1.7;"></div>
-
-                        <!-- 可追溯行 -->
-                        <div id="geneticMeta" style="margin-bottom: 1rem; font-size: 0.75rem; color: var(--muted); opacity: 0.75;"></div>
-
-                        <div style="display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; margin-bottom: 0.75rem;">
-                            <button id="applyAdjustmentBtn" type="button" class="btn-primary" style="font-size: 0.9rem;" data-i18n="plan_apply_adjustment">
-                                根据本周反馈调整计划
-                            </button>
-                            <span id="feedbackAdjustmentStatus" style="font-size: 0.8rem; color: var(--muted);"></span>
-                        </div>
-
-                        <a id="rationaleScienceLink" href="genes.html#training-advice" style="display: inline-flex; align-items: center; gap: 0.5rem; color: #667eea; text-decoration: none; font-size: 0.9rem; font-weight: 500;">
-                            <span data-i18n="plan_science_link">查看完整优化原因与科学依据</span>
-                            <span>→</span>
-                        </a>
+            <!-- 当前计划为何是这样：基因优化 + 练后反馈微调（统一数据源 /plans/<id>/optimization）
+                 可折叠：头部（标题 + 最后微调一行 + 参数）始终可见，其余（来源/信号/变化/安全/依据/操作）
+                 收进 #rationaleBody。折叠状态记在 localStorage，刷新后保持。 -->
+            <div id="planRationaleCard" class="panel reveal rationale-card" style="display: none; margin: 2rem 0; border-left: 4px solid #667eea;">
+                <div class="rationale-head">
+                    <span class="rationale-icon" aria-hidden="true">🧬</span>
+                    <div class="rationale-heading">
+                        <h3 class="rationale-title" data-i18n="plan_rationale_title">当前计划为何是这样</h3>
+                        <!-- 最后微调：时间 + 原因（基因数据 / 练后反馈）—— 折叠时这句就是"结论" -->
+                        <p id="rationaleFineTune" class="rationale-fine-tune"></p>
                     </div>
+                    <button id="rationaleToggle" type="button" class="rationale-toggle"
+                            aria-expanded="true" aria-controls="rationaleBody">
+                        <span id="rationaleToggleLabel" data-i18n="plan_rationale_collapse">收起</span>
+                        <span class="rationale-toggle-chevron" aria-hidden="true"></span>
+                    </button>
+                </div>
+
+                <!-- 当前参数（折叠时也可见：这就是"现在的计划长什么样"） -->
+                <div class="rationale-params">
+                    <div class="rationale-param">
+                        <span aria-hidden="true">🏃</span>
+                        <span class="rationale-param-label" data-i18n="plan_param_aerobic">有氧</span>
+                        <strong id="aerobicValue" style="color: #4ade80;">—</strong>
+                    </div>
+                    <div class="rationale-param">
+                        <span aria-hidden="true">💪</span>
+                        <span class="rationale-param-label" data-i18n="plan_param_strength">力量</span>
+                        <strong id="strengthValue" style="color: #f87171;">—</strong>
+                    </div>
+                    <div class="rationale-param">
+                        <span aria-hidden="true">⚡</span>
+                        <span class="rationale-param-label" data-i18n="plan_param_intensity">强度</span>
+                        <strong id="intensityValue" style="color: var(--text);">—</strong>
+                    </div>
+                    <div class="rationale-param">
+                        <span aria-hidden="true">📊</span>
+                        <span class="rationale-param-label" data-i18n="plan_param_volume">训练量</span>
+                        <strong id="volumeValue" style="color: var(--text);">—</strong>
+                    </div>
+                    <div class="rationale-param">
+                        <span aria-hidden="true">🛌</span>
+                        <span class="rationale-param-label" data-i18n="plan_param_rest">休息</span>
+                        <strong id="restDaysValue" style="color: var(--text);">—</strong>
+                    </div>
+                </div>
+
+                <div id="rationaleBody" class="rationale-body">
+                    <!-- 来源标签 -->
+                    <div id="rationaleOrigins" style="display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 1rem;"></div>
+
+                    <!-- 调整依据（反馈信号） -->
+                    <div id="rationaleSignals" style="display: none; margin-bottom: 1rem; font-size: 0.875rem; color: var(--muted); line-height: 1.7;"></div>
+
+                    <!-- 本次微调的前后变化 -->
+                    <div id="rationaleChanges" style="display: none; margin-bottom: 1rem; font-size: 0.9rem; line-height: 1.8;"></div>
+
+                    <!-- 安全提示（暂停 / 就医 / 训练限制 / 恢复手段） -->
+                    <div id="geneticAlerts" style="display: none; margin-bottom: 1rem;"></div>
+
+                    <!-- 命中的规则摘要（完整依据见基因页） -->
+                    <div id="geneticDetails" style="display: none; margin-bottom: 1rem; font-size: 0.875rem; color: var(--muted); line-height: 1.7;"></div>
+
+                    <!-- 可追溯行 -->
+                    <div id="geneticMeta" style="margin-bottom: 1rem; font-size: 0.75rem; color: var(--muted); opacity: 0.75;"></div>
+
+                    <div style="display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; margin-bottom: 0.75rem;">
+                        <button id="applyAdjustmentBtn" type="button" class="btn-primary" style="font-size: 0.9rem;" data-i18n="plan_apply_adjustment">
+                            根据本周反馈调整计划
+                        </button>
+                        <span id="feedbackAdjustmentStatus" style="font-size: 0.8rem; color: var(--muted);"></span>
+                    </div>
+
+                    <a id="rationaleScienceLink" href="genes.html#training-advice" style="display: inline-flex; align-items: center; gap: 0.5rem; color: #667eea; text-decoration: none; font-size: 0.9rem; font-weight: 500;">
+                        <span data-i18n="plan_science_link">查看完整优化原因与科学依据</span>
+                        <span>→</span>
+                    </a>
                 </div>
             </div>
 

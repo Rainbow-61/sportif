@@ -308,3 +308,45 @@ test('没有基因数据也没有计划优化时不显示卡片', async () => {
 
   assert.equal(env.nodes.get('planRationaleCard').style.display, 'none');
 });
+
+test('折叠：头部（标题 + 最后微调 + 参数）始终可见，其余收进 #rationaleBody', async () => {
+  const { nodes, store } = await boot();
+
+  const body = nodes.get('rationaleBody');
+  const toggle = nodes.get('rationaleToggle');
+  const label = nodes.get('rationaleToggleLabel');
+
+  // 默认展开，且 aria 与视觉状态一致
+  assert.equal(body.hidden, false, '默认应展开');
+  assert.equal(toggle.getAttribute('aria-expanded'), 'true');
+  assert.equal(label.textContent, '收起');
+
+  click(nodes, 'rationaleToggle');
+  assert.equal(body.hidden, true, '点击应收起正文');
+  assert.equal(toggle.getAttribute('aria-expanded'), 'false', 'aria-expanded 必须同步');
+  assert.equal(label.textContent, '展开');
+  assert.equal(store.get('sportif-rationale-collapsed'), '1', '折叠状态要记进 localStorage');
+
+  // 折叠的只是正文：结论行与参数仍在头部（否则这页就丢了"现状"）
+  assert.match(textOf(nodes, 'rationaleFineTune'), /基因优化|练后反馈/);
+  assert.match(textOf(nodes, 'aerobicValue'), /65%/);
+
+  click(nodes, 'rationaleToggle');
+  assert.equal(body.hidden, false);
+  assert.equal(label.textContent, '收起');
+  assert.equal(store.get('sportif-rationale-collapsed'), '0');
+});
+
+test('折叠状态跨刷新保持（localStorage 里有记录就按记录初始渲染）', async () => {
+  const env = createEnvironment({
+    search: '',
+    storage: { 'sportif-rationale-collapsed': '1' },
+    fetchImpl: buildFetch({ optimization: OPTIMIZATION }),
+  });
+  loadScripts(env.sandbox, ['data/api-client.js', 'training-plan-app.js']);
+  await settle(150);
+
+  assert.equal(env.nodes.get('rationaleBody').hidden, true, '记住的折叠状态应在初始化时生效');
+  assert.equal(env.nodes.get('rationaleToggle').getAttribute('aria-expanded'), 'false');
+  assert.equal(env.nodes.get('rationaleToggleLabel').textContent, '展开');
+});
