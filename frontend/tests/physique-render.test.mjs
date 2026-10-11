@@ -234,13 +234,15 @@ test('页面：悬停出卡片（含基因信息），点击固定并高亮', as
   }
   assert.equal(card.innerHTMLWrites, writesBefore, '同一肌群不应重复渲染卡片');
 
-  // 风险基因部位应有提示：固定状态下悬停不换卡片，点击别的肌群才会切换
+  // 换一个肌群点击：卡片应换成该肌群的基因信息。
+  // QUADS 现在只关联 ACTN3（骨骼肌基因）—— 结缔组织类位点（GDF5/COL12A1…）已从
+  // MUSCLE_GENES 移除，不再出现在地图与悬停卡片里（见 muscle-map-mapping.js 的注释）。
   const quads = musclePaths(container).find((path) => path.attrs['data-group'] === 'QUADS');
   quads.dispatch('mouseenter');
   assert.match(card.innerHTML, /胸大肌/, '固定后悬停其他肌群不应覆盖卡片');
   quads.dispatch('click');
-  assert.match(card.innerHTML, /GDF5/);
-  assert.match(card.innerHTML, /需留意|风险/);
+  assert.match(card.innerHTML, /ACTN3/);
+  assert.doesNotMatch(card.innerHTML, /GDF5/, '结缔组织类基因不该再出现在地图卡片里');
 });
 
 test('页面：未登录时不报错，只渲染空地图', async () => {
@@ -258,7 +260,7 @@ test('页面：未登录时不报错，只渲染空地图', async () => {
   assert.deepEqual(Array.from(fills), [EMPTY_MUSCLE_COLOR], '无数据时应全部是"未训练"色');
 });
 
-test('页面：不再有独立的"基因影响"卡片，风险标记改由图例说明', () => {
+test('页面：不再有独立的"基因影响"卡片，斜纹含义改由图例说明', () => {
   const html = fs.readFileSync(path.join(FRONTEND_DIR, 'physique.html'), 'utf8');
 
   // 删除理由：与悬停卡片、genes.html 三重重复，且与地图无交互；详见 CLAUDE.md
@@ -266,10 +268,10 @@ test('页面：不再有独立的"基因影响"卡片，风险标记改由图例
   assert.equal(html.includes('gene-impact-item'), false, '基因影响样式应已移除');
   assert.equal(html.includes('radarChart'), false, '雷达图应保持移除状态');
 
-  // 但"斜纹 = 基因风险"必须有人解释，并保留去基因档案页的入口
+  // 但"斜纹 = 该部位近期有不适反馈"必须有人解释，并保留去基因档案页的入口
   assert.match(html, /muscle-map-legend-note/);
-  assert.match(html, /斜纹填充：该部位相关基因有风险提示/);
+  assert.match(html, /斜纹填充：该部位近期有不适反馈/);
   assert.match(html, /genes\.html/);
-  // 风险标记已从"细虚线描边"换成斜纹叠加层（细虚线在 0.4–0.8 倍缩放下不可见）
-  assert.doesNotMatch(html, /stroke-dasharray/, '不应再有虚线描边的风险样式');
+  // 斜纹的含义已从"基因风险"改为"不适反馈"；细虚线描边方案已废弃
+  assert.doesNotMatch(html, /stroke-dasharray/, '不应再有虚线描边的样式');
 });

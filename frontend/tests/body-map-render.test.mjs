@@ -20,9 +20,9 @@ import { EMPTY_MUSCLE_COLOR, buildMuscleMapModel } from '../data/muscle-map-mapp
 import { createNode, findAll, musclePaths, settle } from './helpers/svg-dom-stub.mjs';
 import { FRONTEND_DIR } from './helpers/dom-stub.mjs';
 
-/** 风险斜纹叠加层（与肌肉表面同形的第二份 path）。 */
-function riskHatches(root) {
-  return findAll(root, (node) => String(node.attrs && node.attrs.class || '').includes('muscle-risk-hatch'));
+/** 不适反馈斜纹叠加层（与肌肉表面同形的第二份 path）。 */
+function hatches(root) {
+  return findAll(root, (node) => String(node.attrs && node.attrs.class || '').includes('muscle-discomfort-hatch'));
 }
 
 globalThis.document = {
@@ -91,7 +91,7 @@ test('渲染：使用 MuscleMap 分布数据，左右表面成对', async () => 
   const outlinePaths = findAll(svg, (node) =>
     node.tagName === 'PATH'
     && !String(node.attrs.class || '').includes('muscle-path')
-    && !String(node.attrs.class || '').includes('muscle-risk-hatch'));
+    && !String(node.attrs.class || '').includes('muscle-discomfort-hatch'));
   assert.ok(outlinePaths.length > 0, '应该有人体轮廓 path');
   outlinePaths.forEach((path) => {
     assert.equal(path.attrs.fill, 'url(#mm-neutral)');
@@ -202,44 +202,41 @@ test('渲染：女体 + 背面同样能出图', async () => {
   bodyMap.destroy();
 });
 
-test('渲染：基因风险部位靠 45° 双色斜纹叠加层提示（不是看不见的细虚线）', async () => {
+test('渲染：有不适反馈的部位靠 45° 双色斜纹叠加层提示（不是看不见的细虚线）', async () => {
   const container = createNode('div');
-  const riskModel = buildMuscleMapModel({
+  // 斜纹的数据源是 body-map heatmap 的 avg_discomfort（0-10），不是基因风险：
+  // 面板里的风险类基因全是结缔组织类、一标就是一大片，已从 MUSCLE_GENES 移除。
+  const model = buildMuscleMapModel({
     sessions: [],
-    findings: [
-      {
-        gene: 'GDF5',
-        rsid: 'rs143383',
-        status: 'detected',
-        effect_applies: true,
-        injury_alert: true,
-        category: 'injury_risk',
-      },
-    ],
+    findings: [],
+    heatmap: {
+      'mg-quads': { name: '股四头肌', avg_discomfort: 6.5, count: 3 },
+      'mg-chest': { name: '胸', avg_discomfort: 0, count: 1 },
+    },
     now: new Date(),
   });
 
   const bodyMap = createBodyMap({ container });
-  bodyMap.render(riskModel);
+  bodyMap.render(model);
   await settle();
 
   const quads = musclePaths(container).filter((path) => path.attrs['data-group'] === 'QUADS');
-  assert.ok(quads[0].classList.contains('is-risk'));
+  assert.ok(quads[0].classList.contains('has-discomfort'), '有不适反馈的部位应带标记');
 
-  // 风险几何体与肌肉表面同形：斜纹副本复用同一段 d，靠 opacity 开关
-  const quadsHatch = riskHatches(container).filter((path) => path.attrs['data-group'] === 'QUADS');
-  assert.ok(quadsHatch.length > 0, '风险肌群应有斜纹叠加层');
+  // 斜纹几何体与肌肉表面同形：副本复用同一段 d，靠 opacity 开关
+  const quadsHatch = hatches(container).filter((path) => path.attrs['data-group'] === 'QUADS');
+  assert.ok(quadsHatch.length > 0, '有不适反馈的肌群应有斜纹叠加层');
   assert.equal(quadsHatch[0].attrs.d, quads[0].attrs.d, '斜纹必须与肌肉表面同形');
-  assert.match(quadsHatch[0].attrs.fill, /^url\(#mm-risk-hatch\)$/);
-  assert.equal(quadsHatch[0].attrs.opacity, '1', '风险肌群的斜纹应打开');
+  assert.match(quadsHatch[0].attrs.fill, /^url\(#mm-discomfort-hatch\)$/);
+  assert.equal(quadsHatch[0].attrs.opacity, '1', '有不适反馈的肌群斜纹应打开');
 
-  // 未命中的肌群：斜纹存在但关着（只改属性，不增删节点）
-  const chestHatch = riskHatches(container).filter((path) => path.attrs['data-group'] === 'CHEST');
+  // 不适均值为 0 的肌群：斜纹存在但关着（只改属性，不增删节点）
+  const chestHatch = hatches(container).filter((path) => path.attrs['data-group'] === 'CHEST');
   assert.ok(chestHatch.length > 0);
   assert.equal(chestHatch.every((path) => path.attrs.opacity === '0'), true);
 
   const chest = musclePaths(container).find((path) => path.attrs['data-group'] === 'CHEST');
-  assert.equal(chest.classList.contains('is-risk'), false);
+  assert.equal(chest.classList.contains('has-discomfort'), false);
 
   // 图例样本必须和实际渲染一致（曾经图例画橙色 1.5px 虚线、地图是淡蓝 0.7px，完全对不上）
   const html = fs.readFileSync(path.join(FRONTEND_DIR, 'physique.html'), 'utf8');
@@ -250,14 +247,39 @@ test('渲染：基因风险部位靠 45° 双色斜纹叠加层提示（不是�
   bodyMap.destroy();
 });
 
+test('地图不再用基因风险决定斜纹（结缔组织类位点不会点亮全身）', async () => {
+  const container = createNode('div');
+  const model = buildMuscleMapModel({
+    sessions: [],
+    findings: [
+      { gene: 'COL12A1', rsid: 'rs970547', status: 'detected', effect_applies: true, injury_alert: true, category: 'injury_risk' },
+      { gene: 'GDF5', rsid: 'rs143383', status: 'detected', effect_applies: true, injury_alert: true, category: 'injury_risk' },
+    ],
+    now: new Date(),
+  });
+
+  const bodyMap = createBodyMap({ container });
+  bodyMap.render(model);
+  await settle();
+
+  const on = hatches(container).filter((path) => path.attrs.opacity === '1');
+  assert.equal(on.length, 0, '没有不适反馈时，结缔组织类基因风险不该点亮任何斜纹');
+
+  // 而这些肌群仍应该有"相关基因"数据（只是不再来自结缔组织基因）
+  const quads = model.groups.QUADS;
+  assert.deepEqual(quads.genes.map((g) => g.gene), ['ACTN3']);
+  assert.equal(quads.geneticRisk, false, '骨骼肌基因不是风险类，不该标红');
+  bodyMap.destroy();
+});
+
 test('斜纹图案是深浅交替的双色（任何肌肉底色上至少一半可见）', async () => {
   const container = createNode('div');
   const bodyMap = createBodyMap({ container });
   bodyMap.render(buildMuscleMapModel({ sessions: [], findings: [], now: new Date() }));
   await settle();
 
-  const pattern = findAll(container, (node) => node.attrs && node.attrs.id === 'mm-risk-hatch')[0];
-  assert.ok(pattern, '缺少 mm-risk-hatch 图案定义');
+  const pattern = findAll(container, (node) => node.attrs && node.attrs.id === 'mm-discomfort-hatch')[0];
+  assert.ok(pattern, '缺少 mm-discomfort-hatch 图案定义');
   assert.equal(pattern.attrs.patternTransform, 'rotate(45)');
 
   const bands = pattern.children.filter((child) => child.tagName === 'RECT');

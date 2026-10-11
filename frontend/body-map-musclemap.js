@@ -64,21 +64,32 @@ const STROKE_SELECTED = '#f46c0b';
 const FALLBACK_SCALE = ['#bcd4ec', '#7fb2dd', '#f0a35e', '#e8722f'];
 
 /**
- * 基因风险的标记：45° 双色斜纹叠加层（不是描边）。
+ * 斜纹叠加层：**该部位近期有不适反馈**（不是基因风险）。
  *
- * 为什么不用描边/虚线：整张图按 `CROP_VIEWBOX`(高 1500) 缩放到 600–1200px 显示，
- * 缩放系数只有 **0.4–0.8**，所以 0.7 的描边在屏幕上仅 0.3–0.5 像素（亚像素，抗锯齿后
- * 基本消失），虚线更会糊成一片；而 LOAD 色阶（`#1e293b→…→#f97316→#ef4444`）已经把
- * 颜色通道占满，橙/红在地图里等于"高负荷"，所以风险也不能靠换色调区分。
+ * 为什么不用描边：整张图按 `CROP_VIEWBOX`(高 1500) 缩放到 600–1200px 显示，
+ * 缩放系数只有 **0.4–0.8**，0.7 的描边在屏幕上仅 0.3–0.5 像素（亚像素，抗锯齿后基本消失），
+ * 虚线更会糊成一片。
  *
- * 双色斜纹同时解决这两点：纹理不随缩放变细，且深/浅两色**交替**，
- * 无论肌肉底色是近白（未训练 `#eef2f7`）还是近黑（刚开练的低分位），
- * 至少有一半条纹是可见的。透明度压得比较低，底下的负荷色仍然能读出来。
+ * 为什么斜纹不再表示基因风险：面板里的风险类基因（`injury_risk`）**全是胶原/软骨/骨关节**
+ * （COL12A1 / COL5A1 / GDF5 / MMP3 / COL1A1 / CHST3 / SMOC1），结缔组织遍布全身 ——
+ * COL12A1 一个基因就关联 14 个肌群，21 个肌群里有 16 个会被标成"风险"，地图变成一大片斜纹，
+ * 反而看不出"哪一块"。骨骼肌表型基因（ACTN3 / AMPD1）又不带 `injury_alert`、类别也不是风险类，
+ * 永远不会触发标记。所以空间提示改由**不适反馈**承担 —— 这是肌肉侧、可行动的信号，
+ * 与悬停卡片里的「不适反馈」同一份数据（`body_map_service.get_heatmap_data` 的 `avg_discomfort`）。
+ *
+ * 双色交替的理由不变：纹理不随缩放变细，深/浅两色**交替**使得无论肌肉底色是近白
+ * （未训练 `#eef2f7`）还是近黑（刚开练的低分位），至少有一半条纹可见；
+ * 透明度压得低，底下的负荷色仍能读出来。
  */
-const RISK_HATCH_ID = 'mm-risk-hatch';
-const RISK_HATCH_DARK = 'rgba(15, 76, 117, 0.45)';
-const RISK_HATCH_LIGHT = 'rgba(255, 255, 255, 0.62)';
-const RISK_HATCH_TILE = 12; // SVG 单位；配合 0.4–0.8 的缩放约合 5–10 屏幕像素
+const HATCH_PATTERN_ID = 'mm-discomfort-hatch';
+const HATCH_DARK = 'rgba(15, 76, 117, 0.45)';
+const HATCH_LIGHT = 'rgba(255, 255, 255, 0.62)';
+const HATCH_TILE = 12; // SVG 单位；配合 0.4–0.8 的缩放约合 5–10 屏幕像素
+/**
+ * 打斜纹的最低不适均值（0-10，`avg_discomfort`）。
+ * `> 0` 与悬停卡片的判定一致（有记录就标）；想更保守就抬高，例如 3 = 轻中度以上。
+ */
+const HATCH_MIN_DISCOMFORT = 0;
 
 /** core 提供颜色函数；加载失败时降级为固定色阶，地图本身仍然可用。 */
 let colorModulePromise = null;
@@ -257,17 +268,17 @@ export function createBodyMap({
     neutral.appendChild(svgEl('stop', { offset: '100%', 'stop-color': NEUTRAL_BOTTOM }));
     defs.appendChild(neutral);
 
-    // 风险斜纹：深浅交替，任何肌肉底色上至少有一半条纹可见（见 RISK_HATCH_* 注释）
+    // 不适反馈斜纹：深浅交替，任何肌肉底色上至少有一半条纹可见（见 HATCH_* 注释）
     const hatch = svgEl('pattern', {
-      id: RISK_HATCH_ID,
-      width: String(RISK_HATCH_TILE),
-      height: String(RISK_HATCH_TILE),
+      id: HATCH_PATTERN_ID,
+      width: String(HATCH_TILE),
+      height: String(HATCH_TILE),
       patternUnits: 'userSpaceOnUse',
       patternTransform: 'rotate(45)',
     });
-    const half = RISK_HATCH_TILE / 2;
-    hatch.appendChild(svgEl('rect', { width: String(half), height: String(RISK_HATCH_TILE), fill: RISK_HATCH_DARK }));
-    hatch.appendChild(svgEl('rect', { x: String(half), width: String(half), height: String(RISK_HATCH_TILE), fill: RISK_HATCH_LIGHT }));
+    const half = HATCH_TILE / 2;
+    hatch.appendChild(svgEl('rect', { width: String(half), height: String(HATCH_TILE), fill: HATCH_DARK }));
+    hatch.appendChild(svgEl('rect', { x: String(half), width: String(half), height: String(HATCH_TILE), fill: HATCH_LIGHT }));
     defs.appendChild(hatch);
     svg.appendChild(defs);
 
@@ -286,8 +297,8 @@ export function createBodyMap({
     svg.appendChild(outlineGroup);
 
     const muscleGroup = svgEl('g', { class: 'mm-muscles' });
-    // 斜纹单独成组、叠在所有肌肉之上：相邻肌群边缘互相压盖时，风险标记不会被后画的肌肉盖住。
-    const hatchGroup = svgEl('g', { class: 'mm-risk-hatches', 'pointer-events': 'none' });
+    // 斜纹单独成组、叠在所有肌肉之上：相邻肌群边缘互相压盖时，标记不会被后画的肌肉盖住。
+    const hatchGroup = svgEl('g', { class: 'mm-discomfort-hatches', 'pointer-events': 'none' });
     const paths = new Map(); // group -> [path, ...]
     const hatches = new Map(); // group -> [path, ...]
 
@@ -310,11 +321,11 @@ export function createBodyMap({
       paths.set(group, list);
       muscleGroup.appendChild(path);
 
-      // 同一段 d 的斜纹副本，平时 opacity=0；只有命中基因风险时才打开（只改属性，不增删节点）
+      // 同一段 d 的斜纹副本，平时 opacity=0；只有该部位有不适反馈时才打开（只改属性，不增删节点）
       const hatchPath = svgEl('path', {
         d: muscle.d,
-        class: 'muscle-risk-hatch',
-        fill: `url(#${RISK_HATCH_ID})`,
+        class: 'muscle-discomfort-hatch',
+        fill: `url(#${HATCH_PATTERN_ID})`,
         stroke: 'none',
         opacity: '0',
         'data-group': group,
@@ -450,7 +461,9 @@ export function createBodyMap({
       const id = color ? current.gradientIndex.get(color) : null;
       const fill = id ? `url(#${id})` : EMPTY_MUSCLE_COLOR;
       const selected = Boolean(state.selected && state.selected.group === group);
-      const risk = Boolean(info && info.geneticRisk);
+      // 斜纹 = 该部位近期有不适反馈（见 HATCH_MIN_DISCOMFORT 注释），不再是基因风险
+      const discomfort = info ? Number(info.discomfort) : NaN;
+      const hatched = Number.isFinite(discomfort) && discomfort > HATCH_MIN_DISCOMFORT;
 
       list.forEach((path) => {
         if (path.getAttribute('fill') !== fill) path.setAttribute('fill', fill);
@@ -465,13 +478,13 @@ export function createBodyMap({
           path.setAttribute('stroke', selected ? STROKE_SELECTED : STROKE);
           path.setAttribute('stroke-width', selected ? '1.8' : '0.7');
         }
-        if (path.classList.contains('is-risk') !== risk) path.classList.toggle('is-risk', risk);
+        if (path.classList.contains('has-discomfort') !== hatched) {
+          path.classList.toggle('has-discomfort', hatched);
+        }
       });
 
-      // 风险标记：打开/关闭同一段 d 的斜纹副本。
-      // 原来的做法是给描边加 stroke-dasharray，但那是一条 0.3–0.5 屏幕像素的亚像素虚线，
-      // 实际几乎不可见（图例样本还画成橙色 1.5px，与实际完全不符）。
-      const hatchOpacity = risk ? '1' : '0';
+      // 打开/关闭同一段 d 的斜纹副本（只改属性）。
+      const hatchOpacity = hatched ? '1' : '0';
       (current.hatches.get(group) || []).forEach((hatchPath) => {
         if (hatchPath.getAttribute('opacity') !== hatchOpacity) {
           hatchPath.setAttribute('opacity', hatchOpacity);

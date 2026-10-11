@@ -183,26 +183,44 @@ test('基因 findings：双重编码、拦截状态、无效位点都要正确�
   assert.equal(actn3.summary, '爆发力倾向');
   assert.equal(actn3.risk, false);
 
-  // 无数据时也要返回一条，便于卡片显示"未检测"
-  const [, mybpc3] = geneInsightsForGroup('CHEST', index);
-  assert.equal(mybpc3.hasData, false);
+  // CHEST 现在只关联 ACTN3（MYBPC3 是心肌基因，不该挂到胸大肌上）
+  assert.deepEqual(geneInsightsForGroup('CHEST', index).map((i) => i.gene), ['ACTN3']);
+  // 没有相关基因的肌群返回空数组，卡片会显示"暂无关联基因"
+  assert.deepEqual(geneInsightsForGroup('TRAPEZIUS', index), []);
+
+  // 结缔组织类基因不再出现在地图映射里（COL12A1 一个就关联 14 个肌群，一标一大片）
+  const mapped = new Set(MUSCLE_GROUPS.flatMap((group) => MUSCLE_GENES[group] || []));
+  for (const gene of ['COL12A1', 'COL5A1', 'COL1A1', 'MMP3', 'GDF5', 'CHST3', 'SMOC1', 'MYBPC3']) {
+    assert.equal(mapped.has(gene), false, `${gene} 不该再出现在 MUSCLE_GENES 里`);
+  }
+  assert.deepEqual([...mapped].sort(), ['ACTN3', 'AMPD1'], '地图只保留骨骼肌表型基因');
 
   assert.deepEqual(parseFindings('不是 JSON'), []);
   assert.deepEqual(parseFindings(null), []);
   assert.deepEqual(BLOCKED_FINDING_STATUSES, ['panel_mismatch', 'error', 'not_called']);
 });
 
-test('风险基因会在地图模型里标记出来（供描边提示）', () => {
+test('骨骼肌基因不产生"风险"标记；地图空间提示改由不适反馈承担', () => {
   const model = buildMuscleMapModel({
     sessions: [session(1, [{ name: '深蹲', sets: 4 }])],
     findings: [
+      // 结缔组织类风险位点：不再进地图映射
       { gene: 'GDF5', rsid: 'rs143383', status: 'detected', effect_applies: true, injury_alert: true, category: 'injury_risk', phenotype_conclusion: '膝关节风险' },
+      { gene: 'COL12A1', rsid: 'rs970547', status: 'detected', effect_applies: true, injury_alert: true, category: 'injury_risk' },
+      // 骨骼肌基因：是 power/endurance 类别，不带 injury_alert，不是风险类
+      { gene: 'ACTN3', rsid: 'rs1815739', status: 'detected', effect_applies: true, category: 'power', phenotype_conclusion: '爆发力倾向' },
     ],
+    heatmap: { 'mg-quads': { name: '股四头肌', avg_discomfort: 6, count: 2 } },
     now: NOW,
   });
 
-  assert.equal(model.groups.QUADS.geneticRisk, true);
+  assert.equal(model.groups.QUADS.geneticRisk, false, '结缔组织风险不该再从地图映射里产生');
   assert.equal(model.groups.CHEST.geneticRisk, false);
+  assert.deepEqual(model.groups.QUADS.genes.map((g) => g.gene), ['ACTN3']);
+
+  // 空间提示的数据源：不适反馈（0-10）
+  assert.equal(model.groups.QUADS.discomfort, 6);
+  assert.equal(model.groups.CHEST.discomfort, undefined);
   assert.ok(model.values.QUADS.score > 0);
   assert.equal(model.windowDays, 28);
   assert.ok(model.generatedAt.startsWith('2026-03-15'));

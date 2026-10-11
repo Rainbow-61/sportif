@@ -206,31 +206,46 @@ export const EXERCISE_MUSCLE_MAP = {
 };
 
 /**
- * 肌肉群 → 相关基因（收窄到 gene_panel_v3.json 的 29 个位点，保证卡片上能真的显示用户结果）。
- * 沿用 homepage-map.js 已有的基因标签，并补齐它没有的 MuscleMap 分组。
+ * 肌肉群 → 相关基因（**只收骨骼肌相关**）。
+ *
+ * ⚠️ 2026-10-11 收窄：原先还挂着胶原/软骨/骨关节类基因（COL12A1 / COL5A1 / GDF5 / MMP3）
+ * 与心肌基因 MYBPC3，问题有两个：
+ *   ① **部位对不上**：结缔组织遍布全身 —— COL12A1 一个基因就关联 14 个肌群，
+ *      只要它带 `injury_alert`，21 个肌群里有 16 个被标成"风险"，地图变成一大片斜纹；
+ *   ② **范畴错误**：MYBPC3 是**心肌**肌球蛋白结合蛋白，标在**胸大肌**（骨骼肌）上没有依据。
+ * 结缔组织/关节风险属于基因档案页（`genes.html`）的内容，不该由"肌肉地图"承担。
+ *
+ * 留下的两个都是骨骼肌表型基因：ACTN3（快肌纤维 / 爆发力）、AMPD1（耐力代谢 / 恢复）。
+ * 代价：BACK_UPPER / BACK_LOWER / TRAPEZIUS / RHOMBOIDS / FOREARMS /
+ * HIP_FLEXORS / ADDUCTORS / ABDUCTORS 这 8 个肌群暂时没有相关基因，
+ * 悬停卡片会显示"暂无关联基因"（不伪造映射）。
+ *
+ * ℹ️ 注意这两个基因**不会**触发"风险"标记：它们的类别是 power / endurance，
+ * 不含 `injury_alert`，也都不在 `RISK_CATEGORIES` 里 —— 面板里的风险类基因全是结缔组织类。
+ * 所以地图上的空间提示改由**不适反馈**承担（见 `body-map-musclemap.js` 的 HATCH_*）。
  */
 export const MUSCLE_GENES = {
-  CHEST: ['ACTN3', 'MYBPC3'],
-  BACK_UPPER: ['COL12A1', 'MMP3'],
-  BACK_LOWER: ['COL12A1', 'GDF5'],
-  TRAPEZIUS: ['COL12A1'],
-  RHOMBOIDS: ['COL12A1', 'MMP3'],
-  LATS: ['ACTN3', 'COL12A1'],
-  SHOULDERS_FRONT: ['ACTN3', 'COL12A1'],
-  SHOULDERS_SIDE: ['ACTN3', 'COL12A1'],
-  SHOULDERS_REAR: ['ACTN3', 'COL12A1'],
+  CHEST: ['ACTN3'],
+  BACK_UPPER: [],
+  BACK_LOWER: [],
+  TRAPEZIUS: [],
+  RHOMBOIDS: [],
+  LATS: ['ACTN3'],
+  SHOULDERS_FRONT: ['ACTN3'],
+  SHOULDERS_SIDE: ['ACTN3'],
+  SHOULDERS_REAR: ['ACTN3'],
   BICEPS: ['ACTN3'],
   TRICEPS: ['ACTN3'],
-  FOREARMS: ['COL12A1', 'COL5A1'],
+  FOREARMS: [],
   CORE: ['ACTN3', 'AMPD1'],
   OBLIQUES: ['ACTN3', 'AMPD1'],
-  GLUTES: ['ACTN3', 'GDF5'],
-  QUADS: ['ACTN3', 'GDF5'],
-  HAMSTRINGS: ['COL12A1', 'AMPD1'],
-  CALVES: ['AMPD1', 'COL12A1'],
-  HIP_FLEXORS: ['GDF5', 'COL12A1'],
-  ADDUCTORS: ['COL12A1', 'GDF5'],
-  ABDUCTORS: ['GDF5', 'COL12A1'],
+  GLUTES: ['ACTN3'],
+  QUADS: ['ACTN3'],
+  HAMSTRINGS: ['AMPD1'],
+  CALVES: ['AMPD1'],
+  HIP_FLEXORS: [],
+  ADDUCTORS: [],
+  ABDUCTORS: [],
 };
 
 /** 后端会拒绝解读 / 判定失败的位点状态：不参与"基因相关性"展示。 */
