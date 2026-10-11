@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>sportif | 我的</title>
+  <title data-i18n="title_me">sportif | 我的</title>
   <link rel="stylesheet" href="styles.css">
   <script src="data/api-client.js"></script>
 </head>
@@ -28,12 +28,7 @@
 
     <!-- 侧边栏导航 -->
     <nav class="product-nav product-nav--rail" aria-label="Primary navigation">
-      <a class="product-nav__link" href="index.html"><span>首页</span></a>
-      <a class="product-nav__link" href="training-plan.html"><span>训练计划</span></a>
-      <a class="product-nav__link" href="exercise-library.html"><span>动作库</span></a>
-      <a class="product-nav__link" href="physique.html"><span>体质画像</span></a>
-      <a class="product-nav__link" href="genes.html"><span>基因档案</span></a>
-      <a class="product-nav__link active" href="my.html"><span>我的</span></a>
+      <!-- 导航由 nav-component.js 自动生成 -->
     </nav>
 
     <!-- 主内容区 -->
@@ -158,8 +153,8 @@
               </div>
             </div>
             <ul style="margin: 1rem 0; padding-left: 1.5rem;">
-              <li data-i18n="my_professional_feature_1"><strong>基因数据分析</strong></li>
-              <li data-i18n="my_professional_feature_2"><strong>个性化基因建议</strong></li>
+              <li data-i18n-html="my_professional_feature_1"><strong>基因数据分析</strong></li>
+              <li data-i18n-html="my_professional_feature_2"><strong>个性化基因建议</strong></li>
               <li data-i18n="my_professional_feature_3">Premium 所有功能</li>
               <li data-i18n="my_professional_feature_4">优先客服支持</li>
               <li data-i18n="my_professional_feature_5">数据导出功能</li>
@@ -267,6 +262,7 @@
   </div>
 
   <!-- 脚本 -->
+  <script src="i18n/my.js"></script>
   <script src="script.js"></script>
   <script src="nav-component.js"></script>
   <script src="data/storage.js"></script>

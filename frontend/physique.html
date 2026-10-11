@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>sportif | 体质画像</title>
+    <title data-i18n="physique_doc_title">sportif | 体质画像</title>
     <link rel="stylesheet" href="styles.css">
     <script src="data/api-client.js"></script>
     <style>
@@ -422,7 +422,7 @@
                 <div class="brand-mark sketch-mark">S</div>
                 <div>
                     <p class="brand-name">sportif</p>
-                    <p class="brand-subtitle">体质画像</p>
+                    <p class="brand-subtitle" data-i18n="physique_brand_subtitle">体质画像</p>
                 </div>
             </div>
             <div class="header-controls">
@@ -446,8 +446,8 @@
         <main class="archive-desk archive-desk--wide">
             <div class="physique-container">
                 <div class="physique-header">
-                    <h1>体质画像</h1>
-                    <p class="physique-subtitle">基于训练数据的身体素质综合分析</p>
+                    <h1 data-i18n="physique_title">体质画像</h1>
+                    <p class="physique-subtitle" data-i18n="physique_subtitle">基于训练数据的身体素质综合分析</p>
                 </div>
 
                 <!-- 主内容区域 -->
@@ -455,24 +455,24 @@
                     <!-- 左侧：身体地图 -->
                     <div class="body-map-section">
                         <div class="body-map-header">
-                            <h2>🗺️ 肌肉地形图</h2>
+                            <h2 data-i18n="physique_map_title">🗺️ 肌肉地形图</h2>
                             <div class="view-toggle">
-                                <button class="view-btn active" data-view="front">正面</button>
-                                <button class="view-btn" data-view="back">背面</button>
+                                <button class="view-btn active" data-view="front" data-i18n="physique_view_front">正面</button>
+                                <button class="view-btn" data-view="back" data-i18n="physique_view_back">背面</button>
                             </div>
                         </div>
                         <!-- 图例与风险说明放在图上方：身体很高，放下面会被推到首屏之外 -->
                         <div id="bodyMapLegend" class="muscle-map-legend" aria-hidden="true"></div>
                         <p class="muscle-map-legend-note">
                             <span class="risk-sample" aria-hidden="true"></span>
-                            <span>虚线边框：该部位相关基因有风险提示 ·</span>
-                            <a href="genes.html">查看基因档案</a>
+                            <span data-i18n="physique_risk_note">虚线边框：该部位相关基因有风险提示 ·</span>
+                            <a href="genes.html" data-i18n="physique_view_genes">查看基因档案</a>
                         </p>
                         <div class="body-map-stage">
                             <div id="bodyMapContainer"></div>
                             <div class="muscle-map-aside">
                                 <aside id="bodyMapCard" class="muscle-map-card" hidden aria-live="polite"></aside>
-                                <p id="bodyMapHint" class="muscle-map-hint">
+                                <p id="bodyMapHint" class="muscle-map-hint" data-i18n="physique_hint">
                                     悬停肌肉查看近期负荷与相关基因，点击可固定/取消选中。
                                 </p>
                             </div>
@@ -487,6 +487,7 @@
     <!-- 脚本 -->
     <script src="data/genetic-repository.js"></script>
     <script type="module" src="physique-app.js"></script>
+    <script src="i18n/physique.js"></script>
     <script src="script.js"></script>
     <script src="nav-component.js"></script>
 </body>

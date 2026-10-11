@@ -217,11 +217,9 @@
         parts.button.style.cursor = isCurrent ? 'not-allowed' : '';
         parts.button.style.background = isCurrent ? '#10b981' : '';
         parts.button.style.color = isCurrent ? 'white' : '';
-        // i18n：当前等级显示"当前"，其余恢复"升级"（交由 translate 处理）
+        // i18n：当前等级显示"当前"，其余恢复"升级"
         parts.button.dataset.i18n = isCurrent ? 'my_current' : 'my_upgrade';
-        parts.button.textContent = isCurrent
-          ? (window.t ? window.t('my_current') : '当前')
-          : (window.t ? window.t('my_upgrade') : '升级');
+        parts.button.textContent = t(isCurrent ? 'my_current' : 'my_upgrade');
       }
     });
   }
@@ -260,14 +258,14 @@
     const nickname = elements.nicknameInput.value.trim();
 
     if (!nickname) {
-      alert('昵称不能为空');
+      alert(t('my_alert_nickname_empty'));
       return;
     }
 
     // TODO: 发送到API
     currentUser.nickname = nickname;
 
-    alert('账户信息已保存');
+    alert(t('my_alert_account_saved'));
     renderUserInfo();
   }
 
@@ -280,24 +278,24 @@
     const confirm = elements.confirmPassword.value;
 
     if (!current || !newPass || !confirm) {
-      alert('请填写所有密码字段');
+      alert(t('my_alert_password_fields_required'));
       return;
     }
 
     if (newPass !== confirm) {
-      alert('新密码和确认密码不一致');
+      alert(t('my_alert_password_mismatch'));
       return;
     }
 
     if (newPass.length < 8) {
-      alert('密码至少需要8个字符');
+      alert(t('my_alert_password_too_short'));
       return;
     }
 
     // TODO: 发送到API
     console.log('修改密码:', { current, newPass });
 
-    alert('密码修改成功');
+    alert(t('my_alert_password_changed'));
 
     // 清空表单
     elements.currentPassword.value = '';
@@ -318,7 +316,7 @@
     // TODO: 发送到API
     console.log('保存偏好设置:', currentUser.preferences);
 
-    alert('偏好设置已保存');
+    alert(t('my_alert_preferences_saved'));
   }
 
   /**
@@ -340,7 +338,7 @@
     a.click();
     URL.revokeObjectURL(url);
 
-    alert('数据导出成功');
+    alert(t('my_alert_export_success'));
   }
 
   /**
@@ -355,28 +353,28 @@
     // TODO: 发送到API
     console.log('保存隐私设置:', currentUser.privacy);
 
-    alert('隐私设置已保存');
+    alert(t('my_alert_privacy_saved'));
   }
 
   /**
    * 删除账户
    */
   function deleteAccount() {
-    const confirmed = confirm('确定要删除账户吗？此操作无法撤销，您的所有数据将被永久删除。');
+    const confirmed = confirm(t('my_confirm_delete_account'));
 
     if (!confirmed) return;
 
-    const doubleCheck = prompt('请输入 "DELETE" 以确认删除账户:');
+    const doubleCheck = prompt(t('my_prompt_delete_confirm'));
 
     if (doubleCheck !== 'DELETE') {
-      alert('取消删除');
+      alert(t('my_alert_delete_cancelled'));
       return;
     }
 
     // TODO: 发送到API
     console.log('删除账户');
 
-    alert('账户已删除');
+    alert(t('my_alert_account_deleted'));
     window.location.href = 'index.html';
   }
 
@@ -397,7 +395,7 @@
     // 退出登录
     if (elements.logoutBtn) {
       elements.logoutBtn.addEventListener('click', () => {
-        if (confirm('确定要退出登录吗？')) {
+        if (confirm(t('my_confirm_logout'))) {
           window.apiClient.logout();
         }
       });

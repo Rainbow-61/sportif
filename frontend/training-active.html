@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>sportif | 训练中</title>
+    <title data-i18n="active_title">sportif | 训练中</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&family=Noto+Serif+SC:wght@400;600&display=swap" rel="stylesheet" />
@@ -276,8 +276,10 @@
             <div class="progress-bar-fill-active" id="overallProgress" style="width: 0%"></div>
         </div>
         <div class="training-meta">
-            <span id="exerciseProgress">动作 1/8</span>
-            <span id="setProgress">第 1/4 组</span>
+            <!-- 进度与目标都带运行时数字：这里用 *_sample 静态兜底（updateI18n 无参调用 t()，
+                 用模板键会先闪一行「动作 {current}/{total}」），真实值由 training-active-app.js 渲染 -->
+            <span id="exerciseProgress" data-i18n="active_progress_sample">动作 1/8</span>
+            <span id="setProgress" data-i18n="active_set_progress_sample">第 1/4 组</span>
             <span id="sessionTimer">00:00</span>
         </div>
     </header>
@@ -286,20 +288,20 @@
     <div class="training-container">
         <!-- 动作展示 -->
         <div class="exercise-display">
-            <div class="exercise-gif loading" id="exerciseGif">
+            <div class="exercise-gif loading" id="exerciseGif" data-i18n="loading">
                 加载中...
             </div>
-            <h2 class="exercise-title" id="exerciseName">卧推</h2>
-            <p class="exercise-specs" id="exerciseSpecs">目标: 4组 × 10次 @ 60kg</p>
+            <h2 class="exercise-title" id="exerciseName" data-i18n="active_exercise_sample">卧推</h2>
+            <p class="exercise-specs" id="exerciseSpecs" data-i18n="active_target_spec_sample">目标: 4组 × 10次 @ 60kg</p>
             <div class="target-muscles" id="targetMuscles">
-                <span class="muscle-tag">胸肌</span>
-                <span class="muscle-tag">三头肌</span>
+                <span class="muscle-tag" data-i18n="active_muscle_chest">胸肌</span>
+                <span class="muscle-tag" data-i18n="active_muscle_triceps">三头肌</span>
             </div>
         </div>
 
         <!-- 休息计时器 -->
         <div class="rest-timer hidden" id="restTimer">
-            <p class="timer-label">组间休息</p>
+            <p class="timer-label" data-i18n="active_rest_label">组间休息</p>
             <div class="timer-display" id="restDisplay">01:30</div>
             <div class="timer-progress">
                 <div class="timer-progress-fill" id="restProgress" style="width: 100%"></div>
@@ -309,15 +311,15 @@
         <!-- 数据输入 -->
         <div class="data-input-section" id="dataInput">
             <div class="input-group">
-                <label class="input-label" for="actualReps">实际次数</label>
+                <label class="input-label" for="actualReps" data-i18n="active_actual_reps">实际次数</label>
                 <div class="input-row">
                     <input type="number" id="actualReps" class="input-field" placeholder="10" min="0">
-                    <span class="input-unit">次</span>
+                    <span class="input-unit" data-i18n="active_unit_reps">次</span>
                 </div>
             </div>
 
             <div class="input-group">
-                <label class="input-label" for="actualWeight">实际重量</label>
+                <label class="input-label" for="actualWeight" data-i18n="active_actual_weight">实际重量</label>
                 <div class="input-row">
                     <input type="number" id="actualWeight" class="input-field" placeholder="60" min="0" step="2.5">
                     <span class="input-unit">kg</span>
@@ -325,40 +327,41 @@
             </div>
 
             <div class="input-group">
-                <label class="input-label" for="rpeSlider">RPE (主观疲劳度)</label>
+                <label class="input-label" for="rpeSlider" data-i18n="active_rpe_label">RPE (主观疲劳度)</label>
                 <input type="range" id="rpeSlider" class="rpe-slider" min="1" max="10" value="7">
                 <div class="rpe-display">
                     <span class="rpe-value" id="rpeValue">7</span>
-                    <span class="input-unit">轻松 ← → 力竭</span>
+                    <span class="input-unit" data-i18n="active_rpe_scale">轻松 ← → 力竭</span>
                 </div>
             </div>
 
             <div class="input-group">
-                <label class="input-label" for="painLevel">疼痛等级</label>
+                <label class="input-label" for="painLevel" data-i18n="active_pain_label">疼痛等级</label>
                 <input type="range" id="painLevel" class="rpe-slider" min="0" max="10" value="0">
                 <div class="rpe-display">
                     <span class="rpe-value" id="painValue">0</span>
-                    <span class="input-unit">无痛 ← → 剧痛</span>
+                    <span class="input-unit" data-i18n="active_pain_scale">无痛 ← → 剧痛</span>
                 </div>
             </div>
         </div>
 
         <!-- 操作按钮 -->
         <div class="action-buttons">
-            <button class="action-btn action-btn-secondary" id="skipBtn">跳过</button>
-            <button class="action-btn action-btn-primary" id="completeBtn">完成本组</button>
+            <button class="action-btn action-btn-secondary" id="skipBtn" data-i18n="active_skip">跳过</button>
+            <button class="action-btn action-btn-primary" id="completeBtn" data-i18n="active_complete_set">完成本组</button>
         </div>
         <div class="action-buttons">
-            <button class="action-btn action-btn-danger" id="endBtn">结束训练</button>
+            <button class="action-btn action-btn-danger" id="endBtn" data-i18n="active_end">结束训练</button>
         </div>
 
         <!-- 总时长 -->
         <div class="session-timer">
-            总训练时长: <span id="totalTimer">00:00</span>
+            <span data-i18n="active_total_duration">总训练时长:</span> <span id="totalTimer">00:00</span>
         </div>
     </div>
 
     <!-- 脚本 -->
+    <script src="i18n/training-active.js"></script>
     <script src="script.js"></script>
     <script src="data/storage.js"></script>
     <script src="data/exercise-name-mapping.js"></script>

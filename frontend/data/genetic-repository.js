@@ -10,6 +10,16 @@
   // the API, so a relative base avoids pinning a port here.
   const API_BASE_URL = '/api/v1';
 
+  /**
+   * 错误文案取当前语言。
+   *
+   * 这些 message 会被页面 `alert(error.message)` 直接展示，所以不能写死中文 ——
+   * 否则英文界面会出现「Upload failed: 上传失败」。词条在 script.js 公共词典的 `err_*`。
+   * 本文件被 genes.html / gene-detail.html 引入，两页都会加载 script.js；
+   * 万一 `t` 不可用（脚本被单独引用），回落中文原文，界面仍是可读的。
+   */
+  const message = (key, fallback) => (typeof t === 'function' ? t(key) : fallback);
+
   class GeneticRepository {
     constructor() {
       this.apiClient = window.apiClient;
@@ -57,14 +67,14 @@
 
       if (!response.ok) {
         const error = await response.json();
-        throw new Error(error.error?.message || '上传失败');
+        throw new Error(error.error?.message || message('err_upload_failed', '上传失败'));
       }
 
       const result = await response.json();
       if (result.success) {
         return result.data;
       }
-      throw new Error('上传失败');
+      throw new Error(message('err_upload_failed', '上传失败'));
     }
 
     /**
@@ -78,7 +88,7 @@
       });
 
       if (!response.ok) {
-        throw new Error('获取文件列表失败');
+        throw new Error(message('err_file_list_failed', '获取文件列表失败'));
       }
 
       const result = await response.json();
@@ -100,14 +110,14 @@
       });
 
       if (!response.ok) {
-        throw new Error('获取文件详情失败');
+        throw new Error(message('err_file_detail_failed', '获取文件详情失败'));
       }
 
       const result = await response.json();
       if (result.success) {
         return result.data;
       }
-      throw new Error('获取文件详情失败');
+      throw new Error(message('err_file_detail_failed', '获取文件详情失败'));
     }
 
     /**
@@ -125,14 +135,14 @@
 
       if (!response.ok) {
         const error = await response.json();
-        throw new Error(error.error?.message || '提交同意失败');
+        throw new Error(error.error?.message || message('err_consent_failed', '提交同意失败'));
       }
 
       const result = await response.json();
       if (result.success) {
         return result.data;
       }
-      throw new Error('提交同意失败');
+      throw new Error(message('err_consent_failed', '提交同意失败'));
     }
 
     /**
@@ -150,14 +160,14 @@
 
       if (!response.ok) {
         const error = await response.json();
-        throw new Error(error.error?.message || '开始分析失败');
+        throw new Error(error.error?.message || message('err_analysis_start_failed', '开始分析失败'));
       }
 
       const result = await response.json();
       if (result.success) {
         return result.data;
       }
-      throw new Error('开始分析失败');
+      throw new Error(message('err_analysis_start_failed', '开始分析失败'));
     }
 
     /**
@@ -172,14 +182,14 @@
       });
 
       if (!response.ok) {
-        throw new Error('获取分析状态失败');
+        throw new Error(message('err_analysis_status_failed', '获取分析状态失败'));
       }
 
       const result = await response.json();
       if (result.success) {
         return result.data;
       }
-      throw new Error('获取分析状态失败');
+      throw new Error(message('err_analysis_status_failed', '获取分析状态失败'));
     }
 
     /**
@@ -202,7 +212,7 @@
             if (status.status === 'completed') {
               resolve(status);
             } else if (status.status === 'failed') {
-              reject(new Error(status.error_message || '分析失败'));
+              reject(new Error(status.error_message || message('err_analysis_failed', '分析失败')));
             } else {
               // 继续轮询
               setTimeout(poll, interval);
@@ -227,7 +237,7 @@
       });
 
       if (!response.ok) {
-        throw new Error('获取报告列表失败');
+        throw new Error(message('err_report_list_failed', '获取报告列表失败'));
       }
 
       const result = await response.json();
@@ -249,14 +259,14 @@
       });
 
       if (!response.ok) {
-        throw new Error('获取报告详情失败');
+        throw new Error(message('err_report_detail_failed', '获取报告详情失败'));
       }
 
       const result = await response.json();
       if (result.success) {
         return result.data;
       }
-      throw new Error('获取报告详情失败');
+      throw new Error(message('err_report_detail_failed', '获取报告详情失败'));
     }
 
     /**
@@ -271,7 +281,7 @@
       });
 
       if (!response.ok) {
-        throw new Error('删除文件失败');
+        throw new Error(message('err_file_delete_failed', '删除文件失败'));
       }
 
       const result = await response.json();

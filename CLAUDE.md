@@ -145,6 +145,39 @@
    - 运动损伤风险预警
    - 自动调整建议生成
 
+## 前端 i18n（中英双语）
+
+**约定全文见 `frontend/i18n/README.md`**（写新页面/新文案前先读它）。要点：
+
+- **两层词典**：`i18n/<page>.js`（页面层，`window.SPORTIF_I18N_PAGE`）→ `script.js` 的
+  `const translations`（公共层）→ 原样返回 key。最后的"原样返回"是故意的：漏配时页面会直接
+  显示 `index_welcome_title` 这种 key，一眼能看见。
+- **默认语言 `zh`**（`script.js` 的 `DEFAULT_LANG`）。页面正文以中文撰写，`<html lang="zh-CN">`，
+  `t()` / `translateMuscle()` / `translateLevel()` 三处默认值必须一致（曾经前者是 `en`、后两者是 `zh`）。
+- **HTML** 用 `data-i18n` / `data-i18n-html` / `data-i18n-placeholder` / `data-i18n-title` /
+  `data-i18n-aria-label`；内联中文原文**保留**作 JS 未加载时的兜底。
+  ⚠️ 带运行时数字的占位（`动作 1/8`）**不能**挂 `data-i18n` —— `updateI18n()` 是无参调用 `t()`，
+  会把 `{current}/{total}` 原样写进页面；这类元素由 JS 用 `t(key, {params})` 渲染。
+- **页面 JS**：动态文案走 `t()`；语言切换时 `document` 会派发 `languageChanged`，页面在该事件里重渲染。
+  像 `physique-app.js` 这类会被 Node 测试直接 import 的文件，用本地
+  `t(key, 内联中文兜底, params)` 转发全局 `t()`、没有词典时插值兜底。
+- **基因名称一律斜体**：`script.js` 的 `emphasizeGeneNames()` 在渲染后遍历文本节点，把
+  `GENE_SYMBOLS`（必须与 `backend/gene_panel_v3.json` 对齐）里的基因符号包成
+  `<em class="gene-name">`，并用 `MutationObserver` 覆盖动态渲染与后端返回的解释文本。
+  **不要**在模板里手写 `<em>ACTN3</em>`。
+- **不翻译**：基因符号、rsID、品牌 `Sportif`、数值与单位、后端返回的自由文本与枚举值
+  （展示前用映射表转文案）。
+
+**守门测试**（`cd frontend && node --test "tests/*.test.mjs"`，共 82 条）：
+
+| 测试 | 抓什么 |
+|---|---|
+| `i18n-smoke.test.mjs` | `initLanguage()` 链路能跑完（曾因它被误删导致全站 i18n 瘫痪）、语言切换真的改文案、两层查找在真实加载顺序下生效 |
+| `gene-name-italic.test.mjs` | 词表与面板一致、切词不误伤 `ACETYL`/`TNFalpha`、真实驱动一遍包裹逻辑、CSS 必须 italic、页面里不许手写斜体基因名 |
+| `page-integrity.test.mjs` | 页面用到的键必须被**它自己加载的词典**解析、en/zh 键集对齐、内联兜底必须与词典 zh 一字不差、**HTML 里不留未接入 i18n 的中文**、无死键、导航统一、无死链 |
+
+
+
 ## 开发规范
 
 ### 代码风格
@@ -300,6 +333,12 @@ sportif/
 │   ├── physique.html            # 体质画像页（身体地图；整块宽度与空间都给地图）
 │   ├── physique-app.js          # 体质画像页逻辑（ES module：数据装配 + 悬停卡片）
 │   ├── body-map-musclemap.js    # 身体地图渲染器（MuscleMap 的 vanilla 适配层）
+│   ├── nav-component.js         # 统一左侧主导航（文案走公共词典 nav_* 键）
+│   ├── i18n/                    # 页面级词典（中英双语），约定见 i18n/README.md
+│   │   ├── README.md            # ⚠️ 写新页面/新文案前先读
+│   │   ├── index.js / my.js / physique.js / genes.js / gene-detail.js
+│   │   ├── training-plan.js / training-active.js / training-feedback.js
+│   │   └── exercise-library.js / auth.js
 │   ├── data/
 │   │   ├── storage.js           # 本地存储工具
 │   │   ├── models.js            # 数据模型定义
@@ -321,7 +360,9 @@ sportif/
 │   │   ├── training-plan-feedback.test.mjs # 计划页"当前计划为何是这样"（最后微调/来源/安全/依据）
 │   │   ├── training-session-flow.test.mjs  # 练完写入链路（PATCH 完成+时长、反馈 0-10、跳过也算完成）
 │   │   ├── my-membership-marker.test.mjs   # 「我的」页"当前"标记按 tier 显隐
-│   │   ├── page-integrity.test.mjs      # 页面完整性（已删页面/死链/导航一致/i18n 键完整且无死键）
+│   │   ├── i18n-smoke.test.mjs          # initLanguage 链路 / 语言切换 / 两层词典查找
+│   │   ├── gene-name-italic.test.mjs    # 基因名斜体（词表与面板对齐 + 真实包裹逻辑）
+│   │   ├── page-integrity.test.mjs      # 页面完整性（已删页面/死链/导航统一/i18n 完整性/无死键）
 │   │   └── frontend-syntax.test.mjs     # 全部 .js 语法（含 ES module）
 │   └── ...
 ├── SPEC_v0.5.md                 # 产品规格文档

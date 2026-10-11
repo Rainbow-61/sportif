@@ -9,6 +9,29 @@
   const repo = window.geneticRepository;
   const apiClient = window.apiClient;
 
+  /**
+   * 取词：优先走 script.js 的全局 t()（页面词典 i18n/genes.js → 公共词典）。
+   *
+   * 只加载应用脚本时（node 测试沙箱不带 script.js）拿不到全局 t()，第二个参数是
+   * **内联中文兜底**（i18n/README.md 要求保留中文原文）：此时按 {占位符} 自行插值，
+   * 界面仍然是可读中文而不是裸 key。
+   */
+  function t(key, fallback, params) {
+    const values = params || {};
+    if (typeof window.t === 'function') return window.t(key, values);
+    return String(fallback === undefined ? key : fallback)
+      .replace(/\{(\w+)\}/g, (match, name) =>
+        (Object.prototype.hasOwnProperty.call(values, name) ? String(values[name]) : match));
+  }
+
+  /** 日期本地化用的语言代码（与 script.js 的 currentLang 同一来源，缺席时按 zh）。 */
+  function localeCode() {
+    const lang = (typeof currentLang === 'function' ? currentLang() : null)
+      || localStorage.getItem('sportif-lang')
+      || 'zh';
+    return lang === 'en' ? 'en-US' : 'zh-CN';
+  }
+
   // 应用状态
   let appState = {
     userTier: 'free', // free | premium | professional
@@ -45,6 +68,7 @@
 
     // 根据用户等级决定视图
     if (appState.userTier === 'free') {
+      appState.view = 'no_access';
       renderNoAccess();
       return;
     }
@@ -117,19 +141,20 @@
       if (main) {
         main.innerHTML = `
           <div class="report-header">
-            <h1 class="archive-title">✅ 你的基因档案已生成</h1>
-            <p class="archive-desc">分析已完成并入库，但这一页渲染时出错了。</p>
+            <h1 class="archive-title">${t('genes_report_render_error_title', '✅ 你的基因档案已生成')}</h1>
+            <p class="archive-desc">${t('genes_report_render_error_desc', '分析已完成并入库，但这一页渲染时出错了。')}</p>
           </div>
           <div class="panel" style="border-left: 4px solid #f87171;">
-            <p style="margin: 0 0 0.5rem 0;"><strong>渲染错误：</strong>${escapeHtmlText(error && error.message)}</p>
+            <p style="margin: 0 0 0.5rem 0;"><strong>${t('genes_report_render_error_label', '渲染错误：')}</strong>${escapeHtmlText(error && error.message)}</p>
             <p style="margin: 0; color: var(--muted); font-size: 0.875rem;">
-              数据没有丢失：报告与位点结论都已保存在服务器上。刷新页面可重试；
-              若持续出现，请把这条错误信息反馈给我们。
+              ${t('genes_report_render_error_note', '数据没有丢失：报告与位点结论都已保存在服务器上。刷新页面可重试；若持续出现，请把这条错误信息反馈给我们。')}
             </p>
           </div>
         `;
       }
-      alert(`报告已生成，但页面渲染出错：${(error && error.message) || error}`);
+      alert(t('genes_report_render_error_alert', '报告已生成，但页面渲染出错：{message}', {
+        message: (error && error.message) || error
+      }));
     }
   }
 
@@ -188,60 +213,59 @@
   function renderNoAccess() {
     const main = document.getElementById('genes-main');
     main.innerHTML = `
-      <p class="archive-eyebrow">演示模式</p>
-      <h1 class="archive-title">基因档案已锁定</h1>
+      <p class="archive-eyebrow">${t('genes_demo_eyebrow', '演示模式')}</p>
+      <h1 class="archive-title">${t('genes_locked_title', '基因档案已锁定')}</h1>
       <p class="archive-desc">
-        免费版仅展示演示内容。升级到 <strong>Premium</strong> 或 <strong>Professional</strong>
-        解锁基因分析功能。
+        ${t('genes_locked_desc', '免费版仅展示演示内容。升级到 <strong>Premium</strong> 或 <strong>Professional</strong> 解锁基因分析功能。')}
       </p>
 
       <div style="margin: 2rem 0;">
-        <a href="my.html" class="btn-primary">升级会员</a>
+        <a href="my.html" class="btn-primary">${t('genes_upgrade_membership', '升级会员')}</a>
       </div>
 
-      <h2 style="font-size: 1.25rem; margin: 3rem 0 1.5rem;">功能预览</h2>
+      <h2 style="font-size: 1.25rem; margin: 3rem 0 1.5rem;">${t('genes_feature_preview', '功能预览')}</h2>
 
       <div class="gene-index-grid">
         <div class="gene-card demo-card">
           <span class="slip-tag">DEMO</span>
           <h3>ACTN3</h3>
-          <p>快肌纤维 · 爆发力</p>
+          <p>${t('genes_demo_actn3_desc', '快肌纤维 · 爆发力')}</p>
         </div>
         <div class="gene-card demo-card">
           <span class="slip-tag">DEMO</span>
           <h3>ACE</h3>
-          <p>心血管适应 · 耐力</p>
+          <p>${t('genes_demo_ace_desc', '心血管适应 · 耐力')}</p>
         </div>
         <div class="gene-card demo-card">
           <span class="slip-tag">DEMO</span>
           <h3>SOD2</h3>
-          <p>抗氧化 · 恢复</p>
+          <p>${t('genes_demo_sod2_desc', '抗氧化 · 恢复')}</p>
         </div>
         <div class="gene-card demo-card">
           <span class="slip-tag">DEMO</span>
           <h3>IL6</h3>
-          <p>炎症反应 · 恢复</p>
+          <p>${t('genes_demo_il6_desc', '炎症反应 · 恢复')}</p>
         </div>
         <div class="gene-card demo-card">
           <span class="slip-tag">DEMO</span>
           <h3>ADRB2</h3>
-          <p>脂肪代谢 · 减脂</p>
+          <p>${t('genes_demo_adrb2_desc', '脂肪代谢 · 减脂')}</p>
         </div>
         <div class="gene-card demo-card">
           <span class="slip-tag">DEMO</span>
           <h3>COL1A1</h3>
-          <p>结缔组织 · 损伤风险</p>
+          <p>${t('genes_demo_col1a1_desc', '结缔组织 · 损伤风险')}</p>
         </div>
       </div>
 
       <div style="margin: 3rem 0; padding: 1.5rem; background: rgba(255,255,255,0.03); border-radius: 8px;">
-        <h3 style="font-size: 1rem; margin-bottom: 0.75rem;">基因分析可以帮助你：</h3>
+        <h3 style="font-size: 1rem; margin-bottom: 0.75rem;">${t('genes_helps_title', '基因分析可以帮助你：')}</h3>
         <ul style="margin: 0; padding-left: 1.5rem; line-height: 1.8;">
-          <li>了解你的运动天赋倾向（爆发力/耐力）</li>
-          <li>优化训练计划和强度</li>
-          <li>识别运动损伤风险</li>
-          <li>个性化恢复策略</li>
-          <li>提升训练效率</li>
+          <li>${t('genes_helps_1', '了解你的运动天赋倾向（爆发力/耐力）')}</li>
+          <li>${t('genes_helps_2', '优化训练计划和强度')}</li>
+          <li>${t('genes_helps_3', '识别运动损伤风险')}</li>
+          <li>${t('genes_helps_4', '个性化恢复策略')}</li>
+          <li>${t('genes_helps_5', '提升训练效率')}</li>
         </ul>
       </div>
     `;
@@ -253,30 +277,30 @@
   function renderEmptyView() {
     const main = document.getElementById('genes-main');
     main.innerHTML = `
-      <h1 class="archive-title">上传你的基因数据</h1>
+      <h1 class="archive-title">${t('genes_upload_title', '上传你的基因数据')}</h1>
       <p class="archive-desc">
-        支持 <code>.vcf</code> 和 <code>.vcf.gz</code> 格式的基因数据文件
+        ${t('genes_upload_formats', '支持 <code>.vcf</code> 和 <code>.vcf.gz</code> 格式的基因数据文件')}
       </p>
 
       <div class="upload-zone" id="upload-zone">
         <div class="upload-icon">📤</div>
-        <p class="upload-text">将 VCF 文件拖到这里</p>
-        <p class="upload-subtext">或</p>
-        <button class="btn-primary" id="select-file-btn">选择文件</button>
+        <p class="upload-text">${t('genes_upload_drop', '将 VCF 文件拖到这里')}</p>
+        <p class="upload-subtext">${t('genes_upload_or', '或')}</p>
+        <button class="btn-primary" id="select-file-btn">${t('genes_upload_select', '选择文件')}</button>
         <input type="file" id="file-input" accept=".vcf,.vcf.gz" style="display: none;">
       </div>
 
       <div class="info-section">
-        <h3>如何获取基因数据？</h3>
+        <h3>${t('genes_upload_how_title', '如何获取基因数据？')}</h3>
         <ul>
-          <li>23andMe: 下载原始数据 (Raw Data)</li>
-          <li>AncestryDNA: 导出 DNA 数据</li>
-          <li>其他基因检测公司提供的 VCF 文件</li>
+          <li>${t('genes_upload_how_23andme', '23andMe: 下载原始数据 (Raw Data)')}</li>
+          <li>${t('genes_upload_how_ancestry', 'AncestryDNA: 导出 DNA 数据')}</li>
+          <li>${t('genes_upload_how_other', '其他基因检测公司提供的 VCF 文件')}</li>
         </ul>
       </div>
 
       <div class="privacy-notice">
-        <p>🔒 你的数据将被加密存储，仅用于个性化训练建议</p>
+        <p>${t('genes_upload_privacy', '🔒 你的数据将被加密存储，仅用于个性化训练建议')}</p>
       </div>
     `;
 
@@ -332,7 +356,7 @@
   async function handleFileUpload(file) {
     // 验证文件类型
     if (!file.name.endsWith('.vcf') && !file.name.endsWith('.vcf.gz')) {
-      alert('仅支持 .vcf 或 .vcf.gz 格式');
+      alert(t('genes_upload_invalid_type', '仅支持 .vcf 或 .vcf.gz 格式'));
       return;
     }
 
@@ -350,7 +374,7 @@
 
     } catch (error) {
       console.error('上传失败:', error);
-      alert(`上传失败: ${error.message}`);
+      alert(describeError(error, 'genes_upload_failed', '上传失败'));
       renderEmptyView();
     }
   }
@@ -361,14 +385,14 @@
   function renderUploadingView(filename) {
     const main = document.getElementById('genes-main');
     main.innerHTML = `
-      <h1 class="archive-title">正在上传...</h1>
+      <h1 class="archive-title">${t('genes_uploading_title', '正在上传...')}</h1>
       <p class="archive-desc">${filename}</p>
 
       <div class="progress-container">
         <div class="progress-bar">
           <div class="progress-fill uploading"></div>
         </div>
-        <p class="progress-text">文件上传中，请稍候</p>
+        <p class="progress-text">${t('genes_uploading_hint', '文件上传中，请稍候')}</p>
       </div>
     `;
   }
@@ -381,59 +405,63 @@
     const qr = fileData.quality_report;
 
     main.innerHTML = `
-      <h1 class="archive-title">✅ 文件上传成功</h1>
-      <p class="archive-desc">质量检查完成</p>
+      <h1 class="archive-title">${t('genes_quality_success_title', '✅ 文件上传成功')}</h1>
+      <p class="archive-desc">${t('genes_quality_done', '质量检查完成')}</p>
 
       <div class="quality-report">
-        <h3>质量报告</h3>
+        <h3>${t('genes_quality_report', '质量报告')}</h3>
 
         <div class="quality-grid">
           <div class="quality-item">
-            <span class="quality-label">文件名</span>
-            <span class="quality-value">${fileData.original_filename || '未知'}</span>
+            <span class="quality-label">${t('genes_quality_filename', '文件名')}</span>
+            <span class="quality-value">${fileData.original_filename || t('genes_quality_unknown', '未知')}</span>
           </div>
           <div class="quality-item">
-            <span class="quality-label">参考基因组</span>
+            <span class="quality-label">${t('genes_quality_genome', '参考基因组')}</span>
             <span class="quality-value">${qr.genome_version}</span>
           </div>
           <div class="quality-item">
-            <span class="quality-label">样本数</span>
+            <span class="quality-label">${t('genes_quality_samples', '样本数')}</span>
             <span class="quality-value">${qr.sample_count}</span>
           </div>
           <div class="quality-item">
-            <span class="quality-label">变异位点数</span>
-            <span class="quality-value">${qr.variant_count?.toLocaleString() || '未知'}</span>
+            <span class="quality-label">${t('genes_quality_variants', '变异位点数')}</span>
+            <span class="quality-value">${qr.variant_count?.toLocaleString() || t('genes_quality_unknown', '未知')}</span>
           </div>
           <div class="quality-item">
-            <span class="quality-label">目标 SNP 覆盖</span>
+            <span class="quality-label">${t('genes_quality_coverage', '目标 SNP 覆盖')}</span>
             <span class="quality-value">${
               qr.inferred_hom_ref_snps
-                ? `${qr.covered_snps} 直接观测 + ${qr.inferred_hom_ref_snps} 推定参考 / ${qr.total_snps}`
+                ? t('genes_quality_coverage_full', '{covered} 直接观测 + {inferred} 推定参考 / {total}', {
+                    covered: qr.covered_snps, inferred: qr.inferred_hom_ref_snps, total: qr.total_snps
+                  })
                 : `${qr.covered_snps}/${qr.total_snps}`
             }</span>
           </div>
           <div class="quality-item">
-            <span class="quality-label">质量评分</span>
+            <span class="quality-label">${t('genes_quality_score', '质量评分')}</span>
             <span class="quality-value">${(qr.quality_score * 100).toFixed(0)}%</span>
           </div>
           <div class="quality-item">
-            <span class="quality-label">置信度</span>
+            <span class="quality-label">${t('genes_quality_confidence', '置信度')}</span>
             <span class="quality-value confidence-${qr.confidence_level}">${qr.confidence_level}</span>
           </div>
           <div class="quality-item">
-            <span class="quality-label">可分析性</span>
-            <span class="quality-value">${qr.is_sufficient ? '✅ 充足' : '⚠️ 不足'}</span>
+            <span class="quality-label">${t('genes_quality_analyzable', '可分析性')}</span>
+            <span class="quality-value">${qr.is_sufficient
+              ? t('genes_quality_sufficient', '✅ 充足')
+              : t('genes_quality_insufficient', '⚠️ 不足')}</span>
           </div>
         </div>
 
         ${qr.is_sufficient ? `
           <div style="margin-top: 2rem;">
-            <button class="btn-primary" id="proceed-consent-btn">继续 →</button>
+            <button class="btn-primary" id="proceed-consent-btn">${t('genes_quality_continue', '继续 →')}</button>
           </div>
         ` : `
           <div class="warning-box">
-            <p>⚠️ 文件质量不足，可能影响分析准确性</p>
-            <button class="btn-secondary" id="upload-another-btn">上传其他文件</button>
+            <p>${t('genes_quality_warning', '⚠️ 文件质量不足，可能影响分析准确性')}</p>
+            <button class="btn-secondary" id="upload-another-btn">${t('genes_quality_upload_another', '上传其他文件')}</button>
           </div>
         `}
       </div>
@@ -463,63 +491,63 @@
   function renderConsentView() {
     const main = document.getElementById('genes-main');
     main.innerHTML = `
-      <h1 class="archive-title">知情同意</h1>
-      <p class="archive-desc">请仔细阅读并同意以下条款</p>
+      <h1 class="archive-title">${t('genes_consent_title', '知情同意')}</h1>
+      <p class="archive-desc">${t('genes_consent_intro', '请仔细阅读并同意以下条款')}</p>
 
       <div class="consent-form">
         <div class="consent-section">
-          <h3>数据使用说明</h3>
-          <p>我们将分析你的基因数据中的 <strong>29 个运动相关 SNP 位点</strong>，覆盖 7 大类别：</p>
+          <h3>${t('genes_consent_data_title', '数据使用说明')}</h3>
+          <p>${t('genes_consent_data_desc', '我们将分析你的基因数据中的 <strong>29 个运动相关 SNP 位点</strong>，覆盖 7 大类别：')}</p>
           <ul>
-            <li><strong>爆发力</strong> (3 个位点) - ACTN3, AGT, BDKRB2</li>
-            <li><strong>耐力</strong> (7 个位点) - ACE, PPARA, PPARGC1A, VEGFA, HIF1A, NRF1, PPARG</li>
-            <li><strong>恢复能力</strong> (5 个位点) - SOD2, IL6, TNF, IL6R, IL10</li>
-            <li><strong>代谢</strong> (4 个位点) - ADRB2, FTO, PPARG, FABP2</li>
-            <li><strong>损伤风险</strong> (7 个位点) - COL1A1, COL5A1, GDF5, IGF2, MMP3, LMNA, AMPD1</li>
-            <li><strong>心脏风险</strong> (2 个位点) - MYBPC3, TNNT2</li>
-            <li><strong>运动动机</strong> (1 个位点) - DRD2</li>
+            <li>${t('genes_consent_cat_power', '<strong>爆发力</strong> (3 个位点) - ACTN3, AGT, BDKRB2')}</li>
+            <li>${t('genes_consent_cat_endurance', '<strong>耐力</strong> (7 个位点) - ACE, PPARA, PPARGC1A, VEGFA, HIF1A, NRF1, PPARG')}</li>
+            <li>${t('genes_consent_cat_recovery', '<strong>恢复能力</strong> (5 个位点) - SOD2, IL6, TNF, IL6R, IL10')}</li>
+            <li>${t('genes_consent_cat_metabolism', '<strong>代谢</strong> (4 个位点) - ADRB2, FTO, PPARG, FABP2')}</li>
+            <li>${t('genes_consent_cat_injury', '<strong>损伤风险</strong> (7 个位点) - COL1A1, COL5A1, GDF5, IGF2, MMP3, LMNA, AMPD1')}</li>
+            <li>${t('genes_consent_cat_cardiac', '<strong>心脏风险</strong> (2 个位点) - MYBPC3, TNNT2')}</li>
+            <li>${t('genes_consent_cat_motivation', '<strong>运动动机</strong> (1 个位点) - DRD2')}</li>
           </ul>
           <p style="margin-top: 0.75rem; color: var(--muted); font-size: 0.875rem;">
-            基因面板版本: v3.0 | 参考基因组: GRCh38
+            ${t('genes_consent_panel_version', '基因面板版本: v3.0 | 参考基因组: GRCh38')}
           </p>
         </div>
 
         <div class="consent-section">
-          <h3>隐私保护</h3>
+          <h3>${t('genes_consent_privacy_title', '隐私保护')}</h3>
           <ul>
-            <li>你的原始基因文件将被<strong>加密存储</strong></li>
-            <li>分析结果仅用于<strong>个性化训练建议</strong></li>
-            <li>数据不会被分享给第三方</li>
-            <li>你可以随时删除数据</li>
+            <li>${t('genes_consent_privacy_1', '你的原始基因文件将被<strong>加密存储</strong>')}</li>
+            <li>${t('genes_consent_privacy_2', '分析结果仅用于<strong>个性化训练建议</strong>')}</li>
+            <li>${t('genes_consent_privacy_3', '数据不会被分享给第三方')}</li>
+            <li>${t('genes_consent_privacy_4', '你可以随时删除数据')}</li>
           </ul>
         </div>
 
         <div class="consent-section">
-          <h3>免责声明</h3>
+          <h3>${t('genes_consent_disclaimer_title', '免责声明')}</h3>
           <ul>
-            <li>基因分析结果仅供参考，不构成医疗建议</li>
-            <li>结果受限于当前科学证据，可能随研究进展更新</li>
-            <li>训练效果受多种因素影响（环境、训练、营养等）</li>
+            <li>${t('genes_consent_disclaimer_1', '基因分析结果仅供参考，不构成医疗建议')}</li>
+            <li>${t('genes_consent_disclaimer_2', '结果受限于当前科学证据，可能随研究进展更新')}</li>
+            <li>${t('genes_consent_disclaimer_3', '训练效果受多种因素影响（环境、训练、营养等）')}</li>
           </ul>
         </div>
 
         <div class="consent-checkbox">
           <label>
             <input type="checkbox" id="consent-analyze">
-            <span>我同意分析我的基因数据用于运动表现分析</span>
+            <span>${t('genes_consent_agree_analyze', '我同意分析我的基因数据用于运动表现分析')}</span>
           </label>
         </div>
 
         <div class="consent-checkbox">
           <label>
             <input type="checkbox" id="consent-save">
-            <span>我同意保存原始基因文件（用于未来的重新解读）</span>
+            <span>${t('genes_consent_agree_save', '我同意保存原始基因文件（用于未来的重新解读）')}</span>
           </label>
         </div>
 
         <div style="margin-top: 2rem; display: flex; gap: 1rem;">
-          <button class="btn-secondary" id="cancel-consent-btn">取消</button>
-          <button class="btn-primary" id="submit-consent-btn" disabled>同意并开始分析</button>
+          <button class="btn-secondary" id="cancel-consent-btn">${t('genes_consent_cancel', '取消')}</button>
+          <button class="btn-primary" id="submit-consent-btn" disabled>${t('genes_consent_submit', '同意并开始分析')}</button>
         </div>
       </div>
     `;
@@ -539,7 +567,7 @@
     // 提交同意
     submitBtn.addEventListener('click', async () => {
       submitBtn.disabled = true;
-      submitBtn.textContent = '提交中...';
+      submitBtn.textContent = t('genes_consent_submitting', '提交中...');
 
       try {
         // 统一使用 id 字段
@@ -572,15 +600,15 @@
 
       } catch (error) {
         console.error('提交同意失败:', error);
-        alert(`提交失败: ${error.message}`);
+        alert(describeError(error, 'genes_consent_failed', '提交失败'));
         submitBtn.disabled = false;
-        submitBtn.textContent = '同意并开始分析';
+        submitBtn.textContent = t('genes_consent_submit', '同意并开始分析');
       }
     });
 
     // 取消
     document.getElementById('cancel-consent-btn').addEventListener('click', () => {
-      if (confirm('确定要取消吗？你可以稍后再来分析。')) {
+      if (confirm(t('genes_consent_cancel_confirm', '确定要取消吗？你可以稍后再来分析。'))) {
         appState.view = 'empty';
         renderEmptyView();
       }
@@ -593,32 +621,32 @@
   function renderAnalyzingView() {
     const main = document.getElementById('genes-main');
     main.innerHTML = `
-      <h1 class="archive-title">⏳ 正在分析你的基因数据...</h1>
-      <p class="archive-desc">这通常需要 2-5 分钟</p>
+      <h1 class="archive-title">${t('genes_analyzing_title', '⏳ 正在分析你的基因数据...')}</h1>
+      <p class="archive-desc">${t('genes_analyzing_eta', '这通常需要 2-5 分钟')}</p>
 
       <div class="progress-container">
         <div class="progress-bar">
           <div class="progress-fill analyzing"></div>
         </div>
-        <p class="progress-text" id="analysis-status">正在提取 SNP 位点...</p>
+        <p class="progress-text" id="analysis-status">${t('genes_analyzing_extracting', '正在提取 SNP 位点...')}</p>
       </div>
 
       <div class="analysis-steps">
         <div class="step-item" id="step-validate">
           <span class="step-icon">⏳</span>
-          <span class="step-label">文件验证</span>
+          <span class="step-label">${t('genes_analyzing_step_validate', '文件验证')}</span>
         </div>
         <div class="step-item" id="step-extract">
           <span class="step-icon">⏳</span>
-          <span class="step-label">SNP 提取</span>
+          <span class="step-label">${t('genes_analyzing_step_extract', 'SNP 提取')}</span>
         </div>
         <div class="step-item" id="step-analyze">
           <span class="step-icon">⏳</span>
-          <span class="step-label">表型分析</span>
+          <span class="step-label">${t('genes_analyzing_step_analyze', '表型分析')}</span>
         </div>
         <div class="step-item" id="step-report">
           <span class="step-icon">⏳</span>
-          <span class="step-label">报告生成</span>
+          <span class="step-label">${t('genes_analyzing_step_report', '报告生成')}</span>
         </div>
       </div>
     `;
@@ -642,7 +670,7 @@
 
         // 更新状态文本
         if (statusText) {
-          statusText.textContent = status.current_step || '正在分析...';
+          statusText.textContent = status.current_step || t('genes_analyzing_status', '正在分析...');
         }
 
         // 更新步骤图标
@@ -690,7 +718,7 @@
           }
           return true; // 停止轮询
         } else if (status.status === 'failed') {
-          throw new Error(status.error_message || '分析失败');
+          throw new Error(status.error_message || t('genes_analyzing_failed', '分析失败'));
         }
 
         return false; // 继续轮询
@@ -709,7 +737,7 @@
       }
     } catch (error) {
       console.error('分析失败:', error);
-      alert(`分析失败: ${error.message}`);
+      alert(describeError(error, 'genes_analyzing_failed_message', '分析失败'));
       appState.view = 'empty';
       renderEmptyView();
     }
@@ -733,12 +761,6 @@
 
     // 生成 SNP 卡片 HTML
     const findings = report.findings || [];
-    const STATUS_HINT = {
-      inferred_hom_ref: '纯合参考（推定）',
-      not_called: '未检出',
-      panel_mismatch: '面板等位基因不一致，未解读',
-      error: '无法解读'
-    };
     const snpCardsHTML = findings.map(snp => `
       <div class="gene-card snp-card" data-rsid="${snp.rsid}">
         <div class="snp-header">
@@ -746,43 +768,45 @@
           <span class="snp-rsid">${snp.rsid}</span>
         </div>
         <div class="snp-genotype">${snp.display_genotype || snp.user_genotype || 'N/A'}</div>
-        ${snp.status && snp.status !== 'detected' ? `<p class="snp-status">${STATUS_HINT[snp.status] || snp.status}</p>` : ''}
+        ${snp.status && snp.status !== 'detected' ? `<p class="snp-status">${statusHint(snp.status)}</p>` : ''}
         <p class="snp-conclusion">${snp.phenotype_conclusion || ''}</p>
-        <button class="btn-link">查看详情 →</button>
+        <button class="btn-link">${t('genes_report_view_detail', '查看详情 →')}</button>
       </div>
     `).join('');
 
     main.innerHTML = `
       <div class="report-header">
-        <h1 class="archive-title">✅ 你的基因档案</h1>
+        <h1 class="archive-title">${t('genes_report_title', '✅ 你的基因档案')}</h1>
         <p class="archive-desc">
-          生成于 ${new Date(report.generated_at).toLocaleDateString('zh-CN')} ·
-          ${report.panel_version || 'v1.0'}
+          ${t('genes_report_generated_at', '生成于 {date} · {version}', {
+            date: new Date(report.generated_at).toLocaleDateString(localeCode()),
+            version: report.panel_version || 'v1.0'
+          })}
         </p>
       </div>
 
       <div class="report-summary">
-        <h2>运动基因概览</h2>
+        <h2>${t('genes_report_overview', '运动基因概览')}</h2>
         <div class="categories-grid">
           ${categoriesHTML}
         </div>
       </div>
 
       <div class="snp-section">
-        <h2>基因位点详情 (${findings.length} 个)</h2>
+        <h2>${t('genes_report_loci_title', '基因位点详情 ({count} 个)', { count: findings.length })}</h2>
         <div class="gene-index-grid">
           ${snpCardsHTML}
         </div>
       </div>
 
       <div class="recommendations-section" id="training-advice">
-        <h2>训练建议</h2>
+        <h2>${t('genes_report_advice_title', '训练建议')}</h2>
         ${generateTrainingAdviceHTML(report, appState.optimization)}
       </div>
 
       <div class="report-actions">
-        <button class="btn-secondary" id="upload-new-btn">上传新文件</button>
-        <button class="btn-primary" id="download-pdf-btn">下载 PDF 报告</button>
+        <button class="btn-secondary" id="upload-new-btn">${t('genes_report_upload_new', '上传新文件')}</button>
+        <button class="btn-primary" id="download-pdf-btn">${t('genes_report_download_pdf', '下载 PDF 报告')}</button>
       </div>
     `;
 
@@ -799,15 +823,28 @@
 
     // 绑定按钮
     document.getElementById('upload-new-btn')?.addEventListener('click', () => {
-      if (confirm('上传新文件会覆盖当前报告，确定吗？')) {
+      if (confirm(t('genes_report_upload_confirm', '上传新文件会覆盖当前报告，确定吗？'))) {
         appState.view = 'empty';
         renderEmptyView();
       }
     });
 
     document.getElementById('download-pdf-btn')?.addEventListener('click', () => {
-      alert('PDF 导出功能即将上线');
+      alert(t('genes_report_pdf_soon', 'PDF 导出功能即将上线'));
     });
+  }
+
+  /** 报告里非 detected 的位点状态提示（[i18n 键, 中文原文兜底]）。 */
+  const STATUS_HINTS = {
+    inferred_hom_ref: ['genes_report_status_inferred', '纯合参考（推定）'],
+    not_called: ['genes_report_status_not_called', '未检出'],
+    panel_mismatch: ['genes_report_status_panel_mismatch', '面板等位基因不一致，未解读'],
+    error: ['genes_report_status_error', '无法解读']
+  };
+
+  function statusHint(status) {
+    const entry = STATUS_HINTS[status];
+    return entry ? t(entry[0], entry[1]) : status;
   }
 
   /**
@@ -834,7 +871,7 @@
       }));
 
     if (!dimensions.length) {
-      return '<p class="radar-empty">本报告还没有可用于评分的位点。</p>';
+      return `<p class="radar-empty">${t('genes_radar_empty', '本报告还没有可用于评分的位点。')}</p>`;
     }
     if (dimensions.length < 3) {
       return renderCategoryBars(dimensions);
@@ -899,14 +936,17 @@
     }).join('');
 
     const aria = dimensions
-      .map(dimension => `${dimension.label} ${dimension.score.toFixed(1)} 分`)
-      .join('，');
+      .map(dimension => t('genes_radar_aria_item', '{label} {score} 分', {
+        label: dimension.label,
+        score: dimension.score.toFixed(1)
+      }))
+      .join(t('genes_radar_aria_sep', '，'));
 
     const rows = dimensions.map(dimension => `
       <li>
         <span class="radar-legend-name">${escapeHtmlText(dimension.label)}</span>
         <span class="radar-legend-score">${dimension.score.toFixed(1)}</span>
-        <span class="radar-legend-count">${dimension.count} 个位点</span>
+        <span class="radar-legend-count">${t('genes_radar_locus_count', '{count} 个位点', { count: dimension.count })}</span>
       </li>
     `).join('');
 
@@ -922,14 +962,12 @@
             ${dots}
             ${labels}
           </svg>
-          <p class="radar-scale">图心 0 分 · 最外圈 5 分</p>
+          <p class="radar-scale">${t('genes_radar_scale', '图心 0 分 · 最外圈 5 分')}</p>
         </div>
         <ul class="radar-legend">${rows}</ul>
       </div>
       <p class="radar-explain">
-        得分为 <strong>0-5 的启发式"有利度"</strong>：由面板对该基因型的表型/训练影响文案映射而来
-        （风险类按基因型类别判定），再按<strong>数据质量 0.6 + 文献证据强度 0.4</strong> 加权；
-        右侧「N 个位点」是参与该维度评分的位点数。<strong>它不是临床或统计评分，也不预测运动成绩。</strong>
+        ${t('genes_radar_explain', '得分为 <strong>0-5 的启发式"有利度"</strong>：由面板对该基因型的表型/训练影响文案映射而来（风险类按基因型类别判定），再按<strong>数据质量 0.6 + 文献证据强度 0.4</strong> 加权；右侧「N 个位点」是参与该维度评分的位点数。<strong>它不是临床或统计评分，也不预测运动成绩。</strong>')}
       </p>
     `;
   }
@@ -943,26 +981,39 @@
           <span class="category-bar-fill" style="width: ${(dimension.score / 5 * 100).toFixed(1)}%"></span>
         </span>
         <span class="category-value">${dimension.score.toFixed(1)}</span>
-        <span class="category-count">${dimension.count} 个位点</span>
+        <span class="category-count">${t('genes_radar_locus_count', '{count} 个位点', { count: dimension.count })}</span>
       </div>
     `).join('');
     return `<div class="category-bars">${rows}</div>`;
   }
 
+  /** 类别标签 / 短名：[i18n 键, 中文原文兜底]（渲染时取词，切语言后重渲染即生效）。 */
+  const CATEGORY_LABELS = {
+    power: ['genes_category_power', '💪 爆发力'],
+    endurance: ['genes_category_endurance', '🏃 耐力'],
+    recovery: ['genes_category_recovery', '🔋 恢复'],
+    metabolism: ['genes_category_metabolism', '🔥 代谢'],
+    injury_risk: ['genes_category_injury_risk', '⚠️ 损伤风险'],
+    cardiac_risk: ['genes_category_cardiac_risk', '❤️ 心脏风险'],
+    motivation: ['genes_category_motivation', '🎯 运动动机'],
+  };
+
+  const CATEGORY_SHORT_LABELS = {
+    power: ['genes_category_power_short', '爆发力'],
+    endurance: ['genes_category_endurance_short', '耐力'],
+    recovery: ['genes_category_recovery_short', '恢复'],
+    metabolism: ['genes_category_metabolism_short', '代谢'],
+    injury_risk: ['genes_category_injury_risk_short', '损伤风险'],
+    cardiac_risk: ['genes_category_cardiac_risk_short', '心脏风险'],
+    motivation: ['genes_category_motivation_short', '运动动机'],
+  };
+
   /**
    * 获取类别标签
    */
   function getCategoryLabel(key) {
-    const labels = {
-      power: '💪 爆发力',
-      endurance: '🏃 耐力',
-      recovery: '🔋 恢复',
-      metabolism: '🔥 代谢',
-      injury_risk: '⚠️ 损伤风险',
-      cardiac_risk: '❤️ 心脏风险',
-      motivation: '🎯 运动动机',
-    };
-    return labels[key] || key;
+    const entry = CATEGORY_LABELS[key];
+    return entry ? t(entry[0], entry[1]) : key;
   }
 
   /**
@@ -971,16 +1022,8 @@
    * 轴上的字越短越不容易互相压字：emoji 与长文案只放在右侧图例里。
    */
   function getCategoryShortLabel(key) {
-    const labels = {
-      power: '爆发力',
-      endurance: '耐力',
-      recovery: '恢复',
-      metabolism: '代谢',
-      injury_risk: '损伤风险',
-      cardiac_risk: '心脏风险',
-      motivation: '运动动机',
-    };
-    return labels[key] || getCategoryLabel(key);
+    const entry = CATEGORY_SHORT_LABELS[key];
+    return entry ? t(entry[0], entry[1]) : getCategoryLabel(key);
   }
 
   /**
@@ -1022,17 +1065,21 @@
     const alerts = [];
 
     if (safety.halt_recommended) {
-      alerts.push('⚠️ 当前建议暂停加量并优先恢复（详见训练计划页）');
+      alerts.push(t('genes_advice_halt', '⚠️ 当前建议暂停加量并优先恢复（详见训练计划页）'));
     }
     if (safety.requires_medical_clearance) {
       const reasons = (safety.medical_notes || [])
         .filter(note => note && note.required)
         .map(note => note.reason)
         .filter(Boolean);
-      alerts.push(`🩺 需要先完成医学评估再训练${reasons.length ? '：' + reasons.join('；') : ''}`);
+      alerts.push(reasons.length
+        ? t('genes_advice_medical_reasons', '🩺 需要先完成医学评估再训练：{reasons}', {
+            reasons: reasons.join(t('genes_advice_reason_sep', '；'))
+          })
+        : t('genes_advice_medical', '🩺 需要先完成医学评估再训练'));
     }
     (safety.restrictions || []).forEach(item => {
-      alerts.push(`🚫 ${item.label || item.code}`);
+      alerts.push(t('genes_advice_restriction', '🚫 {label}', { label: item.label || item.code }));
     });
 
     const layerOrder = ['safety', 'bias', 'recovery', 'feedback'];
@@ -1052,40 +1099,47 @@
 
     const rulesHTML = groups.map(group => `
       <div class="rec-box" style="border-left: 3px solid ${layerColors[group.layer] || 'var(--muted)'};">
-        <h4>${escapeHtmlText((group.items[0] || {}).layer_label || group.layer)}（${group.items.length} 条）</h4>
+        <h4>${escapeHtmlText(t('genes_advice_layer_group', '{label}（{count} 条）', {
+          label: (group.items[0] || {}).layer_label || group.layer,
+          count: group.items.length
+        }))}</h4>
         <ul style="list-style: none; padding-left: 0;">
           ${group.items.map(item => {
             // 多基因规则（or_logic）要展示**实际命中**的那个基因，否则会张冠李戴
             const shownGene = item.matched_gene || item.gene;
             const locus = shownGene
               ? `${escapeHtmlText(shownGene)}${item.rsid ? ` · ${escapeHtmlText(item.rsid)}` : ''}`
-              : '训练反馈';
+              : t('genes_advice_training_feedback', '训练反馈');
             const multiGene = (item.genes || []).length > 1
-              ? ` · 该规则含多基因（${(item.genes || []).map(escapeHtmlText).join('/')}）`
+              ? t('genes_advice_multi_gene', ' · 该规则含多基因（{genes}）', {
+                  genes: (item.genes || []).map(escapeHtmlText).join('/')
+                })
               : '';
             const genotype = item.your_genotype
-              ? `你的基因型 <strong>${escapeHtmlText(item.your_genotype)}</strong>`
-                + (item.genotype_matched ? '（命中）' : '')
+              ? t('genes_advice_your_genotype', '你的基因型 <strong>{genotype}</strong>', {
+                  genotype: escapeHtmlText(item.your_genotype)
+                })
+                + (item.genotype_matched ? t('genes_advice_genotype_matched', '（命中）') : '')
               : '';
             const evidence = item.evidence_strength
-              ? `证据强度：${escapeHtmlText(item.evidence_strength)}`
+              ? t('genes_advice_evidence', '证据强度：{strength}', { strength: escapeHtmlText(item.evidence_strength) })
               : '';
             // references 可能是数组、字符串或缺失（旧面板 23/29 个位点是字符串）
-            const references = toArray(item.references).map(pmidLink).join('、');
+            const references = toArray(item.references).map(pmidLink).join(t('genes_list_sep', '、'));
             const evidenceNote = item.evidence_note || '';
             const sourceLabel = item.source_label
-              ? `来源体系：${escapeHtmlText(item.source_label)}（未提供文献）`
+              ? t('genes_advice_source_label', '来源体系：{label}（未提供文献）', { label: escapeHtmlText(item.source_label) })
               : '';
             const conditions = toArray(item.feedback_conditions_display)
               .map(condition => (typeof condition === 'string' ? condition : condition.display))
-              .filter(Boolean).join('；');
+              .filter(Boolean).join(t('genes_advice_reason_sep', '；'));
             const effects = toArray(item.effects).map(effect => {
               const text = typeof effect === 'string' ? effect : effect.effect;
               const reason = typeof effect === 'string' ? '' : effect.reason;
               return `
               <li style="margin-left: 1rem;">
                 ${escapeHtmlText(text)}
-                ${reason ? `<span style="color: var(--muted);">—— ${escapeHtmlText(reason)}</span>` : ''}
+                ${reason ? `<span style="color: var(--muted);">${t('genes_advice_effect_reason', '—— {reason}', { reason: escapeHtmlText(reason) })}</span>` : ''}
               </li>
             `;
             }).join('');
@@ -1097,16 +1151,16 @@
                   <span style="color: var(--muted); font-size: 0.8rem;">
                     ${locus}${item.phenotype ? ` · ${escapeHtmlText(item.phenotype)}` : ''}
                     ${genotype ? ` · ${genotype}` : ''}
-                    ${conditions ? ` · 触发条件：${escapeHtmlText(conditions)}` : ''}
+                    ${conditions ? t('genes_advice_conditions', ' · 触发条件：{conditions}', { conditions: escapeHtmlText(conditions) }) : ''}
                     ${evidence ? ` · ${evidence}` : ''}
                     ${multiGene}
                   </span>
                 </div>
                 ${item.description ? `<div style="color: var(--muted); font-size: 0.85rem;">${escapeHtmlText(item.description)}</div>` : ''}
-                <div style="font-size: 0.85rem; margin-top: 0.2rem;"><strong>对训练的影响：</strong></div>
+                <div style="font-size: 0.85rem; margin-top: 0.2rem;"><strong>${t('genes_advice_training_impact', '对训练的影响：')}</strong></div>
                 <ul style="margin: 0.15rem 0 0 0; padding: 0; font-size: 0.85rem;">${effects}</ul>
-                ${references ? `<div style="font-size: 0.75rem; color: var(--muted); margin-top: 0.2rem;">参考：${references}</div>` : ''}
-                ${evidenceNote ? `<div style="font-size: 0.75rem; color: var(--muted); margin-top: 0.2rem;">证据说明：${escapeHtmlText(evidenceNote)}</div>` : ''}
+                ${references ? `<div style="font-size: 0.75rem; color: var(--muted); margin-top: 0.2rem;">${t('genes_advice_references', '参考：{references}', { references })}</div>` : ''}
+                ${evidenceNote ? `<div style="font-size: 0.75rem; color: var(--muted); margin-top: 0.2rem;">${t('genes_advice_evidence_note', '证据说明：{note}', { note: escapeHtmlText(evidenceNote) })}</div>` : ''}
                 ${sourceLabel ? `<div style="font-size: 0.75rem; color: var(--muted); margin-top: 0.2rem;">${sourceLabel}</div>` : ''}
               </li>
             `;
@@ -1117,23 +1171,33 @@
 
     const fineTune = optimization.last_fine_tune;
     const originNote = (optimization.origins || []).map(origin =>
-      `${escapeHtmlText(origin.label || origin.source)} 命中 ${origin.rule_count || 0} 条`
+      t('genes_advice_origin_count', '{label} 命中 {count} 条', {
+        label: escapeHtmlText(origin.label || origin.source),
+        count: origin.rule_count || 0
+      })
     ).join(' · ');
 
+    // 时间戳一律 UTC（后端带 Z），本地化展示按当前语言选 locale
+    const fineTuneLine = fineTune && fineTune.at
+      ? t('genes_advice_last_fine_tune', ' · 最后微调 {time}（{reason}）', {
+          time: escapeHtmlText(new Date(fineTune.at).toLocaleString(localeCode())),
+          reason: escapeHtmlText(fineTune.reason || t('genes_advice_feedback_reason', '练后反馈'))
+        })
+      : t('genes_advice_not_fine_tuned', ' · 尚未因练后反馈微调');
+
     return `
-      ${alerts.length ? `<div class="rec-box alert-box"><h4>🚨 安全提示</h4><ul>${alerts.map(alert => `<li>${escapeHtmlText(alert)}</li>`).join('')}</ul></div>` : ''}
+      ${alerts.length ? `<div class="rec-box alert-box"><h4>${t('genes_advice_safety_title', '🚨 安全提示')}</h4><ul>${alerts.map(alert => `<li>${escapeHtmlText(alert)}</li>`).join('')}</ul></div>` : ''}
 
       <p style="color: var(--muted); font-size: 0.85rem; line-height: 1.7;">
-        依据：${originNote || '—'}${optimization.rules_version ? ` · 规则库 v${escapeHtmlText(optimization.rules_version)}` : ''}
-        ${fineTune && fineTune.at ? ` · 最后微调 ${escapeHtmlText(new Date(fineTune.at).toLocaleString('zh-CN'))}（${escapeHtmlText(fineTune.reason || '练后反馈')}）` : ' · 尚未因练后反馈微调'}
-        ${optimization.planGoal ? ` · 当前计划目标：${escapeHtmlText(optimization.planGoal)}` : ''}
+        ${t('genes_advice_basis', '依据：{origins}', { origins: originNote || '—' })}${optimization.rules_version ? t('genes_advice_rules_version', ' · 规则库 v{version}', { version: escapeHtmlText(optimization.rules_version) }) : ''}
+        ${fineTuneLine}
+        ${optimization.planGoal ? t('genes_advice_plan_goal', ' · 当前计划目标：{goal}', { goal: escapeHtmlText(optimization.planGoal) }) : ''}
       </p>
 
       <div class="recommendations-grid">${rulesHTML}</div>
 
       <p style="color: var(--muted); font-size: 0.8rem;">
-        以上每条规则都会直接改变训练计划的参数或动作；完整的前后数值与安全边界见
-        <a href="training-plan.html">训练计划页</a>。
+        ${t('genes_advice_footer', '以上每条规则都会直接改变训练计划的参数或动作；完整的前后数值与安全边界见 <a href="training-plan.html">训练计划页</a>。')}
       </p>
     `;
   }
@@ -1142,18 +1206,19 @@
   function renderReportLevelAdvice(report) {
     const findings = (report && report.findings) || [];
     if (!findings.length) {
-      return '<p>暂无建议</p>';
+      return `<p>${t('genes_advice_empty', '暂无建议')}</p>`;
     }
 
+    // 类别白名单：只用于"这条结论是否与训练相关"的判定，不作为文案渲染
     const trainingCategories = {
-      power: '爆发力',
-      endurance: '耐力',
-      injury: '损伤风险',
-      recovery: '恢复能力',
-      cardiac_risk: '心脏风险',
-      strength: '力量',
-      metabolism: '代谢',
-      nutrition: '营养',
+      power: 'power',
+      endurance: 'endurance',
+      injury: 'injury',
+      recovery: 'recovery',
+      cardiac_risk: 'cardiac_risk',
+      strength: 'strength',
+      metabolism: 'metabolism',
+      nutrition: 'nutrition',
     };
     const relevant = findings.filter(finding =>
       finding.training_impact || finding.injury_alert
@@ -1161,31 +1226,32 @@
     );
 
     if (!relevant.length) {
-      return '<p>暂无建议</p>';
+      return `<p>${t('genes_advice_empty', '暂无建议')}</p>`;
     }
 
     return `
       <p style="color: var(--muted); font-size: 0.85rem;">
-        你还没有训练计划：下面是按位点整理的训练相关结论。创建计划后，这里会显示
-        <strong>命中的规则、证据强度与 PMID</strong>（与训练计划页共用同一份依据）。
+        ${t('genes_advice_no_plan_intro', '你还没有训练计划：下面是按位点整理的训练相关结论。创建计划后，这里会显示 <strong>命中的规则、证据强度与 PMID</strong>（与训练计划页共用同一份依据）。')}
       </p>
       <div class="recommendations-grid">
         <div class="rec-box">
-          <h4>🎯 与训练相关的位点（${relevant.length} 个）</h4>
+          <h4>${t('genes_advice_relevant_loci', '🎯 与训练相关的位点（{count} 个）', { count: relevant.length })}</h4>
           <ul>
             ${relevant.map(finding => `
               <li style="margin-bottom: 0.5rem;">
                 <strong>${escapeHtmlText(finding.gene)}</strong>
                 ${finding.rsid ? `<span style="color: var(--muted); font-size: 0.75rem;">${escapeHtmlText(finding.rsid)}</span>` : ''}
-                ${finding.user_genotype ? ` · 基因型 ${escapeHtmlText(finding.user_genotype)}` : ''}
-                ${finding.effect_applies === false ? ' · <span style="color: var(--muted);">该位点影响不适用于此基因型</span>' : ''}
+                ${finding.user_genotype ? t('genes_advice_genotype_prefix', ' · 基因型 {genotype}', { genotype: escapeHtmlText(finding.user_genotype) }) : ''}
+                ${finding.effect_applies === false ? ` · <span style="color: var(--muted);">${t('genes_advice_not_applicable', '该位点影响不适用于此基因型')}</span>` : ''}
                 <div style="font-size: 0.85rem;">
                   ${escapeHtmlText(finding.phenotype_conclusion || finding.training_impact || '')}
                 </div>
-                ${finding.recommended_actions ? `<div style="font-size: 0.8rem; color: var(--muted);">建议：${
-                  escapeHtmlText(Array.isArray(finding.recommended_actions)
-                    ? finding.recommended_actions.join('、')
-                    : finding.recommended_actions)
+                ${finding.recommended_actions ? `<div style="font-size: 0.8rem; color: var(--muted);">${
+                  t('genes_advice_recommended_actions', '建议：{actions}', {
+                    actions: escapeHtmlText(Array.isArray(finding.recommended_actions)
+                      ? finding.recommended_actions.join(t('genes_list_sep', '、'))
+                      : finding.recommended_actions)
+                  })
                 }</div>` : ''}
               </li>
             `).join('')}
@@ -1209,6 +1275,25 @@
     }
     window.location.href = `gene-detail.html?${params.toString()}`;
   }
+
+  /**
+   * 语言切换后重渲染"当前已渲染的视图"
+   *
+   * 复用各自的渲染函数（最小改动）：分析中/上传中有实时进度节点与轮询引用，
+   * 不在这里重渲染以免打断进度更新。
+   */
+  const RERENDER_ON_LANGUAGE_CHANGE = {
+    no_access: renderNoAccess,
+    empty: renderEmptyView,
+    quality_check: () => renderQualityCheckView(appState.currentFile),
+    consent: renderConsentView,
+    report: renderReportViewSafely
+  };
+
+  document.addEventListener('languageChanged', () => {
+    const rerender = RERENDER_ON_LANGUAGE_CHANGE[appState.view];
+    if (rerender) rerender();
+  });
 
   // 页面加载时初始化
   if (document.readyState === 'loading') {

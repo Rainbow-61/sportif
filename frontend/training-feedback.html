@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>sportif | 训练反馈</title>
+    <title data-i18n="feedback_page_title">sportif | 训练反馈</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&family=Noto+Serif+SC:wght@400;600&display=swap" rel="stylesheet" />
@@ -256,52 +256,52 @@
         <!-- 头部 -->
         <div class="feedback-header">
             <div class="feedback-icon">🎉</div>
-            <h1 class="feedback-title">训练完成！</h1>
-            <p class="feedback-subtitle">请花一分钟反馈今天的训练感受</p>
+            <h1 class="feedback-title" data-i18n="feedback_title">训练完成！</h1>
+            <p class="feedback-subtitle" data-i18n="feedback_subtitle">请花一分钟反馈今天的训练感受</p>
         </div>
 
         <!-- 训练总结 -->
         <div class="session-summary" id="sessionSummary">
             <div class="summary-row">
-                <span class="summary-label">训练类型</span>
+                <span class="summary-label" data-i18n="feedback_summary_type">训练类型</span>
                 <span class="summary-value" id="sessionType">-</span>
             </div>
             <div class="summary-row">
-                <span class="summary-label">训练时长</span>
+                <span class="summary-label" data-i18n="feedback_summary_duration">训练时长</span>
                 <span class="summary-value" id="sessionDuration">-</span>
             </div>
             <div class="summary-row">
-                <span class="summary-label">完成动作</span>
+                <span class="summary-label" data-i18n="feedback_summary_exercises">完成动作</span>
                 <span class="summary-value" id="sessionExercises">-</span>
             </div>
         </div>
 
         <!-- 疲劳度评分 -->
         <div class="feedback-section">
-            <h2 class="section-title">💪 疲劳度</h2>
+            <h2 class="section-title" data-i18n="feedback_fatigue_title">💪 疲劳度</h2>
             <div class="rating-group">
-                <label class="rating-label">整体疲劳感</label>
+                <label class="rating-label" data-i18n="feedback_fatigue_label">整体疲劳感</label>
                 <!-- 0-10 量表由 training-feedback-app.js 渲染（与后端量表一致） -->
                 <div class="rating-options" id="fatigueRating"></div>
-                <p class="rating-desc">0=完全不累 → 10=精疲力尽</p>
+                <p class="rating-desc" data-i18n="feedback_fatigue_scale">0=完全不累 → 10=精疲力尽</p>
             </div>
         </div>
 
         <!-- 酸痛度评分 -->
         <div class="feedback-section">
-            <h2 class="section-title">🔥 肌肉酸痛</h2>
+            <h2 class="section-title" data-i18n="feedback_soreness_title">🔥 肌肉酸痛</h2>
             <div class="rating-group">
-                <label class="rating-label">肌肉酸痛程度</label>
+                <label class="rating-label" data-i18n="feedback_soreness_label">肌肉酸痛程度</label>
                 <div class="rating-options" id="sorenessRating"></div>
-                <p class="rating-desc">0=无酸痛 → 10=严重酸痛</p>
+                <p class="rating-desc" data-i18n="feedback_soreness_scale">0=无酸痛 → 10=严重酸痛</p>
             </div>
         </div>
 
         <!-- 完成率（后端必填字段，默认按已完成组数自动算出） -->
         <div class="feedback-section">
-            <h2 class="section-title">✅ 完成率</h2>
+            <h2 class="section-title" data-i18n="feedback_completion_title">✅ 完成率</h2>
             <div class="rating-group">
-                <label class="rating-label">本次训练完成比例（0-100%）</label>
+                <label class="rating-label" data-i18n="feedback_completion_label">本次训练完成比例（0-100%）</label>
                 <div style="display: flex; align-items: center; gap: 0.75rem;">
                     <input type="number" id="completionRate" class="notes-textarea"
                            style="max-width: 120px; min-height: auto;" min="0" max="100" step="5" value="100">
@@ -313,18 +313,18 @@
 
         <!-- 疼痛/不适 -->
         <div class="feedback-section">
-            <h2 class="section-title">⚠️ 疼痛或不适</h2>
+            <h2 class="section-title" data-i18n="feedback_pain_title">⚠️ 疼痛或不适</h2>
             <div class="rating-group">
-                <label class="rating-label">是否有疼痛或不适感？</label>
+                <label class="rating-label" data-i18n="feedback_pain_question">是否有疼痛或不适感？</label>
                 <div class="rating-options" id="painPresence">
-                    <button class="rating-btn" data-value="no" style="flex: 1;">无疼痛</button>
-                    <button class="rating-btn" data-value="yes" style="flex: 1;">有疼痛</button>
+                    <button class="rating-btn" data-value="no" style="flex: 1;" data-i18n="feedback_pain_no">无疼痛</button>
+                    <button class="rating-btn" data-value="yes" style="flex: 1;" data-i18n="feedback_pain_yes">有疼痛</button>
                 </div>
             </div>
 
             <div id="painDetails" style="display: none; margin-top: 1.5rem;">
                 <div class="rating-group">
-                    <label class="rating-label">疼痛程度</label>
+                    <label class="rating-label" data-i18n="feedback_pain_level_label">疼痛程度</label>
                     <div class="rating-options" id="painLevel">
                         <button class="rating-btn" data-value="1">1</button>
                         <button class="rating-btn" data-value="2">2</button>
@@ -337,21 +337,21 @@
                         <button class="rating-btn" data-value="9">9</button>
                         <button class="rating-btn" data-value="10">10</button>
                     </div>
-                    <p class="rating-desc">1=轻微不适 → 10=剧烈疼痛</p>
+                    <p class="rating-desc" data-i18n="feedback_pain_scale">1=轻微不适 → 10=剧烈疼痛</p>
                 </div>
 
                 <div class="rating-group">
-                    <label class="rating-label">疼痛部位（点击添加）</label>
+                    <label class="rating-label" data-i18n="feedback_pain_regions_label">疼痛部位（点击添加）</label>
                     <div class="body-map-mini">
                         <div class="body-side">
-                            <div class="body-side-title">正面</div>
-                            <div class="body-silhouette" data-side="front">
+                            <div class="body-side-title" data-i18n="feedback_front">正面</div>
+                            <div class="body-silhouette" data-side="front" data-i18n="feedback_pick_region">
                                 点击标记
                             </div>
                         </div>
                         <div class="body-side">
-                            <div class="body-side-title">背面</div>
-                            <div class="body-silhouette" data-side="back">
+                            <div class="body-side-title" data-i18n="feedback_back">背面</div>
+                            <div class="body-silhouette" data-side="back" data-i18n="feedback_pick_region">
                                 点击标记
                             </div>
                         </div>
@@ -363,18 +363,19 @@
 
         <!-- 备注 -->
         <div class="feedback-section">
-            <h2 class="section-title">📝 其他备注</h2>
-            <textarea id="notesTextarea" class="notes-textarea" placeholder="记录今天的训练感受、遇到的问题或任何想法...（可选）"></textarea>
+            <h2 class="section-title" data-i18n="feedback_notes_title">📝 其他备注</h2>
+            <textarea id="notesTextarea" class="notes-textarea" data-i18n-placeholder="feedback_notes_ph" placeholder="记录今天的训练感受、遇到的问题或任何想法...（可选）"></textarea>
         </div>
 
         <!-- 提交按钮 -->
         <div class="submit-section">
-            <button class="submit-btn submit-btn-secondary" id="skipBtn">跳过反馈</button>
-            <button class="submit-btn submit-btn-primary" id="submitBtn">提交反馈</button>
+            <button class="submit-btn submit-btn-secondary" id="skipBtn" data-i18n="feedback_skip">跳过反馈</button>
+            <button class="submit-btn submit-btn-primary" id="submitBtn" data-i18n="feedback_submit">提交反馈</button>
         </div>
     </div>
 
     <!-- 脚本 -->
+    <script src="i18n/training-feedback.js"></script>
     <script src="script.js"></script>
     <script src="data/storage.js"></script>
     <script src="training-feedback-app.js"></script>

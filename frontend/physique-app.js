@@ -48,6 +48,24 @@ import {
     return localStorage.getItem('sportif-lang') === 'en' ? 'en' : 'zh';
   }
 
+  /**
+   * 页面文案：优先走 script.js 的全局 t()（页面词典 i18n/physique.js → 公共词典）。
+   *
+   * 本文件是 ES module，也不带自己的词典；被 Node 测试直接 import 时没有 script.js，
+   * 所以第二个参数是**内联中文兜底**（i18n/README.md 要求保留中文原文），
+   * 拿不到全局 t() 时按 {占位符} 自行插值，界面仍然是可读中文而不是裸 key。
+   * 肌群名不走这里：用 MUSCLE_LABELS / window.translateMuscle()，避免两套词表漂移。
+   */
+  function t(key, fallback, params) {
+    const values = params || {};
+    if (typeof window !== 'undefined' && typeof window.t === 'function') {
+      return window.t(key, values);
+    }
+    return String(fallback).replace(/\{(\w+)\}/g, (match, name) =>
+      Object.prototype.hasOwnProperty.call(values, name) ? String(values[name]) : match,
+    );
+  }
+
   function escapeHtml(value) {
     return String(value == null ? '' : value).replace(/[&<>"']/g, (char) => ({
       '&': '&amp;',
@@ -155,7 +173,7 @@ import {
     geneticReportError = null;
 
     if (!window.geneticRepository) {
-      geneticReportError = '基因数据仓库未加载';
+      geneticReportError = t('physique_error_repository_missing', '基因数据仓库未加载');
       return;
     }
 
@@ -221,19 +239,34 @@ import {
       ? Object.keys(model.groups).filter((group) => model.groups[group].sessionCount > 0)
       : [];
     const notes = [];
-    if (trained.length === 0) notes.push('窗口内还没有训练记录，地图暂时按"未训练"着色。');
+    if (trained.length === 0) {
+      notes.push(
+        t('physique_status_no_training', '窗口内还没有训练记录，地图暂时按“未训练”着色。'),
+      );
+    }
     if (model && model.unmappedExercises.length > 0) {
       notes.push(
-        `未识别动作 ${model.unmappedExercises.length} 个（不计入负荷）：${model.unmappedExercises
-          .slice(0, 3)
-          .join('、')}`,
+        t(
+          model.unmappedExercises.length === 1
+            ? 'physique_status_unmapped_one'
+            : 'physique_status_unmapped',
+          '未识别动作 {count} 个（不计入负荷）：{names}',
+          {
+            count: model.unmappedExercises.length,
+            names: model.unmappedExercises
+              .slice(0, 3)
+              .join(t('physique_list_separator', '、')),
+          },
+        ),
       );
     }
     if (geneticFindings.length === 0) {
       notes.push(
         geneticReportError
-          ? `基因报告读取失败（${geneticReportError}），悬停卡片里的基因只显示名称。`
-          : '还没有可用的基因报告，悬停卡片里的基因只显示名称。',
+          ? t('physique_status_reports_error', '基因报告读取失败（{error}），悬停卡片里的基因只显示名称。', {
+              error: geneticReportError,
+            })
+          : t('physique_status_no_reports', '还没有可用的基因报告，悬停卡片里的基因只显示名称。'),
       );
     }
     elements.bodyMapStatus.innerHTML = notes.map((note) => `<p>${escapeHtml(note)}</p>`).join('');
@@ -292,19 +325,28 @@ import {
 
     const info = model.groups[group];
     const label = MUSCLE_LABELS[group] || { zh: group, en: group };
-    const trendText = { UP: '↑ 上升', DOWN: '↓ 下降', STABLE: '→ 持平' }[info.trend] || '—';
+    const trendText =
+      {
+        UP: t('physique_trend_up', '↑ 上升'),
+        DOWN: t('physique_trend_down', '↓ 下降'),
+        STABLE: t('physique_trend_stable', '→ 持平'),
+      }[info.trend] || '—';
 
     const geneRows = (info.genes || []).map((insight) => {
       if (!insight.hasData) {
         return `<li class="muscle-card-gene is-empty">
           <span class="gene-name">${escapeHtml(insight.gene)}</span>
-          <span class="gene-note">未检测 / 数据不可用</span>
+          <span class="gene-note">${escapeHtml(
+            t('physique_card_gene_no_data', '未检测 / 数据不可用'),
+          )}</span>
         </li>`;
       }
       const genotype = insight.genotype
         ? `<span class="gene-genotype">${escapeHtml(insight.genotype)}</span>`
         : '';
-      const risk = insight.risk ? '<span class="gene-risk">需留意</span>' : '';
+      const risk = insight.risk
+        ? `<span class="gene-risk">${escapeHtml(t('physique_card_gene_risk', '需留意'))}</span>`
+        : '';
       return `<li class="muscle-card-gene${insight.risk ? ' is-risk' : ''}">
         <span class="gene-name">${escapeHtml(insight.gene)}</span>${genotype}${risk}
         <span class="gene-note">${escapeHtml(insight.summary || insight.trainingImpact || '')}</span>
@@ -313,36 +355,102 @@ import {
 
     const discomfort =
       Number.isFinite(info.discomfort) && info.discomfort > 0
-        ? `<div class="muscle-card-row"><span>不适反馈</span><strong>${info.discomfort.toFixed(1)} / 10（${info.feedbackCount || 0} 次）</strong></div>`
+        ? `<div class="muscle-card-row"><span>${escapeHtml(
+            t('physique_card_discomfort', '不适反馈'),
+          )}</span><strong>${escapeHtml(
+            t(
+              (info.feedbackCount || 0) === 1
+                ? 'physique_card_discomfort_value_one'
+                : 'physique_card_discomfort_value',
+              '{score} / 10（{count} 次）',
+              {
+                score: info.discomfort.toFixed(1),
+                count: info.feedbackCount || 0,
+              },
+            ),
+          )}</strong></div>`
         : '';
 
     elements.bodyMapCard.innerHTML = `
       <div class="muscle-card-head">
         <div>
-          <p class="muscle-card-eyebrow">${pinned ? '已选中' : '肌肉部位'}</p>
+          <p class="muscle-card-eyebrow">${escapeHtml(
+            pinned
+              ? t('physique_card_eyebrow_selected', '已选中')
+              : t('physique_card_eyebrow_muscle', '肌肉部位'),
+          )}</p>
           <h3>${escapeHtml(label.zh)} <span>${escapeHtml(label.en)}</span></h3>
         </div>
-        ${pinned ? '<div class="muscle-card-actions"><button type="button" class="muscle-card-close" aria-label="关闭">×</button></div>' : ''}
+        ${
+          pinned
+            ? `<div class="muscle-card-actions"><button type="button" class="muscle-card-close" aria-label="${escapeHtml(
+                t('physique_card_close', '关闭'),
+              )}">×</button></div>`
+            : ''
+        }
       </div>
       <div class="muscle-card-rows">
         <div class="muscle-card-row is-score">
-          <span>近 ${model.windowDays} 天负荷分</span>
+          <span>${escapeHtml(
+            t('physique_card_score', '近 {days} 天负荷分', { days: model.windowDays }),
+          )}</span>
           <strong>${info.score} <em>/ 100</em></strong>
         </div>
-        <div class="muscle-card-row"><span>近 ${model.windowDays} 天训练</span><strong>${info.sessionCount} 次</strong></div>
-        <div class="muscle-card-row"><span>最近训练</span><strong>${formatDate(info.lastTrainedAt)}</strong></div>
-        <div class="muscle-card-row"><span>负荷趋势</span><strong>${trendText}</strong></div>
-        ${info.focus ? '<div class="muscle-card-row"><span>训练焦点</span><strong>是</strong></div>' : ''}
+        <div class="muscle-card-row"><span>${escapeHtml(
+          t('physique_card_sessions', '近 {days} 天训练', { days: model.windowDays }),
+        )}</span><strong>${escapeHtml(
+          t(
+            info.sessionCount === 1
+              ? 'physique_card_sessions_value_one'
+              : 'physique_card_sessions_value',
+            '{count} 次',
+            { count: info.sessionCount },
+          ),
+        )}</strong></div>
+        <div class="muscle-card-row"><span>${escapeHtml(
+          t('physique_card_last_trained', '最近训练'),
+        )}</span><strong>${formatDate(info.lastTrainedAt)}</strong></div>
+        <div class="muscle-card-row"><span>${escapeHtml(
+          t('physique_card_trend', '负荷趋势'),
+        )}</span><strong>${escapeHtml(trendText)}</strong></div>
+        ${
+          info.focus
+            ? `<div class="muscle-card-row"><span>${escapeHtml(
+                t('physique_card_focus', '训练焦点'),
+              )}</span><strong>${escapeHtml(t('physique_card_yes', '是'))}</strong></div>`
+            : ''
+        }
         ${discomfort}
       </div>
       <p class="muscle-card-footnote">
-        负荷分按训练量加权（主力动作 ×1、辅助 ×0.5，越近权重越高），约 5 次主力训练记满分；地图颜色用的就是它。
+        ${escapeHtml(
+          t(
+            'physique_card_score_note',
+            '负荷分按训练量加权（主力动作 ×1、辅助 ×0.5，越近权重越高），约 5 次主力训练记满分；地图颜色用的就是它。',
+          ),
+        )}
       </p>
       <div class="muscle-card-genes">
-        <p class="muscle-card-section-title">相关基因</p>
-        <ul>${geneRows.join('') || '<li class="muscle-card-gene is-empty">暂无关联基因</li>'}</ul>
+        <p class="muscle-card-section-title">${escapeHtml(
+          t('physique_card_genes_title', '相关基因'),
+        )}</p>
+        <ul>${
+          geneRows.join('') ||
+          `<li class="muscle-card-gene is-empty">${escapeHtml(
+            t('physique_card_no_genes', '暂无关联基因'),
+          )}</li>`
+        }</ul>
       </div>
-      ${info.geneticRisk ? '<p class="muscle-card-warning">该部位相关基因存在风险提示，训练前请确认已在计划中做相应调整。</p>' : ''}
+      ${
+        info.geneticRisk
+          ? `<p class="muscle-card-warning">${escapeHtml(
+              t(
+                'physique_card_risk_warning',
+                '该部位相关基因存在风险提示，训练前请确认已在计划中做相应调整。',
+              ),
+            )}</p>`
+          : ''
+      }
     `;
     elements.bodyMapCard.hidden = false;
     if (elements.bodyMapHint) elements.bodyMapHint.hidden = true;
@@ -357,9 +465,15 @@ import {
       });
     });
 
+    // 语言切换：脚本里渲染出来的文案（图例在渲染器里、卡片与状态行在这里）
+    // 不会自己更新，必须重新渲染一次。静态文案由 script.js 的 data-i18n 负责。
     document.addEventListener('languageChanged', (event) => {
       const lang = event.detail && event.detail.lang;
       if (bodyMap) bodyMap.setLang(lang === 'en' ? 'en' : 'zh');
+      renderStatus();
+      if (shownGroup && model && model.groups[shownGroup]) {
+        showCard(shownGroup, { pinned: shownPinned, force: true });
+      }
     });
 
     if (elements.bodyMapCard) {

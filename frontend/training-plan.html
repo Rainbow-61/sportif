@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>sportif | 训练计划</title>
+    <title data-i18n="plan_page_title">sportif | 训练计划</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&family=Noto+Serif+SC:wght@400;600&display=swap" rel="stylesheet" />
@@ -309,12 +309,7 @@
         </header>
 
         <nav class="product-nav product-nav--rail" aria-label="Primary navigation">
-            <a class="product-nav__link" href="index.html"><span data-i18n="nav_today">今日</span></a>
-            <a class="product-nav__link active" href="training-plan.html"><span data-i18n="nav_training">训练</span></a>
-            <a class="product-nav__link" href="exercise-library.html"><span data-i18n="nav_exercises">动作教学库</span></a>
-            <a class="product-nav__link" href="physique.html"><span data-i18n="nav_body">身体画像</span></a>
-            <a class="product-nav__link" href="genes.html"><span data-i18n="nav_genes">基因档案</span></a>
-            <a class="product-nav__link" href="my.html"><span data-i18n="nav_me">我的</span></a>
+            <!-- 导航由 nav-component.js 自动生成 -->
         </nav>
 
         <main class="archive-desk archive-desk--wide">
@@ -327,14 +322,14 @@
                 <div style="display: flex; gap: 0.75rem; align-items: center;">
                     <div class="plan-selector-wrapper" style="position: relative;">
                         <button id="planSelectorBtn" class="sketch-btn sketch-btn-secondary" style="display: flex; align-items: center; gap: 0.5rem;">
-                            <span id="currentPlanName">选择计划</span>
+                            <span id="currentPlanName" data-i18n="plan_select_plan">选择计划</span>
                             <span style="font-size: 0.875rem;">▼</span>
                         </button>
                         <div id="planDropdown" class="plan-dropdown" style="display: none;"></div>
                     </div>
                     <button id="createPlanBtn" class="sketch-btn" style="display: flex; align-items: center; gap: 0.5rem;">
                         <span style="font-size: 1.25rem; line-height: 1;">+</span>
-                        <span>制定新计划</span>
+                        <span data-i18n="plan_create_new">制定新计划</span>
                     </button>
                 </div>
             </div>
@@ -350,7 +345,7 @@
                 </div>
                 <div class="panel stat-card reveal reveal-delay-2">
                     <p class="eyebrow" data-i18n="total_duration">总时长</p>
-                    <h2 class="stat-value" id="totalDuration">0分钟</h2>
+                    <h2 class="stat-value" id="totalDuration" data-i18n="plan_duration_zero">0 分钟</h2>
                 </div>
                 <div class="panel stat-card reveal reveal-delay-3">
                     <p class="eyebrow" data-i18n="plan_progress">计划进度</p>
@@ -364,7 +359,7 @@
                 <div style="display: flex; align-items: flex-start; gap: 1rem;">
                     <span style="font-size: 2rem;">🧬</span>
                     <div style="flex: 1;">
-                        <h3 style="margin: 0 0 0.35rem 0; font-size: 1.1rem; color: #667eea;">当前计划为何是这样</h3>
+                        <h3 style="margin: 0 0 0.35rem 0; font-size: 1.1rem; color: #667eea;" data-i18n="plan_rationale_title">当前计划为何是这样</h3>
 
                         <!-- 最后微调：时间 + 原因（基因数据 / 练后反馈） -->
                         <p id="rationaleFineTune" style="margin: 0 0 1rem 0; color: var(--muted); line-height: 1.6;"></p>
@@ -379,27 +374,27 @@
                         <div style="display: flex; flex-wrap: wrap; gap: 1rem; margin-bottom: 1rem;">
                             <div style="display: flex; align-items: center; gap: 0.5rem;">
                                 <span style="font-size: 1.25rem;">🏃</span>
-                                <span style="font-size: 0.875rem; color: var(--muted);">有氧</span>
+                                <span style="font-size: 0.875rem; color: var(--muted);" data-i18n="plan_param_aerobic">有氧</span>
                                 <strong id="aerobicValue" style="color: #4ade80;">—</strong>
                             </div>
                             <div style="display: flex; align-items: center; gap: 0.5rem;">
                                 <span style="font-size: 1.25rem;">💪</span>
-                                <span style="font-size: 0.875rem; color: var(--muted);">力量</span>
+                                <span style="font-size: 0.875rem; color: var(--muted);" data-i18n="plan_param_strength">力量</span>
                                 <strong id="strengthValue" style="color: #f87171;">—</strong>
                             </div>
                             <div style="display: flex; align-items: center; gap: 0.5rem;">
                                 <span style="font-size: 1.25rem;">⚡</span>
-                                <span style="font-size: 0.875rem; color: var(--muted);">强度</span>
+                                <span style="font-size: 0.875rem; color: var(--muted);" data-i18n="plan_param_intensity">强度</span>
                                 <strong id="intensityValue" style="color: var(--text);">—</strong>
                             </div>
                             <div style="display: flex; align-items: center; gap: 0.5rem;">
                                 <span style="font-size: 1.25rem;">📊</span>
-                                <span style="font-size: 0.875rem; color: var(--muted);">训练量</span>
+                                <span style="font-size: 0.875rem; color: var(--muted);" data-i18n="plan_param_volume">训练量</span>
                                 <strong id="volumeValue" style="color: var(--text);">—</strong>
                             </div>
                             <div style="display: flex; align-items: center; gap: 0.5rem;">
                                 <span style="font-size: 1.25rem;">🛌</span>
-                                <span style="font-size: 0.875rem; color: var(--muted);">休息</span>
+                                <span style="font-size: 0.875rem; color: var(--muted);" data-i18n="plan_param_rest">休息</span>
                                 <strong id="restDaysValue" style="color: var(--text);">—</strong>
                             </div>
                         </div>
@@ -417,14 +412,14 @@
                         <div id="geneticMeta" style="margin-bottom: 1rem; font-size: 0.75rem; color: var(--muted); opacity: 0.75;"></div>
 
                         <div style="display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; margin-bottom: 0.75rem;">
-                            <button id="applyAdjustmentBtn" type="button" class="btn-primary" style="font-size: 0.9rem;">
+                            <button id="applyAdjustmentBtn" type="button" class="btn-primary" style="font-size: 0.9rem;" data-i18n="plan_apply_adjustment">
                                 根据本周反馈调整计划
                             </button>
                             <span id="feedbackAdjustmentStatus" style="font-size: 0.8rem; color: var(--muted);"></span>
                         </div>
 
                         <a id="rationaleScienceLink" href="genes.html#training-advice" style="display: inline-flex; align-items: center; gap: 0.5rem; color: #667eea; text-decoration: none; font-size: 0.9rem; font-weight: 500;">
-                            <span>查看完整优化原因与科学依据</span>
+                            <span data-i18n="plan_science_link">查看完整优化原因与科学依据</span>
                             <span>→</span>
                         </a>
                     </div>
@@ -432,7 +427,7 @@
             </div>
 
 
-            <div class="mode-toggle" role="group" aria-label="Training views" style="margin: 2rem 0;">
+            <div class="mode-toggle" role="group" aria-label="Training views" data-i18n-aria-label="plan_views_label" style="margin: 2rem 0;">
                 <button class="mode-btn active" type="button" data-tab="calendar" data-i18n="tab_calendar">日历视图</button>
                 <button class="mode-btn" type="button" data-tab="progress" data-i18n="tab_progress">训练进度</button>
                 <button class="mode-btn" type="button" data-tab="details" data-i18n="tab_details">详细安排</button>
@@ -443,8 +438,8 @@
                     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem;">
                         <button class="sketch-btn" id="prevMonth" style="padding: 0.5rem 1rem;">&larr;</button>
                         <div style="display: flex; align-items: center; gap: 0.5rem;">
-                            <select id="yearSelector" class="year-month-selector" title="选择年份"></select>
-                            <select id="monthSelector" class="year-month-selector" title="选择月份"></select>
+                            <select id="yearSelector" class="year-month-selector" title="选择年份" data-i18n-title="plan_year_select"></select>
+                            <select id="monthSelector" class="year-month-selector" title="选择月份" data-i18n-title="plan_month_select"></select>
                         </div>
                         <button class="sketch-btn" id="nextMonth" style="padding: 0.5rem 1rem;">&rarr;</button>
                     </div>
@@ -464,22 +459,22 @@
 
                 <div class="tab-panel panel reveal" id="detailsView" style="display: none;">
                     <div style="margin-bottom: 1.5rem;">
-                        <label for="sessionSelector" style="display: block; margin-bottom: 0.5rem; font-weight: 500;">选择训练</label>
+                        <label for="sessionSelector" style="display: block; margin-bottom: 0.5rem; font-weight: 500;" data-i18n="plan_session_label">选择训练</label>
                         <select id="sessionSelector" style="width: 100%; padding: 0.75rem; border: 1px solid var(--border); border-radius: 4px; background: var(--paper); font-family: inherit;">
-                            <option value="">选择训练...</option>
+                            <option value="" data-i18n="select_session">选择训练...</option>
                         </select>
                     </div>
                     <div id="sessionDetail">
-                        <p style="color: var(--muted);">请从下拉菜单选择一个训练查看详情</p>
+                        <p style="color: var(--muted);" data-i18n="plan_detail_empty">请从下拉菜单选择一个训练查看详情</p>
                     </div>
                 </div>
             </div>
 
             <div id="emptyState" class="panel" style="display: none; text-align: center; padding: 3rem 2rem;">
                 <div style="font-size: 3rem; margin-bottom: 1rem;">📋</div>
-                <h2>还没有训练计划</h2>
-                <p style="color: var(--muted); margin: 1rem 0 2rem;">创建您的第一个训练计划，开始智能训练之旅</p>
-                <button id="emptyStateCreateBtn" class="sketch-btn" style="padding: 1rem 2rem; font-size: 1.125rem;">创建我的第一个计划</button>
+                <h2 data-i18n="plan_empty_title">还没有训练计划</h2>
+                <p style="color: var(--muted); margin: 1rem 0 2rem;" data-i18n="plan_empty_desc">创建您的第一个训练计划，开始智能训练之旅</p>
+                <button id="emptyStateCreateBtn" class="sketch-btn" style="padding: 1rem 2rem; font-size: 1.125rem;" data-i18n="plan_empty_cta">创建我的第一个计划</button>
             </div>
 
             <!-- 创建计划模态框 -->
@@ -487,45 +482,45 @@
                 <div class="modal-overlay"></div>
                 <div class="modal-content" style="max-width: 500px;">
                     <div class="modal-header">
-                        <h2>制定新训练计划</h2>
+                        <h2 data-i18n="plan_modal_title">制定新训练计划</h2>
                         <button class="modal-close" id="closeModalBtn">&times;</button>
                     </div>
                     <form id="createPlanForm">
                         <div class="form-group">
-                            <label for="planGoal">训练目标 *</label>
+                            <label for="planGoal" data-i18n="plan_goal_label">训练目标 *</label>
                             <select id="planGoal" required>
-                                <option value="">请选择</option>
-                                <option value="增肌">增肌 - 增加肌肉质量</option>
-                                <option value="减脂">减脂 - 降低体脂率</option>
-                                <option value="力量">力量 - 提升最大力量</option>
+                                <option value="" data-i18n="plan_goal_placeholder">请选择</option>
+                                <option value="增肌" data-i18n="plan_goal_muscle_option">增肌 - 增加肌肉质量</option>
+                                <option value="减脂" data-i18n="plan_goal_fat_loss_option">减脂 - 降低体脂率</option>
+                                <option value="力量" data-i18n="plan_goal_strength_option">力量 - 提升最大力量</option>
                             </select>
                         </div>
                         <div class="form-group">
-                            <label for="planDuration">计划周期（周）*</label>
+                            <label for="planDuration" data-i18n="plan_duration_label">计划周期（周）*</label>
                             <input type="number" id="planDuration" min="4" max="52" value="12" required>
-                            <small style="color: var(--muted); font-size: 0.875rem;">建议：8-16周</small>
+                            <small style="color: var(--muted); font-size: 0.875rem;" data-i18n="plan_duration_hint">建议：8-16周</small>
                         </div>
                         <div class="form-group">
-                            <label for="planDays">每周训练天数 *</label>
+                            <label for="planDays" data-i18n="plan_days_label">每周训练天数 *</label>
                             <select id="planDays" required>
-                                <option value="2">2天/周 - 适合初学者</option>
-                                <option value="3" selected>3天/周 - 推荐</option>
-                                <option value="4">4天/周 - 进阶</option>
-                                <option value="5">5天/周 - 高级</option>
-                                <option value="6">6天/周 - 专业</option>
+                                <option value="2" data-i18n="plan_days_2">2天/周 - 适合初学者</option>
+                                <option value="3" selected data-i18n="plan_days_3">3天/周 - 推荐</option>
+                                <option value="4" data-i18n="plan_days_4">4天/周 - 进阶</option>
+                                <option value="5" data-i18n="plan_days_5">5天/周 - 高级</option>
+                                <option value="6" data-i18n="plan_days_6">6天/周 - 专业</option>
                             </select>
                         </div>
                         <div class="form-group">
-                            <label for="planLevel">健身水平 *</label>
+                            <label for="planLevel" data-i18n="plan_level_label">健身水平 *</label>
                             <select id="planLevel" required>
-                                <option value="初级">初级 - 训练经验 < 6个月</option>
-                                <option value="中级" selected>中级 - 训练经验 6个月-2年</option>
-                                <option value="高级">高级 - 训练经验 > 2年</option>
+                                <option value="初级" data-i18n="plan_level_beginner_option">初级 - 训练经验 &lt; 6个月</option>
+                                <option value="中级" selected data-i18n="plan_level_intermediate_option">中级 - 训练经验 6个月-2年</option>
+                                <option value="高级" data-i18n="plan_level_advanced_option">高级 - 训练经验 &gt; 2年</option>
                             </select>
                         </div>
                         <div class="modal-actions">
-                            <button type="button" class="sketch-btn sketch-btn-secondary" id="cancelModalBtn">取消</button>
-                            <button type="submit" class="sketch-btn" id="submitPlanBtn">创建计划</button>
+                            <button type="button" class="sketch-btn sketch-btn-secondary" id="cancelModalBtn" data-i18n="plan_cancel">取消</button>
+                            <button type="submit" class="sketch-btn" id="submitPlanBtn" data-i18n="plan_create">创建计划</button>
                         </div>
                     </form>
                 </div>
@@ -533,7 +528,9 @@
         </main>
     </div>
 
+    <script src="i18n/training-plan.js"></script>
     <script src="script.js"></script>
+    <script src="nav-component.js"></script>
     <script src="data/storage.js"></script>
     <script src="data/models.js"></script>
     <script src="data/api-client.js"></script>

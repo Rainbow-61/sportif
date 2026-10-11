@@ -19,8 +19,21 @@
 (function() {
   'use strict';
 
-  // 使用全局的 t() 函数
-  const t = window.t || ((key) => key);
+  /**
+   * 页面文案：优先走 script.js 的全局 t()（页面词典 i18n/training-feedback.js → 公共词典）。
+   *
+   * 本文件在脚本单测里加载时没有 script.js，所以第二个参数是**内联中文兜底**
+   * （与词典 zh 一字不差，tests/page-integrity.test.mjs 守住），拿不到全局 t() 时
+   * 按 {占位符} 自行插值，界面仍是可读中文而不是裸 key。
+   */
+  function t(key, fallback, params) {
+    const values = params || {};
+    if (typeof window.t === 'function') {
+      return window.t(key, values);
+    }
+    return String(fallback == null ? key : fallback).replace(/\{(\w+)\}/g, (match, name) =>
+      Object.prototype.hasOwnProperty.call(values, name) ? String(values[name]) : match);
+  }
 
   // 量表：与后端 validate_feedback_data 一致（0-10）
   const SCALE_MIN = 0;
@@ -96,7 +109,7 @@
     }
 
     if (!sessionId) {
-      alert('未找到训练会话，返回训练计划页');
+      alert(t('feedback_session_missing', '未找到训练会话，返回训练计划页'));
       window.location.href = 'training-plan.html';
       return;
     }
@@ -111,15 +124,17 @@
    */
   function renderSessionSummary() {
     if (!sessionData) {
-      elements.sessionType.textContent = '训练';
+      elements.sessionType.textContent = t('training_title', '训练');
       elements.sessionDuration.textContent = '-';
       elements.sessionExercises.textContent = '-';
       return;
     }
 
     const exercises = sessionData.exercises || [];
-    elements.sessionType.textContent = exercises[0]?.target_muscles?.[0] || '训练';
-    elements.sessionDuration.textContent = `${sessionData.duration_minutes || sessionData.duration || 0} 分钟`;
+    elements.sessionType.textContent = exercises[0]?.target_muscles?.[0] || t('training_title', '训练');
+    elements.sessionDuration.textContent = t('feedback_duration_minutes', '{minutes} 分钟', {
+      minutes: sessionData.duration_minutes || sessionData.duration || 0,
+    });
 
     const completedExercises = exercises.filter(ex =>
       ex.completedSets && ex.completedSets.length > 0
@@ -128,11 +143,9 @@
   }
 
   /**
-   * 按"已完成组数 / 总组数"预估完成率并预填（用户可改）
+   * 统计"已完成组数 / 总组数"
    */
-  function prefillCompletionRate() {
-    if (!elements.completionRate) return;
-
+  function completionCounts() {
     const exercises = (sessionData && sessionData.exercises) || [];
     let totalSets = 0;
     let completedSets = 0;
@@ -140,14 +153,36 @@
       totalSets += Number(ex.sets) || 0;
       completedSets += (ex.completedSets || []).length;
     });
+    return { totalSets, completedSets };
+  }
+
+  /**
+   * 渲染完成率下方的说明（只改文案，不动用户填的数值；语言切换时也重跑）
+   */
+  function renderCompletionHint() {
+    if (!elements.completionRateHint) return;
+    const { totalSets, completedSets } = completionCounts();
+    elements.completionRateHint.textContent = totalSets > 0
+      ? t('feedback_completion_hint_auto', '按已完成组数自动估算（{completed}/{total} 组）', {
+        completed: completedSets,
+        total: totalSets,
+      })
+      : t('feedback_completion_hint_manual', '按实际完成情况填写');
+  }
+
+  /**
+   * 按"已完成组数 / 总组数"预估完成率并预填（用户可改）
+   */
+  function prefillCompletionRate() {
+    if (!elements.completionRate) return;
+
+    const { totalSets, completedSets } = completionCounts();
 
     if (totalSets > 0) {
       const rate = Math.max(0, Math.min(100, Math.round((completedSets / totalSets) * 100)));
       elements.completionRate.value = String(rate);
-      elements.completionRateHint.textContent = `按已完成组数自动估算（${completedSets}/${totalSets} 组）`;
-    } else {
-      elements.completionRateHint.textContent = '按实际完成情况填写';
     }
+    renderCompletionHint();
 
     feedbackData.completionRate = Number(elements.completionRate.value);
   }
@@ -209,23 +244,23 @@
    */
   function validateFeedback() {
     if (feedbackData.fatigue === null) {
-      alert('请选择疲劳度（0-10）');
+      alert(t('feedback_require_fatigue', '请选择疲劳度（0-10）'));
       return false;
     }
 
     if (feedbackData.soreness === null) {
-      alert('请选择肌肉酸痛程度（0-10）');
+      alert(t('feedback_require_soreness', '请选择肌肉酸痛程度（0-10）'));
       return false;
     }
 
     if (feedbackData.painPresence && feedbackData.painLevel === null) {
-      alert('请选择疼痛程度');
+      alert(t('feedback_require_pain_level', '请选择疼痛程度'));
       return false;
     }
 
     const rate = Number(elements.completionRate && elements.completionRate.value);
     if (!Number.isFinite(rate) || rate < 0 || rate > 100) {
-      alert('完成率请填写 0-100 之间的数字');
+      alert(t('feedback_require_completion', '完成率请填写 0-100 之间的数字'));
       return false;
     }
     feedbackData.completionRate = rate;
@@ -262,7 +297,7 @@
     const payload = buildFeedbackPayload();
 
     elements.submitBtn.disabled = true;
-    elements.submitBtn.textContent = '提交中…';
+    elements.submitBtn.textContent = t('feedback_submitting', '提交中…');
 
     try {
       const response = await window.apiClient.submitSessionFeedback(sessionId, payload);
@@ -276,20 +311,22 @@
       }));
       localStorage.removeItem('lastTrainingSession');
 
+      // 带 {message} 的兜底用模板字符串：里面的 \n 必须是真换行才能与词典 zh 一致
       if (data.warnings) {
-        alert(`已提交。\n\n⚠️ ${data.warnings}`);
+        alert(t('feedback_submitted_warning', `已提交。\n\n⚠️ {warnings}`, { warnings: data.warnings }));
       } else {
-        alert('反馈已提交，计划会在你点击"根据本周反馈调整计划"后更新。');
+        alert(t('feedback_submitted', '反馈已提交，计划会在你点击"根据本周反馈调整计划"后更新。'));
       }
 
       window.location.href = 'training-plan.html';
     } catch (error) {
       console.error('反馈提交失败:', error);
       // 不静默、不跳转：保留草稿，用户可以重试
-      alert(`反馈提交失败：${error.message || '未知错误'}\n已保留在本地，可稍后重试。`);
+      const reason = error.message || t('feedback_unknown_error', '未知错误');
+      alert(t('feedback_submit_failed', `反馈提交失败：{message}\n已保留在本地，可稍后重试。`, { message: reason }));
     } finally {
       elements.submitBtn.disabled = false;
-      elements.submitBtn.textContent = '提交反馈';
+      elements.submitBtn.textContent = t('feedback_submit', '提交反馈');
     }
   }
 
@@ -314,12 +351,12 @@
   }
 
   async function skipFeedback() {
-    if (!confirm('确定跳过反馈吗？反馈有助于优化你的训练计划。')) {
+    if (!confirm(t('feedback_skip_confirm', '确定跳过反馈吗？反馈有助于优化你的训练计划。'))) {
       return;
     }
 
     elements.skipBtn.disabled = true;
-    elements.skipBtn.textContent = '处理中…';
+    elements.skipBtn.textContent = t('feedback_processing', '处理中…');
     await markSessionCompleted();
     localStorage.removeItem('lastTrainingSession');
     window.location.href = 'training-plan.html';
@@ -366,7 +403,12 @@
     document.querySelectorAll('.body-silhouette').forEach(silhouette => {
       silhouette.addEventListener('click', () => {
         const side = silhouette.dataset.side;
-        const location = prompt(`请输入疼痛部位（${side === 'front' ? '正面' : '背面'}）：\n例如：左肩、右膝、下背部`);
+        const sideName = side === 'front'
+          ? t('feedback_front', '正面')
+          : t('feedback_back', '背面');
+        // 兜底用模板字符串：\n 必须是真换行才能与词典 zh 一致
+        const location = prompt(t('feedback_prompt_region',
+          `请输入疼痛部位（{side}）：\n例如：左肩、右膝、下背部`, { side: sideName }));
 
         if (location && location.trim()) {
           addPainLocation(location.trim());
@@ -391,5 +433,12 @@
   } else {
     init();
   }
+
+  // 语言切换：训练总结与完成率说明是由 JS 拼的，需要重渲染
+  // （只更新文案，不覆盖用户已经改过的完成率数值）
+  document.addEventListener('languageChanged', () => {
+    renderSessionSummary();
+    renderCompletionHint();
+  });
 
 })();

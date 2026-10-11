@@ -24,6 +24,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import vm from 'node:vm';
 
 import { FRONTEND_DIR } from './helpers/dom-stub.mjs';
 
@@ -75,6 +76,59 @@ function frontendFiles(dir = FRONTEND_DIR, found = []) {
 const read = (file) => fs.readFileSync(file, 'utf8');
 const relative = (file) => path.relative(FRONTEND_DIR, file).split(path.sep).join('/');
 
+/** 在沙箱里执行 i18n/<page>.js，取出它挂到 window.SPORTIF_I18N_PAGE 的词条。
+ *  直接跑代码而不是正则解析，格式怎么排都不会读错。 */
+function loadPageDictionaries() {
+  const dir = path.join(FRONTEND_DIR, 'i18n');
+  const merged = new Map();
+  if (!fs.existsSync(dir)) return merged;
+  for (const file of fs.readdirSync(dir).filter((f) => f.endsWith('.js'))) {
+    const sandbox = { window: {} };
+    sandbox.window.window = sandbox.window;
+    vm.createContext(sandbox);
+    new vm.Script(read(path.join(dir, file)), { filename: `i18n/${file}` }).runInContext(sandbox);
+    const dict = sandbox.window.SPORTIF_I18N_PAGE || {};
+    for (const [key, value] of Object.entries(dict)) {
+      if (merged.has(key) && JSON.stringify(merged.get(key)) !== JSON.stringify(value)) {
+        throw new Error(`i18n/${file} 里的键 ${key} 与其它页面词典冲突`);
+      }
+      merged.set(key, { ...value, __file: `i18n/${file}` });
+    }
+  }
+  return merged;
+}
+
+/** script.js 公共词典（en / zh 两份）。 */
+function loadCommonDictionary() {
+  const block = read(path.join(FRONTEND_DIR, 'script.js'));
+  const slice = block.slice(block.indexOf('const translations = {'), block.indexOf('function t(key, params'));
+  const keys = { en: new Set(), zh: new Set() };
+  let current = null;
+  for (const line of slice.split('\n')) {
+    const section = /^\s{2}(en|zh):\s*\{/.exec(line);
+    if (section) {
+      current = section[1];
+      continue;
+    }
+    const entry = /^\s{4}([a-z][a-z0-9_]*):\s/.exec(line);
+    if (entry && current) keys[current].add(entry[1]);
+  }
+  return keys;
+}
+
+/** 页面/脚本里实际用到的 i18n 键。 */
+function collectUsedKeys() {
+  const used = new Set();
+  for (const file of frontendFiles()) {
+    const text = read(file);
+    for (const m of text.matchAll(/data-i18n(?:-html|-title|-aria-label|-placeholder)?="([a-z0-9_]+)"/g)) {
+      used.add(m[1]);
+    }
+    for (const m of text.matchAll(/\bt\('([a-z0-9_]+)'/g)) used.add(m[1]);
+  }
+  return used;
+}
+
 test('被删除的页面与脚本不再存在', () => {
   const alive = REMOVED_FILES.filter((f) => fs.existsSync(path.join(FRONTEND_DIR, f)));
   assert.deepEqual(alive, [], `这些文件已被删除，不该复活：${alive.join(', ')}`);
@@ -111,86 +165,209 @@ test('每个页面里的本地 href/src 都指向真实存在的文件', () => {
   assert.deepEqual(missing, [], `存在死链：\n${missing.join('\n')}`);
 });
 
-test('各页导航项与 nav-component.js 的标准导航一致', () => {
+test('导航统一由 nav-component.js 生成，且各页位置/顺序一致', () => {
   const component = read(path.join(FRONTEND_DIR, 'nav-component.js'));
-  const standard = [...component.matchAll(/\{\s*href:\s*'([^']+)',\s*label:\s*'([^']+)'/g)].map(
-    (m) => `${m[1]}|${m[2]}`
+  const items = [...component.matchAll(/\{\s*href:\s*'([^']+)',\s*key:\s*'([^']+)'/g)].map((m) => ({
+    href: m[1],
+    key: m[2],
+  }));
+  assert.deepEqual(
+    items.map((i) => i.href),
+    [
+      'index.html',
+      'training-plan.html',
+      'exercise-library.html',
+      'physique.html',
+      'genes.html',
+      'my.html',
+    ],
+    'nav-component.js 的标准导航项/顺序发生了变化'
   );
-  assert.deepEqual(standard, [
-    'index.html|首页',
-    'training-plan.html|训练计划',
-    'exercise-library.html|动作库',
-    'physique.html|体质画像',
-    'genes.html|基因档案',
-    'my.html|我的',
-  ]);
-
-  const pages = fs
-    .readdirSync(FRONTEND_DIR)
-    .filter((f) => f.endsWith('.html'))
-    .map((f) => path.join(FRONTEND_DIR, f))
-    .filter((f) => /product-nav--rail/.test(read(f)) && !/nav-component\.js/.test(read(f)));
-
-  const mismatched = [];
-  for (const file of pages) {
-    const nav = /<nav class="product-nav product-nav--rail"[\s\S]*?<\/nav>/.exec(read(file));
-    if (!nav) continue;
-    const items = [...nav[0].matchAll(/href="([^"]+)"><span[^>]*>([^<]+)<\/span>/g)].map(
-      (m) => `${m[1]}|${m[2]}`
-    );
-    const hrefs = items.map((i) => i.split('|')[0]);
-    const expected = standard.map((s) => s.split('|')[0]);
-    if (hrefs.length && JSON.stringify(hrefs) !== JSON.stringify(expected)) {
-      mismatched.push(`${path.basename(file)}\n  实际: ${hrefs.join(', ')}\n  期望: ${expected.join(', ')}`);
-    }
+  for (const item of items) {
+    assert.match(item.key, /^nav_[a-z_]+$/, `${item.href} 的导航文案必须走 nav_* i18n 键`);
   }
-  assert.deepEqual(mismatched, [], `这些页面的导航与标准导航不一致：\n${mismatched.join('\n')}`);
-});
 
-test('i18n：页面用到的每个键都在 en / zh 中定义', () => {
-  const script = read(path.join(FRONTEND_DIR, 'script.js'));
-  const block = script.slice(script.indexOf('const translations = {'), script.indexOf('function t(key, params'));
-
-  const defined = { en: new Set(), zh: new Set() };
-  let current = null;
-  for (const line of block.split('\n')) {
-    const lang = /^\s{2}(en|zh):\s*\{/.exec(line);
-    if (lang) {
-      current = lang[1];
+  // 每个带主导航的页面：都必须是"空 nav + 引入 nav-component.js + home-shell 栅格"
+  const offenders = [];
+  for (const name of fs.readdirSync(FRONTEND_DIR).filter((f) => f.endsWith('.html'))) {
+    const html = read(path.join(FRONTEND_DIR, name));
+    if (!/product-nav--rail/.test(html)) continue;
+    if (!/nav-component\.js/.test(html)) {
+      offenders.push(`${name}: 未引入 nav-component.js`);
       continue;
     }
-    const key = /^\s{4}([a-z][a-z0-9_]*):\s/.exec(line);
-    if (key && current) defined[current].add(key[1]);
+    const nav = /<nav class="product-nav product-nav--rail"[\s\S]*?<\/nav>/.exec(html);
+    if (nav && /<a\s/.test(nav[0])) {
+      offenders.push(`${name}: <nav> 里仍有手写链接，应交给 nav-component.js 统一生成`);
+    }
+    if (!/page-shell[^"]*home-shell/.test(html)) {
+      offenders.push(`${name}: 缺少 home-shell（左侧栏栅格不会生效）`);
+    }
   }
-  assert.ok(defined.en.size > 50 && defined.zh.size > 50, '解析 translations 失败');
-  assert.deepEqual(
-    [...defined.en].sort(),
-    [...defined.zh].sort(),
-    'en 与 zh 的键必须一一对应'
-  );
+  assert.deepEqual(offenders, [], `导航未统一：\n${offenders.join('\n')}`);
+});
 
-  const used = new Set();
-  for (const file of frontendFiles()) {
-    const text = read(file);
-    for (const m of text.matchAll(/data-i18n(?:-title|-aria-label|-placeholder)?="([a-z0-9_]+)"/g)) used.add(m[1]);
-    for (const m of text.matchAll(/\bt\('([a-z0-9_]+)'/g)) used.add(m[1]);
+test('i18n：页面用到的每个键都在公共词典或页面词典中定义，且两种语言齐全', () => {
+  const common = loadCommonDictionary();
+  assert.ok(common.en.size > 50 && common.zh.size > 50, '解析 script.js 的 translations 失败');
+  assert.deepEqual([...common.en].sort(), [...common.zh].sort(), '公共词典 en / zh 键必须一一对应');
+
+  const page = loadPageDictionaries();
+
+  // 页面词典：每个键都必须两种语言都有，且值不能为空
+  const incomplete = [];
+  for (const [key, value] of page) {
+    for (const lang of ['zh', 'en']) {
+      if (typeof value[lang] !== 'string' || !value[lang].trim()) {
+        incomplete.push(`${value.__file} :: ${key}.${lang}`);
+      }
+    }
   }
+  assert.deepEqual(incomplete, [], `页面词典缺词：\n${incomplete.join('\n')}`);
 
-  const missing = [...used].filter((k) => !defined.en.has(k)).sort();
+  const used = collectUsedKeys();
+  const missing = [...used]
+    .filter((k) => !common.en.has(k) && !page.has(k))
+    .sort();
   assert.deepEqual(missing, [], `这些键没有定义（页面会直接显示 key）：${missing.join(', ')}`);
 });
 
-test('i18n：没有无人引用的死键', () => {
-  const files = frontendFiles();
+test('i18n：每个页面用到的键都能被"它自己加载的词典"解析', () => {
+  const common = loadCommonDictionary();
+  const page = loadPageDictionaries();
+
+  const offenders = [];
+  for (const name of fs.readdirSync(FRONTEND_DIR).filter((f) => f.endsWith('.html'))) {
+    const html = read(path.join(FRONTEND_DIR, name));
+    if (!/data-i18n/.test(html)) continue;
+
+    // 该页面实际引入的页面词典
+    const loaded = new Set(
+      [...html.matchAll(/<script[^>]+src="(i18n\/[^"]+\.js)"/g)].map((m) => m[1])
+    );
+    const used = new Set(
+      [...html.matchAll(/data-i18n(?:-html|-title|-aria-label|-placeholder)?="([a-z0-9_]+)"/g)].map(
+        (m) => m[1]
+      )
+    );
+
+    for (const key of used) {
+      if (common.en.has(key)) continue;
+      const entry = page.get(key);
+      if (!entry) {
+        offenders.push(`${name} -> ${key}（没有任何词典定义它）`);
+      } else if (!loaded.has(entry.__file)) {
+        offenders.push(`${name} -> ${key}（定义在 ${entry.__file}，但页面没引入它）`);
+      }
+    }
+  }
+  assert.deepEqual(offenders, [], `页面词典未正确加载：\n${offenders.join('\n')}`);
+});
+
+test('i18n：本地 t(key, 内联兜底) 的中文兜底必须与词典 zh 完全一致', () => {
+  // physique-app.js / body-map-musclemap.js 这类文件会在浏览器外被 Node 直接 import，
+  // 拿不到全局 t()，所以自带"内联中文兜底"。兜底与词典 zh 是两份来源，必须一致，
+  // 否则测试断言的中文和用户实际看到的中文会悄悄分叉。
+  const page = loadPageDictionaries();
+  const offenders = [];
+  const pattern = /\bt\(\s*'([a-z0-9_]+)'\s*,\s*'((?:[^'\\]|\\.)*)'/g;
+
+  for (const file of frontendFiles()) {
+    const text = read(file);
+    for (const m of text.matchAll(pattern)) {
+      const [, key, rawFallback] = m;
+      const entry = page.get(key);
+      if (!entry) continue; // 公共词典里的键不用内联兜底
+      const fallback = rawFallback.replace(/\\(['"\\])/g, '$1');
+      if (fallback !== entry.zh) {
+        offenders.push(
+          `${relative(file)}\n  t('${key}', '${fallback}')\n  但 ${entry.__file} 的 zh 是 '${entry.zh}'`
+        );
+      }
+    }
+  }
+  assert.deepEqual(offenders, [], `内联中文兜底与词典 zh 不一致：\n${offenders.join('\n')}`);
+});
+
+test('i18n：HTML 里不留未接入 i18n 的中文文本', () => {
+  // 允许的例外，只有三类：
+  //   · 语言切换按钮的字面量「中」（它就是语言标签本身）；
+  //   · **自身或任意祖先**带 data-i18n* 的元素 —— 内联中文是"JS 未加载时的兜底"，
+  //     也是文案的唯一中文出处（所以必须逐层判断祖先，不能只看当前标签）；
+  //   · **运行时会整块重写**的元素（有 id 且该 id 被前端 JS 取用，如 `#exerciseProgress` 的
+  //     「动作 1/8」）。这类静态文字只是占位，挂 data-i18n 反而会被 updateI18n() 无参调用，
+  //     把 `{current}/{total}` 原样写进页面。
+  const VOID_TAGS = new Set(['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input',
+    'link', 'meta', 'param', 'source', 'track', 'wbr']);
+  const offenders = [];
+
+  // 被 JS 取用的 id：这些元素的内容由脚本渲染，静态文字不算漏配 i18n
+  const scriptDrivenIds = new Set();
+  for (const file of frontendFiles()) {
+    if (!/\.(js|mjs)$/.test(file)) continue;
+    const js = read(file);
+    for (const m of js.matchAll(/getElementById\(\s*['"`]([\w-]+)['"`]/g)) scriptDrivenIds.add(m[1]);
+    for (const m of js.matchAll(/querySelector\(\s*['"`]#([\w-]+)['"`]/g)) scriptDrivenIds.add(m[1]);
+  }
+
+  for (const name of fs.readdirSync(FRONTEND_DIR).filter((f) => f.endsWith('.html'))) {
+    const html = read(path.join(FRONTEND_DIR, name))
+      .replace(/<script[\s\S]*?<\/script>/gi, '')
+      .replace(/<style[\s\S]*?<\/style>/gi, '')
+      .replace(/<!--[\s\S]*?-->/g, '');
+
+    const stack = [];
+    const covered = () => stack.length > 0 && stack[stack.length - 1];
+    const tags = [...html.matchAll(/<\/?([a-zA-Z][\w-]*)([^>]*)>|([^<]+)/g)];
+
+    for (const token of tags) {
+      const [raw, tag, attrs, text] = token;
+      if (tag) {
+        const isClose = raw.startsWith('</');
+        const selfClosing = /\/>$/.test(raw) || VOID_TAGS.has(tag.toLowerCase());
+        if (isClose) {
+          stack.pop();
+        } else if (!selfClosing) {
+          const id = /id="([\w-]+)"/.exec(attrs);
+          const hasI18n = /data-i18n/.test(attrs)
+            || /class="[^"]*lang-btn/.test(attrs)
+            || (id && scriptDrivenIds.has(id[1]));
+          stack.push(covered() || hasI18n);
+        }
+        continue;
+      }
+      if (!text || !/[\u4e00-\u9fff]/.test(text)) continue;
+      if (covered()) continue;
+      offenders.push(`${name}: ${text.trim().slice(0, 40)}`);
+    }
+  }
+  assert.deepEqual(offenders, [], `这些中文没有接入 i18n：\n${offenders.join('\n')}`);
+});
+
+test('i18n：没有无人引用的死键（公共词典与页面词典都要查）', () => {
   const script = read(path.join(FRONTEND_DIR, 'script.js'));
   const block = script.slice(script.indexOf('const translations = {'), script.indexOf('function t(key, params'));
-  const allKeys = new Set([...block.matchAll(/^\s{4}([a-z][a-z0-9_]*):\s/mg)].map((m) => m[1]));
+  const commonKeys = new Set([...block.matchAll(/^\s{4}([a-z][a-z0-9_]*):\s/mg)].map((m) => m[1]));
+  const pageKeys = new Set(loadPageDictionaries().keys());
 
-  const corpus = files
-    .map((f) => (f.endsWith('script.js') ? '' : read(f)))
+  // 语料：除了词典定义本身，其余前端代码都算"使用方"
+  const dictionaryFiles = new Set(
+    fs.existsSync(path.join(FRONTEND_DIR, 'i18n'))
+      ? fs.readdirSync(path.join(FRONTEND_DIR, 'i18n')).map((f) => path.join(FRONTEND_DIR, 'i18n', f))
+      : []
+  );
+  const corpus = frontendFiles()
+    .filter((f) => !dictionaryFiles.has(f) && !f.endsWith(path.join('frontend', 'script.js')))
+    .map((f) => read(f))
     .join('\n')
-    .concat('\n', script.slice(0, script.indexOf('const translations = {')) + script.slice(script.indexOf('function t(key, params')));
+    .concat(
+      '\n',
+      script.slice(0, script.indexOf('const translations = {')) +
+        script.slice(script.indexOf('function t(key, params'))
+    );
 
-  const dead = [...allKeys].filter((k) => !new RegExp(`\\b${k}\\b`).test(corpus)).sort();
+  const dead = [...commonKeys, ...pageKeys]
+    .filter((k) => !new RegExp(`\\b${k}\\b`).test(corpus))
+    .sort();
   assert.deepEqual(dead, [], `这些翻译键已无人引用，应删除：${dead.join(', ')}`);
 });

@@ -120,6 +120,46 @@ function groupLabel(group, lang) {
   return lang === 'en' ? label.en : label.zh;
 }
 
+/**
+ * 文案：优先走 script.js 的全局 t()（页面词典 i18n/physique.js → 公共词典）。
+ *
+ * 本模块刻意不依赖 window（可被 Node 渲染测试直接 import），拿不到全局 t() 时
+ * 用内联中文兜底并按 {占位符} 插值，资源降级/无词典环境下的可访问名称仍然可读。
+ * 肌群名不在这里：一律走 MUSCLE_LABELS（groupLabel），避免两套词表漂移。
+ */
+function t(key, fallback, params) {
+  const values = params || {};
+  if (typeof window !== 'undefined' && typeof window.t === 'function') {
+    return window.t(key, values);
+  }
+  return String(fallback).replace(/\{(\w+)\}/g, (match, name) =>
+    Object.prototype.hasOwnProperty.call(values, name) ? String(values[name]) : match,
+  );
+}
+
+function viewLabel(view) {
+  return view === 'BACK'
+    ? t('physique_view_back', '背面')
+    : t('physique_view_front', '正面');
+}
+
+/** 整张图的替代文本，如「女性背面肌肉分布图」。 */
+function figureLabel(sex, view) {
+  return t('physique_body_figure_label', '{sex}性{view}肌肉分布图', {
+    sex: sex === 'FEMALE' ? t('physique_sex_female', '女') : t('physique_sex_male', '男'),
+    view: viewLabel(view),
+  });
+}
+
+/** 单块肌肉表面的替代文本；左右表面成对时要带上左右。 */
+function surfaceLabel(label, side) {
+  if (side !== 'left' && side !== 'right') return label;
+  return t('physique_muscle_side_label', '{label}（{side}）', {
+    label,
+    side: side === 'left' ? t('physique_side_left', '左') : t('physique_side_right', '右'),
+  });
+}
+
 function surfaceSide(muscle) {
   if (muscle.side === 'LEFT' || muscle.side === 'RIGHT') return muscle.side.toLowerCase();
   const id = muscle.id || '';
@@ -160,6 +200,7 @@ export function createBodyMap({
     hoverKey: null,
     destroyed: false,
     current: null,
+    legendNodes: null,
   };
 
   // 每个实例自己持有已构建的 SVG（避免多实例之间互相抢节点）
@@ -189,9 +230,7 @@ export function createBodyMap({
       viewBox: CROP_VIEWBOX,
       class: 'muscle-map-svg',
       role: 'img',
-      'aria-label': `${state.sex === 'FEMALE' ? '女' : '男'}性${
-        state.view === 'FRONT' ? '正面' : '背面'
-      }肌肉分布图`,
+      'aria-label': figureLabel(state.sex, state.view),
       preserveAspectRatio: 'xMidYMid meet',
     });
 
@@ -266,10 +305,7 @@ export function createBodyMap({
 
     path.setAttribute('tabindex', '0');
     path.setAttribute('role', 'button');
-    path.setAttribute(
-      'aria-label',
-      side === 'left' || side === 'right' ? `${label}（${side === 'left' ? '左' : '右'}）` : label,
-    );
+    path.setAttribute('aria-label', surfaceLabel(label, side));
 
     const enter = () => {
       if (state.hoverKey === key) return; // 同一肌肉内部移动不重复回调
@@ -330,8 +366,10 @@ export function createBodyMap({
         while (container.firstChild) container.removeChild(container.firstChild);
         const wrapper = document.createElement('div');
         wrapper.className = 'muscle-map-figure muscle-map-fallback';
-        wrapper.textContent =
-          '身体地图资源未安装：请在 frontend/ 目录执行 npm install（需要 @musclemap/assets）。';
+        wrapper.textContent = t(
+          'physique_assets_missing',
+          '身体地图资源未安装：请在 frontend/ 目录执行 npm install（需要 @musclemap/assets）。',
+        );
         container.appendChild(wrapper);
         if (typeof console !== 'undefined') console.warn('MuscleMap 资源加载失败：', error);
       },
@@ -402,12 +440,14 @@ export function createBodyMap({
       const scale = document.createElement('div');
       scale.className = 'muscle-map-legend-scale';
       const low = document.createElement('span');
-      low.textContent = '近期负荷低';
+      low.textContent = t('physique_legend_low_load', '近期负荷低');
       const high = document.createElement('span');
-      high.textContent = '近期负荷高';
+      high.textContent = t('physique_legend_high_load', '近期负荷高');
       scale.appendChild(low);
       scale.appendChild(high);
       legend.appendChild(scale);
+      // 语言切换时只改这两段文本（图例仍在图的上方），不重建图例 DOM。
+      state.legendNodes = { low, high };
     }
 
     // 色阶模块是异步到的，第一次画的是兜底色阶；这里只在真的变化时更新。
@@ -440,6 +480,7 @@ export function createBodyMap({
       if (next === state.lang) return;
       state.lang = next;
       updateAriaLabels();
+      updateLegendLabels();
     },
     select(payload) {
       state.selected = payload || null;
@@ -455,22 +496,25 @@ export function createBodyMap({
     },
   };
 
-  /** 语言切换只影响可访问名称，不需要重建 SVG。 */
+  /** 语言切换只影响可访问名称与图例文字，不需要重建 SVG。 */
   function updateAriaLabels() {
     const current = state.current;
     if (!current) return;
+    current.svg.setAttribute('aria-label', figureLabel(state.sex, state.view));
     current.paths.forEach((list, group) => {
       list.forEach((path) => {
         const side = path.getAttribute('data-side');
-        const label = groupLabel(group, state.lang);
-        path.setAttribute(
-          'aria-label',
-          side === 'left' || side === 'right'
-            ? `${label}（${side === 'left' ? '左' : '右'}）`
-            : label,
-        );
+        path.setAttribute('aria-label', surfaceLabel(groupLabel(group, state.lang), side));
       });
     });
+  }
+
+  /** 图例两端文字（在图的**上方**，位置不变，只换文本）。 */
+  function updateLegendLabels() {
+    const nodes = state.legendNodes;
+    if (!nodes) return;
+    nodes.low.textContent = t('physique_legend_low_load', '近期负荷低');
+    nodes.high.textContent = t('physique_legend_high_load', '近期负荷高');
   }
 
   // 先渲染一帧（兜底色阶），拿到 core 的色阶后只更新填充色，不重建 SVG。

@@ -46,7 +46,7 @@
     const password = elements.passwordInput.value;
 
     if (!email || !password) {
-      showError('请输入邮箱和密码');
+      showError(window.t ? window.t('auth_missing_credentials') : '请输入邮箱和密码');
       return;
     }
 

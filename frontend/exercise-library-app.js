@@ -71,8 +71,8 @@
       console.error('Failed to load exercises:', error);
       elements.loadingState.innerHTML = `
         <div style="font-size: 3rem; margin-bottom: 1rem;">❌</div>
-        <h2>加载失败</h2>
-        <p style="color: var(--muted);">无法加载动作库数据</p>
+        <h2>${t('library_load_failed_title')}</h2>
+        <p style="color: var(--muted);">${t('library_load_failed_desc')}</p>
       `;
     }
   }
@@ -192,8 +192,8 @@
     elements.exerciseGrid.style.display = 'grid';
     elements.exerciseGrid.innerHTML = `
       <div style="grid-column: 1 / -1; margin-bottom: 1rem;">
-        <h2 style="font-size: 1.25rem; margin: 0 0 0.5rem; color: var(--text);">💪 推荐动作</h2>
-        <p style="color: var(--muted); margin: 0;">基于常见训练部位为你推荐</p>
+        <h2 style="font-size: 1.25rem; margin: 0 0 0.5rem; color: var(--text);">${t('library_recommended_title')}</h2>
+        <p style="color: var(--muted); margin: 0;">${t('library_recommended_desc')}</p>
       </div>
       ${recommended.map(exercise => renderExerciseCard(exercise)).join('')}
     `;
@@ -258,19 +258,26 @@
 
   /**
    * 获取显示名称
+   *
+   * 分类（部位 / 器械 / 目标肌群）的中英文名沿用 `data/exercise-categories.js` 里
+   * 已有的 `{ zh, en }` 映射表：中文取 zh、英文取 en，这就是"分类英文名"的全部来源，
+   * 不再另建一份英文字典（那会出现两处口径、且中文价值本身就是筛选键，不能动）。
+   *
+   * ⚠️ 这里只影响**展示**：筛选/排序始终用原始 value（`exercise.body_part` 等），
+   * 拿到的英文名不会被写回数据。
    */
   function getDisplayName(type, value) {
-    const lang = window.currentLanguage || 'zh';
+    const lang = typeof window.currentLang === 'function'
+      ? window.currentLang()
+      : (localStorage.getItem('sportif-lang') || 'zh');
 
-    if (type === 'bodyPart') {
-      return window.getBodyPartName ? window.getBodyPartName(value, lang) : value;
-    } else if (type === 'equipment') {
-      return window.getEquipmentName ? window.getEquipmentName(value, lang) : value;
-    } else if (type === 'target') {
-      return window.getTargetName ? window.getTargetName(value, lang) : value;
-    }
+    const localizer = {
+      bodyPart: window.getBodyPartName,
+      equipment: window.getEquipmentName,
+      target: window.getTargetMuscleName
+    }[type];
 
-    return value;
+    return typeof localizer === 'function' ? localizer(value, lang) : value;
   }
 
   /**

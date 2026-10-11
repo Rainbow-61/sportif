@@ -6,8 +6,21 @@
 (function() {
   'use strict';
 
-  // 使用全局的 t() 函数
-  const t = window.t || ((key) => key);
+  /**
+   * 页面文案：优先走 script.js 的全局 t()（页面词典 i18n/training-active.js → 公共词典）。
+   *
+   * 本文件在脚本单测里加载时没有 script.js，所以第二个参数是**内联中文兜底**
+   * （与词典 zh 一字不差，tests/page-integrity.test.mjs 守住），拿不到全局 t() 时
+   * 按 {占位符} 自行插值，界面仍是可读中文而不是裸 key。
+   */
+  function t(key, fallback, params) {
+    const values = params || {};
+    if (typeof window.t === 'function') {
+      return window.t(key, values);
+    }
+    return String(fallback == null ? key : fallback).replace(/\{(\w+)\}/g, (match, name) =>
+      Object.prototype.hasOwnProperty.call(values, name) ? String(values[name]) : match);
+  }
 
   // 状态
   let currentSession = null;
@@ -56,7 +69,7 @@
     const sessionId = urlParams.get('session');
 
     if (!sessionId) {
-      alert('未找到训练会话');
+      alert(t('active_session_missing', '未找到训练会话'));
       window.location.href = 'training-plan.html';
       return;
     }
@@ -80,7 +93,7 @@
 
       if (!currentSession || !currentSession.exercises || currentSession.exercises.length === 0) {
         console.error('Invalid session data:', currentSession);
-        alert('训练会话数据错误');
+        alert(t('active_session_invalid', '训练会话数据错误'));
         window.location.href = 'training-plan.html';
         return;
       }
@@ -93,12 +106,56 @@
       sessionStartTime = new Date();
 
       if (!currentSession || !currentSession.exercises || currentSession.exercises.length === 0) {
-        alert('训练会话数据错误');
+        alert(t('active_session_invalid', '训练会话数据错误'));
         window.location.href = 'training-plan.html';
         return;
       }
 
       renderCurrentExercise();
+    }
+  }
+
+  /**
+   * 渲染"进度 + 动作信息 + 目标肌群"（全部由 JS 拼出的文案）。
+   *
+   * 单独抽出来是为了语言切换：这些文案带运行时数字/数据，HTML 里的 data-i18n 只负责
+   * 首屏骨架（`*_sample` 静态兜底），真实值只能在这里渲染，切语言时必须重跑一遍。
+   * 这里不碰实际次数/重量/RPE/疼痛输入框，避免把用户已填的值重置掉。
+   */
+  function renderExerciseTexts(exercise) {
+    // 更新进度
+    const totalSets = currentSession.exercises.reduce((sum, ex) => sum + ex.sets, 0);
+    const completedSets = currentSession.exercises.slice(0, currentExerciseIndex).reduce((sum, ex) => sum + ex.sets, 0) + currentSet;
+    const progress = Math.round((completedSets / totalSets) * 100);
+
+    elements.overallProgress.style.width = `${progress}%`;
+    elements.exerciseProgress.textContent = t('active_progress', '动作 {current}/{total}', {
+      current: currentExerciseIndex + 1,
+      total: currentSession.exercises.length,
+    });
+    elements.setProgress.textContent = t('active_set_progress', '第 {current}/{total} 组', {
+      current: currentSet + 1,
+      total: exercise.sets,
+    });
+
+    // 更新动作信息
+    elements.exerciseName.textContent = exercise.name;
+    elements.exerciseSpecs.textContent = exercise.weight
+      ? t('active_target_spec_weight', '目标: {sets}组 × {reps}次 @ {weight}kg', {
+        sets: exercise.sets,
+        reps: exercise.reps,
+        weight: exercise.weight,
+      })
+      : t('active_target_spec', '目标: {sets}组 × {reps}次', {
+        sets: exercise.sets,
+        reps: exercise.reps,
+      });
+
+    // 更新目标肌群（translateMuscle 按当前语言返回，切换语言后同样需要重跑）
+    if (exercise.target_muscles && exercise.target_muscles.length > 0) {
+      elements.targetMuscles.innerHTML = exercise.target_muscles.map(m =>
+        `<span class="muscle-tag">${window.translateMuscle ? window.translateMuscle(m) : m}</span>`
+      ).join('');
     }
   }
 
@@ -112,25 +169,7 @@
       return;
     }
 
-    // 更新进度
-    const totalSets = currentSession.exercises.reduce((sum, ex) => sum + ex.sets, 0);
-    const completedSets = currentSession.exercises.slice(0, currentExerciseIndex).reduce((sum, ex) => sum + ex.sets, 0) + currentSet;
-    const progress = Math.round((completedSets / totalSets) * 100);
-
-    elements.overallProgress.style.width = `${progress}%`;
-    elements.exerciseProgress.textContent = `动作 ${currentExerciseIndex + 1}/${currentSession.exercises.length}`;
-    elements.setProgress.textContent = `第 ${currentSet + 1}/${exercise.sets} 组`;
-
-    // 更新动作信息
-    elements.exerciseName.textContent = exercise.name;
-    elements.exerciseSpecs.textContent = `目标: ${exercise.sets}组 × ${exercise.reps}次${exercise.weight ? ' @ ' + exercise.weight + 'kg' : ''}`;
-
-    // 更新目标肌群
-    if (exercise.target_muscles && exercise.target_muscles.length > 0) {
-      elements.targetMuscles.innerHTML = exercise.target_muscles.map(m =>
-        `<span class="muscle-tag">${window.translateMuscle ? window.translateMuscle(m) : m}</span>`
-      ).join('');
-    }
+    renderExerciseTexts(exercise);
 
     // 加载动作GIF
     loadExerciseGif(exercise.name);
@@ -152,7 +191,7 @@
    * 加载动作GIF
    */
   async function loadExerciseGif(exerciseName) {
-    elements.exerciseGif.innerHTML = '加载中...';
+    elements.exerciseGif.innerHTML = t('loading', '加载中...');
     elements.exerciseGif.classList.add('loading');
 
     try {
@@ -178,17 +217,17 @@
           elements.exerciseGif.innerHTML = `<img src="${gifUrl}" alt="${exerciseName}">`;
           elements.exerciseGif.classList.remove('loading');
         } else {
-          elements.exerciseGif.innerHTML = '暂无示例';
+          elements.exerciseGif.innerHTML = t('active_gif_empty', '暂无示例');
           elements.exerciseGif.classList.remove('loading');
         }
       } else {
         console.warn(`未找到动作: ${exerciseName} (${searchName})`);
-        elements.exerciseGif.innerHTML = '暂无示例';
+        elements.exerciseGif.innerHTML = t('active_gif_empty', '暂无示例');
         elements.exerciseGif.classList.remove('loading');
       }
     } catch (error) {
       console.error('加载GIF失败:', error);
-      elements.exerciseGif.innerHTML = '加载失败';
+      elements.exerciseGif.innerHTML = t('active_gif_failed', '加载失败');
       elements.exerciseGif.classList.remove('loading');
     }
   }
@@ -206,7 +245,7 @@
     const pain = parseInt(elements.painLevel.value);
 
     if (!reps || reps < 0) {
-      alert('请输入有效的完成次数');
+      alert(t('active_require_reps', '请输入有效的完成次数'));
       return;
     }
 
@@ -311,7 +350,7 @@
    * 跳过当前动作
    */
   function skipExercise() {
-    if (confirm('确定要跳过这个动作吗？')) {
+    if (confirm(t('active_skip_confirm', '确定要跳过这个动作吗？'))) {
       currentExerciseIndex++;
       currentSet = 0;
 
@@ -327,7 +366,7 @@
    * 结束训练
    */
   function endSession() {
-    if (confirm('确定要结束训练吗？进度将被保存。')) {
+    if (confirm(t('active_end_confirm', '确定要结束训练吗？进度将被保存。'))) {
       finishSession();
     }
   }
@@ -384,8 +423,10 @@
 
     if (!saved) {
       // 以前这里静默失败，用户完全不知道记录没落库
-      alert('⚠️ 训练记录未能保存到服务器（本次已存在本机，稍后可在反馈页重试保存）。\n'
-        + '计划页的完成数与时长会因此不更新。');
+      // 兜底文案用模板字符串：里面的 \n 是真换行，与词典 zh 一致
+      // （单引号写法会被 page-integrity 的"内联兜底 vs 词典 zh"断言按字面 \n 比对而误报）
+      alert(t('active_save_failed',
+        `⚠️ 训练记录未能保存到服务器（本次已存在本机，稍后可在反馈页重试保存）。\n计划页的完成数与时长会因此不更新。`));
     }
 
     // 跳转到反馈页面
@@ -483,10 +524,14 @@
     init();
   }
 
-  // 监听语言切换事件
+  // 监听语言切换事件：进度/目标/肌群/GIF 这些由 JS 渲染的内容需要重跑
+  // （以前这里调的是不存在的 renderExercise()，切语言会抛 ReferenceError，文案永远不变）
   document.addEventListener('languageChanged', () => {
-    if (currentSession && currentSession.exercises[currentExerciseIndex]) {
-      renderExercise();
+    const exercise = currentSession && currentSession.exercises[currentExerciseIndex];
+    if (exercise) {
+      renderExerciseTexts(exercise);
+      // #exerciseGif 带 data-i18n="loading"，updateI18n() 会把它复位成"加载中…"，得把图找回来
+      loadExerciseGif(exercise.name);
     }
   });
 

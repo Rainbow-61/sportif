@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>sportif | 教学库</title>
+    <title data-i18n="library_page_title">sportif | 教学库</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&family=Noto+Serif+SC:wght@400;600&display=swap" rel="stylesheet" />
@@ -43,12 +43,7 @@
         </header>
 
         <nav class="product-nav product-nav--rail" aria-label="Primary navigation">
-            <a class="product-nav__link" href="index.html"><span data-i18n="nav_today">今日</span></a>
-            <a class="product-nav__link" href="training-plan.html"><span data-i18n="nav_training">训练</span></a>
-            <a class="product-nav__link active" href="exercise-library.html"><span data-i18n="nav_exercises">动作教学库</span></a>
-            <a class="product-nav__link" href="physique.html"><span data-i18n="nav_body">身体画像</span></a>
-            <a class="product-nav__link" href="genes.html"><span data-i18n="nav_genes">基因档案</span></a>
-            <a class="product-nav__link" href="my.html"><span data-i18n="nav_me">我的</span></a>
+            <!-- 导航由 nav-component.js 自动生成 -->
         </nav>
 
         <main class="archive-desk archive-desk--wide">
@@ -149,7 +144,9 @@
         </div>
     </div>
 
+    <script src="i18n/exercise-library.js"></script>
     <script src="script.js"></script>
+    <script src="nav-component.js"></script>
     <script src="data/exercise-dataset-client.js"></script>
     <script src="data/exercise-categories.js"></script>
     <script src="exercise-library-app.js"></script>

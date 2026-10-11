@@ -82,16 +82,16 @@ test('切换语言：写 localStorage、改 <html lang>、t() 结果随之变化
   const env = boot({ 'sportif-lang': 'zh' });
   fireDocumentEvent(env, 'DOMContentLoaded');
 
-  assert.equal(env.sandbox.t('nav_training'), '训练');
+  assert.equal(env.sandbox.t('nav_plan'), '训练计划');
   assert.equal(env.sandbox.document.documentElement.lang, 'zh-CN');
 
   env.sandbox.setLanguage('en');
   assert.equal(env.store.get('sportif-lang'), 'en');
   assert.equal(env.sandbox.document.documentElement.lang, 'en');
-  assert.equal(env.sandbox.t('nav_training'), 'Training');
+  assert.equal(env.sandbox.t('nav_plan'), 'Training plan');
 
   env.sandbox.setLanguage('zh');
-  assert.equal(env.sandbox.t('nav_training'), '训练');
+  assert.equal(env.sandbox.t('nav_plan'), '训练计划');
 });
 
 test('未知语言回落到默认语言，未知键原样返回', () => {
@@ -100,6 +100,39 @@ test('未知语言回落到默认语言，未知键原样返回', () => {
   env.sandbox.setLanguage('fr');
   assert.equal(env.store.get('sportif-lang'), 'zh', '未知语言应回落到默认语言');
   assert.equal(env.sandbox.t('__not_a_key__'), '__not_a_key__', '未知键应原样返回，便于暴露漏配');
+});
+
+test('两层查找在真实加载顺序下生效：页面词典优先，公共词典兜底', () => {
+  const cases = [
+    { page: 'index', key: 'index_welcome_title', zh: '欢迎使用 Sportif' },
+    { page: 'physique', key: 'physique_view_front', zh: '正面' },
+    { page: 'genes', key: 'genes_upload_title', zh: null },
+    { page: 'training-plan', key: 'plan_status_active', zh: null },
+  ];
+
+  for (const item of cases) {
+    const env = createEnvironment({ search: '', storage: { 'sportif-lang': 'zh' }, fetchImpl: null });
+    // 页面真实加载顺序：i18n/<page>.js → script.js
+    loadScripts(env.sandbox, [`i18n/${item.page}.js`, 'script.js']);
+    fireDocumentEvent(env, 'DOMContentLoaded');
+
+    const zh = env.sandbox.t(item.key);
+    assert.notEqual(zh, item.key, `${item.key} 没从 i18n/${item.page}.js 里解析出来`);
+    assert.equal(typeof zh, 'string');
+    assert.ok(zh.length > 0, `${item.key} 的 zh 是空串`);
+    if (item.zh) assert.equal(zh, item.zh);
+
+    env.sandbox.setLanguage('en');
+    const en = env.sandbox.t(item.key);
+    assert.notEqual(en, item.key, `${item.key} 在 en 下没解析出来`);
+    assert.doesNotMatch(en, /[\u4e00-\u9fff]/, `${item.key} 的英文值里还有中文：${en}`);
+    assert.notEqual(en, zh, `${item.key} 切到英文后文案没变`);
+
+    // 公共词典的键依然可用
+    assert.equal(env.sandbox.t('nav_plan'), 'Training plan');
+    env.sandbox.setLanguage('zh');
+    assert.equal(env.sandbox.t('nav_plan'), '训练计划');
+  }
 });
 
 test('en / zh 两份词条键集完全对齐（缺一个就会出现原文 key）', () => {

@@ -95,3 +95,71 @@ test('页面源码里没有散装手写斜体基因名（统一走渲染后处�
   }
   assert.deepEqual(offenders, [], `这些地方手写了斜体基因名，应由 emphasizeGeneNames 统一处理：\n${offenders.join('\n')}`);
 });
+
+/**
+ * 真正驱动一遍包裹逻辑：给沙箱装上最小可用的 TreeWalker / 文档片段，
+ * 断言 `ACTN3 与 MYBPC3` 被切成 text / em.gene-name / text … 的片段序列。
+ * 只断言类型与文本，不断言具体节点类（沙箱是独立 realm）。
+ */
+test('emphasizeGeneNames 真的把基因符号包成 em.gene-name', () => {
+  const env = createEnvironment({ search: '', storage: {}, fetchImpl: null });
+  loadScripts(env.sandbox, ['script.js']);
+  const doc = env.sandbox.document;
+
+  const replaceCalls = [];
+  function makeParent(nodeName) {
+    return {
+      nodeName,
+      closest: () => null,
+      replaceChild(fragment, target) {
+        replaceCalls.push({ fragment, target });
+      },
+    };
+  }
+
+  const paragraph = makeParent('P');
+  const textNode = {
+    nodeType: 3,
+    nodeValue: '风险位点：ACTN3 与 MYBPC3，另见 ACETYL 与 TNFalpha。',
+    parentNode: paragraph,
+  };
+
+  doc.createTreeWalker = () => {
+    let done = false;
+    return {
+      nextNode: () => {
+        if (done) return null;
+        done = true;
+        return textNode;
+      },
+    };
+  };
+  env.sandbox.NodeFilter = { SHOW_TEXT: 4 };
+  doc.createTextNode = (value) => ({ kind: 'text', value });
+  doc.createDocumentFragment = () => {
+    const children = [];
+    return {
+      children,
+      appendChild(child) {
+        children.push(child);
+        return child;
+      },
+    };
+  };
+
+  const wrapped = env.sandbox.emphasizeGeneNames(paragraph);
+  assert.equal(wrapped, 2, '只应包裹 ACTN3 与 MYBPC3 两个基因符号');
+  assert.equal(replaceCalls.length, 1, '应替换那一个文本节点');
+
+  const children = replaceCalls[0].fragment.children;
+  const shape = children.map((child) =>
+    child.kind === 'text' ? `text:${child.value}` : `em:${child.textContent}`
+  );
+  assert.deepEqual(shape, [
+    'text:风险位点：',
+    'em:ACTN3',
+    'text: 与 ',
+    'em:MYBPC3',
+    'text:，另见 ACETYL 与 TNFalpha。',
+  ]);
+});

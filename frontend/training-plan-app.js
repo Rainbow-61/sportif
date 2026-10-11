@@ -6,14 +6,78 @@
 (function() {
   'use strict';
 
-  // 使用全局的 t() 函数（来自 script.js）
-  const t = window.t || ((key) => key);
+  // ─── i18n ───
+  //
+  // 页面文案一律走 t()。第二个参数是**内联中文兜底**：正常页面里拿得到 script.js 的
+  // 全局 t()（页面词典 i18n/training-plan.js → 公共词典）；当它不存在时——无浏览器的
+  // DOM 单测、脚本加载失败——退回兜底文案并按 {占位符} 自行插值，
+  // 界面仍然可读而不是裸 key（与 HTML 里 data-i18n 元素保留内联中文同一套约定）。
+  //
+  // ⚠️ 兜底必须与 i18n/training-plan.js 的 zh 完全一致（page-integrity 测试守住）。
+  function t(key, fallback, params) {
+    const values = params || {};
+    if (typeof window.t === 'function') {
+      return window.t(key, values);
+    }
+    return String(fallback).replace(/\{(\w+)\}/g, (match, name) =>
+      Object.prototype.hasOwnProperty.call(values, name) ? String(values[name]) : match
+    );
+  }
+
+  // 状态 → i18n 键（后端枚举值展示前必须映射成文案；键值本身不翻译）
+  const STATUS_LABELS = {
+    active: { key: 'plan_status_active', zh: '进行中' },
+    completed: { key: 'plan_status_completed', zh: '已完成' },
+    paused: { key: 'plan_status_paused', zh: '已暂停' },
+    pending: { key: 'plan_status_pending', zh: '待开始' },
+    cancelled: { key: 'plan_status_cancelled', zh: '已取消' },
+  };
+
+  function statusLabel(status) {
+    const entry = STATUS_LABELS[status];
+    return entry ? t(entry.key, entry.zh) : status;
+  }
+
+  // 训练目标（后端枚举值：增肌 / 减脂 / 力量，提交时仍用原值）
+  const GOAL_LABELS = {
+    '增肌': { key: 'plan_goal_muscle', zh: '增肌' },
+    '减脂': { key: 'plan_goal_fat_loss', zh: '减脂' },
+    '力量': { key: 'plan_goal_strength', zh: '力量' },
+  };
+
+  function goalLabel(goal) {
+    const entry = GOAL_LABELS[goal];
+    return entry ? t(entry.key, entry.zh) : goal;
+  }
+
+  // 优化来源 → i18n 键（后端返回的 label 是中文，英文界面按 source 枚举值映射；
+  // 未知 source 才退回后端 label，保证以后新增来源不会显示空白）
+  const ORIGIN_LABEL_KEYS = {
+    genetic: 'plan_origin_genetic',
+    feedback: 'plan_origin_feedback',
+  };
+
+  function originLabel(origin) {
+    const key = ORIGIN_LABEL_KEYS[origin.source];
+    return key ? t(key, origin.label || origin.source) : (origin.label || origin.source);
+  }
+
+  // 列表 / 句子分隔符（中文用「、」「；」，英文用「,」「;」）
+  function joinList(items) {
+    return items.join(t('plan_list_separator', '、'));
+  }
+
+  function joinSentences(items) {
+    return items.join(t('plan_sentence_separator', '；'));
+  }
 
   // 状态
   let currentPlan = null;
   let allPlans = []; // 新增：存储所有计划
   let currentMonth = new Date();
   let sessions = [];
+  //: 当前详情区展示的会话 id（语言切换时按它重渲染详情，不抢走已选中的 tab）
+  let activeSessionId = null;
   //: 当前计划的"优化说明"（GET /training/plans/<id>/optimization）：
   //: 来源（基因/练后反馈）、最后微调时间与原因、参数变化、安全项、科学依据
   let currentOptimization = null;
@@ -70,7 +134,7 @@
     for (let year = startYear; year <= endYear; year++) {
       const option = document.createElement('option');
       option.value = year;
-      option.textContent = `${year}年`;
+      option.textContent = t('plan_year_option', '{year} 年', { year });
       if (year === currentYear) {
         option.selected = true;
       }
@@ -83,12 +147,17 @@
    */
   function initMonthSelector() {
     const currentMonth = new Date().getMonth();
-    const monthNames = ['1月', '2月', '3月', '4月', '5月', '6月', '7月', '8月', '9月', '10月', '11月', '12月'];
+    const monthKeys = [
+      'plan_month_1', 'plan_month_2', 'plan_month_3', 'plan_month_4',
+      'plan_month_5', 'plan_month_6', 'plan_month_7', 'plan_month_8',
+      'plan_month_9', 'plan_month_10', 'plan_month_11', 'plan_month_12',
+    ];
+    const monthFallbacks = ['1月', '2月', '3月', '4月', '5月', '6月', '7月', '8月', '9月', '10月', '11月', '12月'];
 
-    monthNames.forEach((name, index) => {
+    monthKeys.forEach((key, index) => {
       const option = document.createElement('option');
       option.value = index;
-      option.textContent = name;
+      option.textContent = t(key, monthFallbacks[index]);
       if (index === currentMonth) {
         option.selected = true;
       }
@@ -197,7 +266,7 @@
 
     elements.currentWeek.textContent = `${currentPlan.current_week} / ${currentPlan.duration_weeks}`;
     elements.completedCount.textContent = completedSessions.length;
-    elements.totalDuration.textContent = `${totalDuration}分钟`;
+    elements.totalDuration.textContent = t('plan_minutes', '{count} 分钟', { count: totalDuration });
     elements.planProgress.textContent = `${progress}%`;
   }
 
@@ -207,18 +276,18 @@
    * 后端时间一律带 Z（UTC），否则 new Date() 会按本地时区解析，"多久之前"会差一个时区。
    */
   function formatRelativeTime(iso) {
-    if (!iso) return '未知时间';
+    if (!iso) return t('plan_time_unknown', '未知时间');
     const then = new Date(iso);
     if (Number.isNaN(then.getTime())) return String(iso);
 
     const seconds = Math.max(0, Math.floor((Date.now() - then.getTime()) / 1000));
-    if (seconds < 60) return '刚刚';
+    if (seconds < 60) return t('plan_time_just_now', '刚刚');
     const minutes = Math.floor(seconds / 60);
-    if (minutes < 60) return `${minutes} 分钟前`;
+    if (minutes < 60) return t('plan_time_minutes_ago', '{count} 分钟前', { count: minutes });
     const hours = Math.floor(minutes / 60);
-    if (hours < 24) return `${hours} 小时前`;
+    if (hours < 24) return t('plan_time_hours_ago', '{count} 小时前', { count: hours });
     const days = Math.floor(hours / 24);
-    if (days < 30) return `${days} 天前`;
+    if (days < 30) return t('plan_time_days_ago', '{count} 天前', { count: days });
     return then.toISOString().slice(0, 10);
   }
 
@@ -238,7 +307,7 @@
     if (genetic && genetic.enabled) {
       origins.push({
         source: 'genetic',
-        label: '基因优化',
+        label: t('plan_origin_genetic', '基因优化'),
         at: currentPlan.created_at || null,
         rule_count: (genetic.triggered_rules || []).length,
         rules: genetic.triggered_rules || [],
@@ -248,7 +317,7 @@
     if (last) {
       origins.push({
         source: 'feedback',
-        label: '练后反馈',
+        label: t('plan_origin_feedback', '练后反馈'),
         at: last.date || null,
         week_num: last.week_num,
         rule_count: (last.triggered_rules || []).length,
@@ -268,7 +337,7 @@
       changes: [],
       last_fine_tune: last ? {
         at: last.date || null,
-        reason: '练后反馈微调',
+        reason: t('plan_fine_tune_feedback_reason', '练后反馈微调'),
         week_num: last.week_num,
         signals: [],
         changes: [],
@@ -330,23 +399,31 @@
       const generated = formatRelativeTime(optimization.generated_at);
       const rules = (optimization.origins.find(o => o.source === 'genetic') || {}).rule_count || 0;
       el.textContent = rules
-        ? `当前参数来自 ${generated} 的基因优化（命中 ${rules} 条规则），尚未因练后反馈微调。`
-        : `当前参数来自 ${generated} 的计划生成，尚未因练后反馈微调。`;
+        ? t('plan_rationale_from_genetic',
+            '当前参数来自 {time} 的基因优化（命中 {count} 条规则），尚未因练后反馈微调。',
+            { time: generated, count: rules })
+        : t('plan_rationale_from_generated',
+            '当前参数来自 {time} 的计划生成，尚未因练后反馈微调。',
+            { time: generated });
       return;
     }
 
     const signals = (fineTune.signals || []).length
-      ? `（${fineTune.signals.join('、')}）`
+      ? t('plan_signals_paren', '（{signals}）', { signals: joinList(fineTune.signals) })
       : '';
-    const changes = (fineTune.changes || [])
-      .map(item => `${item.label} ${item.from_display}→${item.to_display}`)
-      .join('、');
+    const changes = joinList((fineTune.changes || [])
+      .map(item => `${item.label} ${item.from_display}→${item.to_display}`));
 
-    el.innerHTML = `最后微调：<strong>${escapeHtml(formatRelativeTime(fineTune.at))}</strong>`
-      + ` · 原因：<strong>练后反馈</strong>`
-      + (fineTune.week_num ? `（第 ${escapeHtml(String(fineTune.week_num))} 周）` : '')
-      + `${escapeHtml(signals)}`
-      + (changes ? `<br><span style="font-size: 0.875rem;">本次改动：${escapeHtml(changes)}</span>` : '');
+    el.innerHTML = `${t('plan_fine_tune_label', '最后微调：')}<strong>${escapeHtml(formatRelativeTime(fineTune.at))}</strong>`
+      + t('plan_fine_tune_reason_label', ' · 原因：')
+      + `<strong>${t('plan_origin_feedback', '练后反馈')}</strong>`
+      + (fineTune.week_num
+          ? t('plan_week_paren', '（第 {week} 周）', { week: escapeHtml(String(fineTune.week_num)) })
+          : '')
+      + escapeHtml(signals)
+      + (changes
+          ? `<br><span style="font-size: 0.875rem;">${t('plan_changes_inline', '本次改动：')}${escapeHtml(changes)}</span>`
+          : '');
   }
 
   /**
@@ -364,7 +441,7 @@
       return `<span style="display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.25rem 0.6rem;
                            border-radius: 999px; font-size: 0.8rem; color: ${color};
                            background: ${color}1a; border: 1px solid ${color}55;">
-        ${escapeHtml(origin.label || origin.source)} · 命中 ${count} 条 · ${escapeHtml(when)}
+        ${escapeHtml(originLabel(origin))} · ${t('plan_rules_hit', '命中 {count} 条', { count })} · ${escapeHtml(when)}
       </span>`;
     });
 
@@ -388,7 +465,7 @@
     }
 
     container.style.display = 'block';
-    container.innerHTML = `<strong>调整依据：</strong>${escapeHtml(signals.join(' · '))}`;
+    container.innerHTML = `<strong>${t('plan_signals_title', '调整依据：')}</strong>${escapeHtml(signals.join(' · '))}`;
   }
 
   /**
@@ -408,7 +485,7 @@
     const volume = display.volume_modifier || (genetic.volume_modifier != null
       ? Number(genetic.volume_modifier).toFixed(2) : '—');
     const rest = display.rest_days_per_week || (genetic.rest_days_per_week != null
-      ? `${genetic.rest_days_per_week} 天` : '—');
+      ? t('plan_days_value', '{count} 天', { count: genetic.rest_days_per_week }) : '—');
 
     const set = (id, text) => {
       const el = document.getElementById(id);
@@ -442,8 +519,8 @@
     }
 
     container.style.display = 'block';
-    container.innerHTML = `<strong>参数变化：</strong>` + changes.map(item => `
-      <div>${escapeHtml(item.label)}：
+    container.innerHTML = `<strong>${t('plan_changes_title', '参数变化：')}</strong>` + changes.map(item => `
+      <div>${escapeHtml(item.label)}${t('plan_colon', '：')}
         <span style="color: var(--muted);">${escapeHtml(item.from_display)}</span>
         <span style="color: var(--muted);">→</span>
         <strong style="color: #34d399;">${escapeHtml(item.to_display)}</strong>
@@ -466,7 +543,7 @@
     if (safety.halt_recommended) {
       alerts.push({
         color: '#f87171',
-        text: '⚠️ 根据当前反馈/基因风险，建议暂停加量并优先恢复'
+        text: `⚠️ ${t('plan_alert_halt', '根据当前反馈/基因风险，建议暂停加量并优先恢复')}`
       });
     }
 
@@ -477,12 +554,14 @@
         .filter(Boolean);
       alerts.push({
         color: '#f87171',
-        text: `🩺 需要先完成医学评估再训练${reasons.length ? '：' + reasons.join('；') : ''}`
+        text: `🩺 ${t('plan_alert_medical_required', '需要先完成医学评估再训练')}`
+          + (reasons.length ? `${t('plan_colon', '：')}${joinSentences(reasons)}` : '')
       });
     } else if ((safety.medical_notes || []).length) {
+      const note = safety.medical_notes[0] || {};
       alerts.push({
         color: '#fbbf24',
-        text: `🩺 ${(safety.medical_notes[0] || {}).reason || '建议进行一次心脏/关节评估'}`
+        text: `🩺 ${note.reason || t('plan_alert_medical_optional', '建议进行一次心脏/关节评估')}`
       });
     }
 
@@ -514,21 +593,21 @@
     const restrictions = (safety.restrictions || [])
       .map(item => item.label || item.code || item);
     if (restrictions.length) {
-      blocks.push(`<div><strong>训练限制：</strong>${
-        restrictions.map(item => escapeHtml(item)).join('、')
+      blocks.push(`<div><strong>${t('plan_restrictions_label', '训练限制：')}</strong>${
+        joinList(restrictions.map(item => escapeHtml(item)))
       }</div>`);
     }
 
     if ((safety.notes || []).length) {
-      blocks.push(`<div><strong>调整说明：</strong>${
-        safety.notes.map(note => escapeHtml(note)).join('；')
+      blocks.push(`<div><strong>${t('plan_notes_label', '调整说明：')}</strong>${
+        joinSentences(safety.notes.map(note => escapeHtml(note)))
       }</div>`);
     }
 
     const recovery = (safety.recovery_techniques || [])
       .map(item => item.label || item.code || item);
     if (recovery.length) {
-      blocks.push(`<div><strong>恢复手段：</strong>${recovery.map(item => escapeHtml(item)).join('、')}</div>`);
+      blocks.push(`<div><strong>${t('plan_recovery_label', '恢复手段：')}</strong>${joinList(recovery.map(item => escapeHtml(item)))}</div>`);
     }
 
     // 命中的规则摘要（完整原因与证据见基因页）
@@ -537,16 +616,18 @@
       const items = science.slice(0, 6).map(item => {
         const where = item.gene
           ? `${escapeHtml(item.gene)}${item.rsid ? ` (${escapeHtml(item.rsid)})` : ''}`
-          : '训练反馈';
-        const evidence = item.evidence_strength ? `，证据 ${escapeHtml(item.evidence_strength)}` : '';
-        const effects = (item.effects || []).map(effect => effect.effect).filter(Boolean).join('、');
+          : t('plan_where_feedback', '训练反馈');
+        const evidence = item.evidence_strength
+          ? t('plan_evidence_suffix', '，证据 {strength}', { strength: escapeHtml(item.evidence_strength) })
+          : '';
+        const effects = joinList((item.effects || []).map(effect => effect.effect).filter(Boolean));
         return `<li><strong>${escapeHtml(item.rule_name || item.rule_id)}</strong>`
           + `［${escapeHtml(item.layer_label || '')}］${where}${evidence}`
-          + `${effects ? `：${escapeHtml(effects)}` : ''}</li>`;
+          + `${effects ? `${t('plan_colon', '：')}${escapeHtml(effects)}` : ''}</li>`;
       });
-      blocks.push(`<div><strong>命中的规则：</strong>
+      blocks.push(`<div><strong>${t('plan_rules_title', '命中的规则：')}</strong>
         <ul style="margin: 0.25rem 0 0 1rem; padding: 0;">${items.join('')}</ul>
-        ${science.length > 6 ? `<div style="font-size: 0.8rem;">（其余 ${science.length - 6} 条见基因页）</div>` : ''}
+        ${science.length > 6 ? `<div style="font-size: 0.8rem;">${t('plan_rules_more', '（其余 {count} 条见基因页）', { count: science.length - 6 })}</div>` : ''}
       </div>`);
     }
 
@@ -569,22 +650,22 @@
 
     const parts = [];
     if (optimization.rules_version) {
-      parts.push(`规则库 v${escapeHtml(optimization.rules_version)}`);
+      parts.push(t('plan_meta_rules_version', '规则库 v{version}', { version: escapeHtml(optimization.rules_version) }));
     }
     const ruleCount = (optimization.scienceCount
       || (optimization.science || []).length);
     if (ruleCount) {
-      parts.push(`命中 ${ruleCount} 条规则`);
+      parts.push(t('plan_meta_rules_hit', '命中 {count} 条规则', { count: ruleCount }));
     }
     const blocked = ((optimization.quality_gate || {}).blocked || []);
     if (blocked.length) {
-      parts.push(`${blocked.length} 个位点因质量/方向问题未参与决策`);
+      parts.push(t('plan_meta_blocked', '{count} 个位点因质量/方向问题未参与决策', { count: blocked.length }));
     }
     if ((optimization.conflicts || []).length) {
-      parts.push(`${optimization.conflicts.length} 处占比覆盖`);
+      parts.push(t('plan_meta_conflicts', '{count} 处占比覆盖', { count: optimization.conflicts.length }));
     }
     if ((optimization.clamps_applied || []).length) {
-      parts.push(`${optimization.clamps_applied.length} 项被安全边界夹紧`);
+      parts.push(t('plan_meta_clamps', '{count} 项被安全边界夹紧', { count: optimization.clamps_applied.length }));
     }
 
     container.textContent = parts.join(' · ');
@@ -612,7 +693,7 @@
     if (!button || !currentPlan) return;
 
     button.disabled = true;
-    statusEl.textContent = '正在根据本周反馈调整…';
+    statusEl.textContent = t('plan_adjusting', '正在根据本周反馈调整…');
 
     try {
       const response = await window.apiClient.request(
@@ -622,19 +703,22 @@
       const result = response?.data || response || {};
 
       if (result.applied === false) {
-        statusEl.textContent = result.reason || '本周没有可用的训练反馈';
+        statusEl.textContent = result.reason || t('plan_no_feedback', '本周没有可用的训练反馈');
         return;
       }
 
       const before = result.previous_parameters?.intensity_modifier;
       const after = result.new_parameters?.intensity_modifier;
-      statusEl.textContent = `已应用：强度 ${Number(before).toFixed(2)} → ${Number(after).toFixed(2)}`
-        + (result.halt_recommended ? '（建议暂停加量）' : '');
+      statusEl.textContent = t(
+        'plan_applied',
+        '已应用：强度 {before} → {after}',
+        { before: Number(before).toFixed(2), after: Number(after).toFixed(2) }
+      ) + (result.halt_recommended ? t('plan_halt_suffix', '（建议暂停加量）') : '');
 
       await loadPlan();
     } catch (error) {
       console.error('Failed to apply adjustment:', error);
-      statusEl.textContent = '调整失败，请稍后重试';
+      statusEl.textContent = t('plan_adjust_failed', '调整失败，请稍后重试');
     } finally {
       button.disabled = false;
     }
@@ -665,11 +749,15 @@
     elements.calendarGrid.innerHTML = '';
 
     // 添加星期标题
-    const weekDays = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
-    weekDays.forEach(day => {
+    const weekDayKeys = [
+      'plan_weekday_sun', 'plan_weekday_mon', 'plan_weekday_tue', 'plan_weekday_wed',
+      'plan_weekday_thu', 'plan_weekday_fri', 'plan_weekday_sat',
+    ];
+    const weekDayFallbacks = ['日', '一', '二', '三', '四', '五', '六'];
+    weekDayKeys.forEach((key, index) => {
       const dayHeader = document.createElement('div');
       dayHeader.style.cssText = 'padding: 0.5rem; text-align: center; font-weight: 500; color: var(--muted);';
-      dayHeader.textContent = t(day);
+      dayHeader.textContent = t(key, weekDayFallbacks[index]);
       elements.calendarGrid.appendChild(dayHeader);
     });
 
@@ -751,7 +839,7 @@
               <strong>${s.type}</strong>
               <p style="color: var(--muted); font-size: 0.875rem; margin: 0.25rem 0 0;">${s.date}</p>
             </div>
-            <span style="color: ${statusColor}; font-weight: 500;">${t(s.status)}</span>
+            <span style="color: ${statusColor}; font-weight: 500;">${statusLabel(s.status)}</span>
           </div>
         </div>
       `;
@@ -763,7 +851,7 @@
    */
   function renderSessionSelector() {
     elements.sessionSelector.innerHTML = `
-      <option value="">${t('select_session')}</option>
+      <option value="">${t('select_session', '选择训练...')}</option>
       ${sessions.map(s => `
         <option value="${s.id}">${s.date} - ${s.type}</option>
       `).join('')}
@@ -777,6 +865,8 @@
     const session = sessions.find(s => s.id === sessionId);
     if (!session) return;
 
+    activeSessionId = sessionId;
+
     // 切换到详细安排tab
     switchTab('details');
 
@@ -784,24 +874,35 @@
     elements.sessionSelector.value = sessionId;
 
     // 渲染详情
+    renderSessionDetail(session);
+  }
+
+  /**
+   * 渲染训练详情
+   *
+   * 单独抽出来是为了让语言切换能就地重渲染（不抢走用户当前所在的 tab）。
+   */
+  function renderSessionDetail(session) {
+    if (!session) return;
+
     elements.sessionDetail.innerHTML = `
       <div style="margin-bottom: 1.5rem;">
         <h3>${session.type}</h3>
-        <span style="padding: 0.25rem 0.75rem; background: var(--accent-dim); color: var(--accent); border-radius: 4px; font-size: 0.875rem;">${t(session.status)}</span>
+        <span style="padding: 0.25rem 0.75rem; background: var(--accent-dim); color: var(--accent); border-radius: 4px; font-size: 0.875rem;">${statusLabel(session.status)}</span>
       </div>
       <div style="margin-bottom: 1.5rem;">
-        <p><strong>日期:</strong> ${session.date}</p>
-        <p><strong>时长:</strong> ${session.duration ?? 60}分钟</p>
-        <p><strong>目标部位:</strong> ${session.target_muscles.map(m => window.translateMuscle ? window.translateMuscle(m) : m).join(', ')}</p>
+        <p><strong>${t('plan_field_date', '日期:')}</strong> ${session.date}</p>
+        <p><strong>${t('plan_field_duration', '时长:')}</strong> ${t('plan_minutes', '{count} 分钟', { count: session.duration ?? 60 })}</p>
+        <p><strong>${t('plan_field_targets', '目标部位:')}</strong> ${session.target_muscles.map(m => window.translateMuscle ? window.translateMuscle(m) : m).join(', ')}</p>
       </div>
       <div style="margin-bottom: 1.5rem;">
-        <h4>动作列表</h4>
+        <h4>${t('plan_exercise_list', '动作列表')}</h4>
         ${session.exercises.map(ex => `
           <div style="padding: 0.75rem; margin-bottom: 0.5rem; border: 1px solid var(--border); border-radius: 4px;">
             <div style="display: flex; justify-content: space-between; align-items: center;">
               <strong>${ex.name}</strong>
               <div style="color: var(--muted); font-size: 0.875rem;">
-                ${ex.sets} 组 × ${ex.reps} 次
+                ${t('plan_sets_reps', '{sets} 组 × {reps} 次', { sets: ex.sets, reps: ex.reps })}
                 ${ex.weight ? ` · ${ex.weight}kg` : ''}
               </div>
             </div>
@@ -809,7 +910,7 @@
         `).join('')}
       </div>
       ${session.status === 'pending' ? `
-        <a href="training-active.html?session=${sessionId}" class="sketch-btn" style="display: block; text-align: center; text-decoration: none; padding: 1rem; margin-top: 1rem;">开始训练</a>
+        <a href="training-active.html?session=${session.id}" class="sketch-btn" style="display: block; text-align: center; text-decoration: none; padding: 1rem; margin-top: 1rem;">${t('plan_start_session', '开始训练')}</a>
       ` : ''}
     `;
   }
@@ -930,11 +1031,18 @@
       }
     });
 
-    // 语言切换
+    // 语言切换：计划选择器 / 状态卡 / 日历 / 进度 / 优化卡片 / 训练详情 全部重渲染
+    // （已加载的数据不变，只重画文案）
+    // ⚠️ 必须在计划加载完之后才能 renderPlan()：script.js 的 setLanguage() 在 DOMContentLoaded
+    // 阶段就会派发 languageChanged，那时 loadPlan() 还没返回（currentPlan 仍是 null）。
     document.addEventListener('languageChanged', () => {
-      renderCalendar();
-      renderProgress();
-      renderSessionSelector();
+      updatePlanSelector();
+      if (currentPlan) renderPlan();
+      const session = activeSessionId ? sessions.find(s => s.id === activeSessionId) : null;
+      if (session) {
+        elements.sessionSelector.value = session.id;
+        renderSessionDetail(session);
+      }
     });
   }
 
@@ -966,7 +1074,7 @@
       {
         id: 'session-001',
         date: `${year}-${month}-05`,
-        type: '胸部训练',
+        type: t('plan_mock_type_chest', '胸部训练'),
         status: 'completed',
         duration: 60,
         target_muscles: ['胸肌', '三头肌'],
@@ -979,7 +1087,7 @@
       {
         id: 'session-002',
         date: `${year}-${month}-08`,
-        type: '背部训练',
+        type: t('plan_mock_type_back', '背部训练'),
         status: 'pending',
         duration: 60,
         target_muscles: ['背阔肌', '二头肌'],
@@ -992,7 +1100,7 @@
       {
         id: 'session-003',
         date: `${year}-${month}-12`,
-        type: '腿部训练',
+        type: t('plan_mock_type_legs', '腿部训练'),
         status: 'pending',
         duration: 60,
         target_muscles: ['股四头肌', '臀肌'],
@@ -1005,7 +1113,7 @@
       {
         id: 'session-004',
         date: `${year}-${month}-15`,
-        type: '肩部训练',
+        type: t('plan_mock_type_shoulders', '肩部训练'),
         status: 'completed',
         duration: 50,
         target_muscles: ['三角肌'],
@@ -1017,7 +1125,7 @@
       {
         id: 'session-005',
         date: `${year}-${month}-19`,
-        type: '手臂训练',
+        type: t('plan_mock_type_arms', '手臂训练'),
         status: 'pending',
         duration: 45,
         target_muscles: ['二头肌', '三头肌'],
@@ -1029,7 +1137,7 @@
       {
         id: 'session-006',
         date: `${year}-${month}-23`,
-        type: '核心训练',
+        type: t('plan_mock_type_core', '核心训练'),
         status: 'pending',
         duration: 30,
         target_muscles: ['腹肌', '核心'],
@@ -1048,7 +1156,11 @@
     if (!elements.currentPlanName || !currentPlan) return;
 
     // 更新当前计划名称
-    const planLabel = `${currentPlan.goal} - 第${currentPlan.current_week}周`;
+    const planLabel = t(
+      'plan_current_label',
+      '{goal} - 第{week}周',
+      { goal: goalLabel(currentPlan.goal), week: currentPlan.current_week }
+    );
     elements.currentPlanName.textContent = planLabel;
 
     // 渲染下拉菜单
@@ -1057,40 +1169,40 @@
         const isCurrentPlan = plan.id === currentPlan.id;
 
         // 根据状态显示不同的标签和按钮
-        let statusText = '进行中';
+        let statusText = statusLabel('active');
         let statusClass = 'active';
         let actionButton = '';
 
         if (plan.status === 'completed') {
-          statusText = '已完成';
+          statusText = statusLabel('completed');
           statusClass = 'completed';
-          actionButton = `<button class="delete-plan-btn" data-plan-id="${plan.id}" title="删除计划">🗑️</button>`;
+          actionButton = `<button class="delete-plan-btn" data-plan-id="${plan.id}" title="${t('plan_delete', '删除计划')}">🗑️</button>`;
         } else if (plan.status === 'paused') {
-          statusText = '已暂停';
+          statusText = statusLabel('paused');
           statusClass = 'paused';
           actionButton = `
-            <button class="switch-plan-btn" data-plan-id="${plan.id}" title="切换到此计划">切换计划</button>
-            <button class="delete-plan-btn" data-plan-id="${plan.id}" title="删除计划">🗑️</button>
+            <button class="switch-plan-btn" data-plan-id="${plan.id}" title="${t('plan_switch_hint', '切换到此计划')}">${t('plan_switch', '切换计划')}</button>
+            <button class="delete-plan-btn" data-plan-id="${plan.id}" title="${t('plan_delete', '删除计划')}">🗑️</button>
           `;
         } else if (plan.status === 'pending') {
-          statusText = '待开始';
+          statusText = statusLabel('pending');
           statusClass = 'pending';
-          actionButton = `<button class="switch-plan-btn" data-plan-id="${plan.id}" title="切换到此计划">切换计划</button>`;
+          actionButton = `<button class="switch-plan-btn" data-plan-id="${plan.id}" title="${t('plan_switch_hint', '切换到此计划')}">${t('plan_switch', '切换计划')}</button>`;
         } else if (plan.status === 'cancelled') {
-          statusText = '已取消';
+          statusText = statusLabel('cancelled');
           statusClass = 'cancelled';
-          actionButton = `<button class="delete-plan-btn" data-plan-id="${plan.id}" title="删除计划">🗑️</button>`;
+          actionButton = `<button class="delete-plan-btn" data-plan-id="${plan.id}" title="${t('plan_delete', '删除计划')}">🗑️</button>`;
         }
 
         return `
           <div class="plan-dropdown-item ${isCurrentPlan ? 'active' : ''}" data-plan-id="${plan.id}">
             <div class="plan-dropdown-item-title">
-              <span>${plan.goal}</span>
+              <span>${goalLabel(plan.goal)}</span>
               <span class="plan-status-badge ${statusClass}">${statusText}</span>
               ${isCurrentPlan ? '<span style="color: var(--accent);">✓</span>' : ''}
             </div>
             <div class="plan-dropdown-item-meta">
-              <span>第 ${plan.current_week}/${plan.duration_weeks} 周</span>
+              <span>${t('plan_week_label', '第 {week}/{total} 周', { week: plan.current_week, total: plan.duration_weeks })}</span>
               ${actionButton}
             </div>
           </div>
@@ -1156,7 +1268,7 @@
       renderPlan();
     } catch (error) {
       console.error('Failed to switch plan:', error);
-      alert('切换计划失败，请重试');
+      alert(t('plan_switch_failed', '切换计划失败，请重试'));
     }
   }
 
@@ -1174,13 +1286,15 @@
         // 重新加载当前计划和所有计划列表
         await loadPlan();
 
-        alert('计划已切换');
+        alert(t('plan_switched', '计划已切换'));
       } else {
-        alert('切换失败：' + (response.error?.message || '未知错误'));
+        alert(t('plan_switch_failed_reason', '切换失败：{reason}', {
+          reason: response.error?.message || t('plan_unknown_error', '未知错误'),
+        }));
       }
     } catch (error) {
       console.error('Failed to activate plan:', error);
-      alert('切换计划失败，请重试');
+      alert(t('plan_switch_failed', '切换计划失败，请重试'));
     }
   }
 
@@ -1192,7 +1306,7 @@
     if (!plan) return;
 
     // 确认删除
-    if (!confirm(`确定要删除计划"${plan.goal}"吗？此操作无法撤销。`)) {
+    if (!confirm(t('plan_delete_confirm', '确定要删除计划"{goal}"吗？此操作无法撤销。', { goal: goalLabel(plan.goal) }))) {
       return;
     }
 
@@ -1218,10 +1332,10 @@
         updatePlanSelector();
       }
 
-      alert('计划已删除');
+      alert(t('plan_deleted', '计划已删除'));
     } catch (error) {
       console.error('Failed to delete plan:', error);
-      alert('删除失败，请重试');
+      alert(t('plan_delete_failed', '删除失败，请重试'));
     }
   }
 
@@ -1270,7 +1384,7 @@
     const fitness_level = document.getElementById('planLevel').value;
 
     if (!goal) {
-      alert('请选择训练目标');
+      alert(t('plan_goal_required', '请选择训练目标'));
       return;
     }
 
@@ -1278,7 +1392,7 @@
       // 显示加载状态
       const submitBtn = document.getElementById('submitPlanBtn');
       const originalText = submitBtn.textContent;
-      submitBtn.textContent = '创建中...';
+      submitBtn.textContent = t('plan_creating', '创建中...');
       submitBtn.disabled = true;
 
       // 调用API创建计划
@@ -1295,14 +1409,16 @@
       // 重新加载计划
       await loadPlan();
 
-      alert('训练计划创建成功！');
+      alert(t('plan_created', '训练计划创建成功！'));
     } catch (error) {
       console.error('Failed to create plan:', error);
-      alert('创建计划失败：' + (error.message || '未知错误'));
+      alert(t('plan_create_failed', '创建计划失败：{reason}', {
+        reason: error.message || t('plan_unknown_error', '未知错误'),
+      }));
 
       // 恢复按钮状态
       const submitBtn = document.getElementById('submitPlanBtn');
-      submitBtn.textContent = '创建计划';
+      submitBtn.textContent = t('plan_create', '创建计划');
       submitBtn.disabled = false;
     }
   }

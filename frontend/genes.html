@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>sportif | 基因档案</title>
+  <title data-i18n="title_genes">sportif | 基因档案</title>
   <link rel="stylesheet" href="styles.css">
   <script src="data/api-client.js"></script>
   <script src="data/genetic-repository.js"></script>
@@ -16,7 +16,7 @@
         <div class="brand-mark sketch-mark">S</div>
         <div>
           <p class="brand-name">sportif</p>
-          <p class="brand-subtitle">基因档案</p>
+          <p class="brand-subtitle" data-i18n="genes_subtitle">基因档案</p>
         </div>
       </div>
       <div class="header-controls">
@@ -33,24 +33,21 @@
 
     <!-- 侧边栏导航 -->
     <nav class="product-nav product-nav--rail" aria-label="Primary navigation">
-      <a class="product-nav__link" href="index.html"><span>首页</span></a>
-      <a class="product-nav__link" href="training-plan.html"><span>训练计划</span></a>
-      <a class="product-nav__link" href="exercise-library.html"><span>动作库</span></a>
-      <a class="product-nav__link" href="physique.html"><span>体质画像</span></a>
-      <a class="product-nav__link active" href="genes.html"><span>基因档案</span></a>
-      <a class="product-nav__link" href="my.html"><span>我的</span></a>
+      <!-- 导航由 nav-component.js 自动生成 -->
     </nav>
 
     <!-- 主内容区 -->
     <main class="archive-desk archive-desk--wide" id="genes-main">
       <!-- 动态渲染内容，由 genes-app.js 控制 -->
       <div class="loading-state">
-        <p>加载中...</p>
+        <p data-i18n="loading">加载中...</p>
       </div>
     </main>
   </div>
 
+  <script src="i18n/genes.js"></script>
   <script src="script.js"></script>
+  <script src="nav-component.js"></script>
   <script src="genes-app.js"></script>
 </body>
 </html>

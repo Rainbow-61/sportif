@@ -46,24 +46,18 @@ document.addEventListener('DOMContentLoaded', () => {
 
 const translations = {
   en: {
-    nav_today: 'Today',
-    nav_training: 'Training',
-    nav_exercises: 'Exercise Library',
-    nav_body: 'Body',
-    nav_genes: 'Genes',
+    nav_home: 'Home',
+    nav_plan: 'Training plan',
+    nav_exercises: 'Exercise library',
+    nav_physique: 'Physique',
+    nav_genes: 'Gene archive',
     nav_me: 'Me',
     fatigue_level: 'Fatigue level',
     none: 'None',
     sessions: 'sessions',
     brand_tagline: 'gene-guided athletic insight',
     genes_subtitle: 'gene archive',
-    me_subtitle: 'account & preferences',
-    me_eyebrow: 'personal settings',
-    me_profile_value: 'Alex · Basic profile',
-    me_open_profile: 'Open personal profile',
-    me_data_desc: 'Device connections and training records are reserved here.',
-    me_privacy_desc: 'Genetic, health, and account data are managed separately.',
-    training_eyebrow: 'training workspace',
+    training_eyebrow: 'training',
     title_genes: 'sportif | Gene archive',
     title_me: 'sportif | Me',
     exercise_library_eyebrow: 'exercise library',
@@ -85,8 +79,8 @@ const translations = {
     target_muscle: 'Target Muscle',
     equipment_needed: 'Equipment',
     instructions: 'Instructions',
-    training_title: 'Training',
-    training_desc: 'Record today\'s work and let your plan adapt to feedback.',
+    training_title: 'My training plan',
+    training_desc: 'View the training calendar, track progress, and start today\'s session.',
     training_feedback: 'Today\'s execution',
     my_subtitle: 'My Account',
     my_title: 'My Account',
@@ -184,12 +178,24 @@ const translations = {
     tab_progress: 'Progress',
     tab_details: 'Details',
     progress_summary: 'Progress overview',
+    // 数据层（data/genetic-repository.js）抛出的错误文案：这些 message 会被 alert 直接展示，
+    // 所以在仓库层就用 t() 取词，英文界面不会中英混排。
+    err_upload_failed: 'Upload failed',
+    err_file_list_failed: 'Could not load the file list',
+    err_file_detail_failed: 'Could not load file details',
+    err_consent_failed: 'Could not submit consent',
+    err_analysis_start_failed: 'Could not start the analysis',
+    err_analysis_status_failed: 'Could not fetch analysis status',
+    err_analysis_failed: 'Analysis failed',
+    err_report_list_failed: 'Could not load reports',
+    err_report_detail_failed: 'Could not load the report',
+    err_file_delete_failed: 'Could not delete the file',
   },
   zh: {
-    nav_today: '今日',
-    nav_training: '训练',
-    nav_exercises: '动作教学库',
-    nav_body: '身体画像',
+    nav_home: '首页',
+    nav_plan: '训练计划',
+    nav_exercises: '动作库',
+    nav_physique: '体质画像',
     nav_genes: '基因档案',
     nav_me: '我的',
     fatigue_level: '疲劳程度',
@@ -197,13 +203,7 @@ const translations = {
     sessions: '次训练',
     brand_tagline: '基因辅助运动洞察',
     genes_subtitle: '基因档案',
-    me_subtitle: '账户与偏好',
-    me_eyebrow: '个人设置',
-    me_profile_value: 'Alex · 基础档案',
-    me_open_profile: '打开个人档案',
-    me_data_desc: '设备连接和训练记录入口已预留。',
-    me_privacy_desc: '基因、健康信息和账户资料分离管理。',
-    training_eyebrow: '训练空间',
+    training_eyebrow: '训练',
     title_genes: 'sportif | 基因档案',
     title_me: 'sportif | 我的',
     exercise_library_eyebrow: '动作库',
@@ -225,8 +225,8 @@ const translations = {
     target_muscle: '目标肌群',
     equipment_needed: '所需器械',
     instructions: '动作说明',
-    training_title: '训练',
-    training_desc: '从今天开始，记录训练并让计划逐步适应你的反馈。',
+    training_title: '我的训练计划',
+    training_desc: '查看训练日历、跟踪进度、开始今日训练',
     training_feedback: '今日执行',
     my_subtitle: '我的账户',
     my_title: '我的',
@@ -324,6 +324,16 @@ const translations = {
     tab_progress: '训练进度',
     tab_details: '详细安排',
     progress_summary: '进度总览',
+    err_upload_failed: '上传失败',
+    err_file_list_failed: '获取文件列表失败',
+    err_file_detail_failed: '获取文件详情失败',
+    err_consent_failed: '提交同意失败',
+    err_analysis_start_failed: '开始分析失败',
+    err_analysis_status_failed: '获取分析状态失败',
+    err_analysis_failed: '分析失败',
+    err_report_list_failed: '获取报告列表失败',
+    err_report_detail_failed: '获取报告详情失败',
+    err_file_delete_failed: '删除文件失败',
   }
 };
 
@@ -366,6 +376,24 @@ function t(key, params = {}) {
   );
 }
 
+/**
+ * 把异常渲染成一句可直接展示的文案。
+ *
+ * 优先用 `error.message`：数据层（如 `data/genetic-repository.js`）抛错时已经用 `t()` 取了当前语言，
+ * 网络/浏览器抛出的则是原生英文消息。都拿不到时才回落 `t(key)` / 内联文案。
+ * 这样调用方不必再拼 `前缀: {message}` —— 那会让"上传失败: 上传失败"这种重复出现在界面上。
+ */
+function describeError(error, key, inlineText) {
+  const message = error && error.message ? String(error.message) : '';
+  if (message) return message;
+  if (key) {
+    const text = t(key);
+    // t() 查不到时会原样返回 key —— 那种情况宁可回落到内联文案
+    if (text && text !== key) return text;
+  }
+  return inlineText || '';
+}
+
 // Set language and update UI
 function setLanguage(lang) {
   if (!translations[lang]) lang = DEFAULT_LANG;
@@ -406,14 +434,19 @@ function updateI18n() {
   if (typeof emphasizeGeneNames === 'function') emphasizeGeneNames(document.body);
 }
 
+/**
+ * 少数"页面上没有 data-i18n、只能按选择器补"的绑定。
+ *
+ * ⚠️ 这里的绑定会给元素**覆盖式**写入 data-i18n（不是补空缺），所以选择器必须精确 ——
+ * 曾经有一条把「我的」页顶部副标题的键覆盖成了另一个键的文案。
+ * 能写进 HTML 的 data-i18n 就不要放这里：页面首屏会先显示一遍内联中文再被改写，容易闪。
+ */
 const pageI18nBindings = {
   'genes.html': {
     title: 'title_genes', '.brand-subtitle': 'genes_subtitle'
   },
   'my.html': {
-    title: 'title_me', '.brand-subtitle': 'me_subtitle', '.archive-eyebrow': 'me_eyebrow',
-    '.skeleton-card:nth-child(1) p': 'me_profile_value', '.skeleton-card:nth-child(1) a': 'me_open_profile',
-    '.skeleton-card:nth-child(2) p': 'me_data_desc', '.skeleton-card:nth-child(3) p': 'me_privacy_desc'
+    title: 'title_me'
   }
 };
 
