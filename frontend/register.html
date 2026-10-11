@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title data-i18n="title_register">sportif | 注册</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body class="login-page">
+  <div class="lando-grain"></div>
+
+  <div class="login-shell">
+    <div class="login-card">
+      <div class="brand-block login-brand">
+        <div class="brand-mark sketch-mark">S</div>
+        <div>
+          <p class="brand-name">sportif</p>
+          <p class="brand-subtitle" data-i18n="register_subtitle">开始您的训练之旅</p>
+        </div>
+      </div>
+
+      <div class="language-selector" style="margin: 1.5rem 0;">
+        <button class="lang-btn" data-lang="en">EN</button>
+        <button class="lang-btn" data-lang="zh">中</button>
+      </div>
+
+      <form id="registerForm" class="login-form">
+        <div class="form-group">
+          <label for="name" data-i18n="register_name">姓名</label>
+          <input
+            type="text"
+            id="name"
+            name="name"
+            required
+            autocomplete="name"
+            class="sketch-input"
+          >
+        </div>
+
+        <div class="form-group">
+          <label for="email" data-i18n="register_email">邮箱</label>
+          <input
+            type="email"
+            id="email"
+            name="email"
+            required
+            autocomplete="email"
+            class="sketch-input"
+          >
+        </div>
+
+        <div class="form-group">
+          <label for="password" data-i18n="register_password">密码</label>
+          <input
+            type="password"
+            id="password"
+            name="password"
+            required
+            autocomplete="new-password"
+            minlength="6"
+            class="sketch-input"
+          >
+        </div>
+
+        <div class="form-group">
+          <label for="confirmPassword" data-i18n="register_confirm_password">确认密码</label>
+          <input
+            type="password"
+            id="confirmPassword"
+            name="confirmPassword"
+            required
+            autocomplete="new-password"
+            minlength="6"
+            class="sketch-input"
+          >
+        </div>
+
+        <div id="errorMessage" class="error-message" style="display: none;"></div>
+
+        <button type="submit" class="sketch-btn sketch-btn--primary" id="registerBtn">
+          <span data-i18n="register_submit">注册</span>
+        </button>
+      </form>
+
+      <div class="login-footer">
+        <p>
+          <span data-i18n="register_has_account">已有账号？</span>
+          <a href="login.html" data-i18n="register_login">立即登录</a>
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <script src="script.js"></script>
+  <script src="data/api-client.js"></script>
+  <script>
+    // 等待 DOM 和 apiClient 都加载完成
+    document.addEventListener('DOMContentLoaded', function() {
+      'use strict';
+
+      const form = document.getElementById('registerForm');
+      const registerBtn = document.getElementById('registerBtn');
+      const errorMessage = document.getElementById('errorMessage');
+
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+
+        const name = document.getElementById('name').value;
+        const email = document.getElementById('email').value;
+        const password = document.getElementById('password').value;
+        const confirmPassword = document.getElementById('confirmPassword').value;
+
+        // 验证密码匹配
+        if (password !== confirmPassword) {
+          errorMessage.textContent = window.t('register_password_mismatch');
+          errorMessage.style.display = 'block';
+          return;
+        }
+
+        // 禁用按钮
+        registerBtn.disabled = true;
+        registerBtn.querySelector('span').textContent = window.t('register_loading');
+        errorMessage.style.display = 'none';
+
+        try {
+          await window.apiClient.register(email, password, name);
+
+          // 注册成功，自动登录
+          await window.apiClient.login(email, password);
+
+          // 跳转到首页
+          window.location.href = 'index.html';
+        } catch (error) {
+          // 显示错误
+          console.error('Registration error:', error);
+          errorMessage.textContent = window.t('register_error');
+          errorMessage.style.display = 'block';
+
+          // 恢复按钮
+          registerBtn.disabled = false;
+          registerBtn.querySelector('span').textContent = window.t('register_submit');
+        }
+      });
+    });
+  </script>
+</body>
+</html>

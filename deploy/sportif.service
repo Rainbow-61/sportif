@@ -1,0 +1,57 @@
+# Sportif backend - systemd unit.
+#
+# Install:
+#   sudo cp deploy/sportif.service /etc/systemd/system/
+#   sudo systemctl daemon-reload
+#   sudo systemctl enable --now sportif
+#   sudo systemctl status sportif && sudo journalctl -u sportif -f
+
+[Unit]
+Description=Sportif backend (gunicorn)
+After=network-online.target
+Wants=network-online.target
+# If PostgreSQL runs on this same host, add it here (do NOT use Requires= when
+# the database is remote, or the unit will refuse to start without it):
+#   After=network-online.target postgresql.service
+
+[Service]
+Type=simple
+User=sportif
+Group=sportif
+WorkingDirectory=/srv/sportif/backend
+
+# All configuration and secrets. Root-owned, mode 0640 - it holds the
+# file-encryption key (GENETIC_FILE_KEY). See deploy/sportif.env.example.
+EnvironmentFile=/etc/sportif/sportif.env
+
+# Uploads briefly write a PLAINTEXT temp VCF (genetic_analysis_service_v2 uses
+# tempfile.mkstemp). TMPDIR points that at a private directory instead of a
+# shared /tmp, and PrivateTmp=yes below isolates /tmp as well.
+Environment=TMPDIR=/srv/sportif/var/tmp
+RuntimeDirectory=sportif
+RuntimeDirectoryMode=0700
+
+ExecStart=/srv/sportif/backend/venv/bin/gunicorn -c /srv/sportif/deploy/gunicorn.conf.py app:app
+ExecReload=/bin/kill -s HUP $MAINPID
+Restart=always
+RestartSec=3
+KillSignal=SIGTERM
+# Let in-flight uploads and analysis settle before SIGKILL. Symptom of setting
+# this too low: AnalysisJob rows stuck at status="running" (there is no reaper).
+TimeoutStopSec=90
+
+# ── Hardening ───────────────────────────────────────────────────────────────
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=full
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+RestrictRealtime=yes
+# Writable state: the SQLite file (when DB_TYPE=sqlite), the encrypted VCF store,
+# and the private temp dir above.
+ReadWritePaths=/srv/sportif/backend/instance /srv/sportif/backend/data /srv/sportif/var/tmp
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>sportif | 教学库</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&family=Noto+Serif+SC:wght@400;600&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="styles.css" />
+</head>
+<body class="profile-page exercise-library-page">
+    <div class="splash-screen" id="splashScreen" aria-hidden="true">
+        <div class="splash-screen__inner">
+            <p class="splash-screen__eyebrow">gene-guided athletic insight</p>
+            <h1 class="splash-screen__wordmark" aria-label="sportif">
+                <span class="splash-screen__sport">sport</span><span class="splash-screen__if">if</span>
+            </h1>
+        </div>
+    </div>
+    <div class="lando-grain" aria-hidden="true"></div>
+    <div class="sketch-bg" aria-hidden="true"></div>
+
+    <div class="page-shell profile-shell home-shell">
+        <header class="topbar profile-topbar">
+            <div class="brand-block">
+                <div class="brand-mark sketch-mark">S</div>
+                <div>
+                    <p class="brand-name">sportif</p>
+                    <p class="brand-subtitle" data-i18n="brand_tagline">gene-guided athletic insight</p>
+                </div>
+            </div>
+            <div class="header-controls">
+                <div class="language-selector">
+                    <button class="lang-btn" data-lang="en" title="English">EN</button>
+                    <button class="lang-btn" data-lang="zh" title="中文">中</button>
+                </div>
+                <a class="profile-pill" href="my.html">
+                    <span class="avatar">A</span>
+                    <span>Alex</span>
+                </a>
+            </div>
+        </header>
+
+        <nav class="product-nav product-nav--rail" aria-label="Primary navigation">
+            <a class="product-nav__link" href="index.html"><span data-i18n="nav_today">今日</span></a>
+            <a class="product-nav__link" href="training-plan.html"><span data-i18n="nav_training">训练</span></a>
+            <a class="product-nav__link active" href="exercise-library.html"><span data-i18n="nav_exercises">动作教学库</span></a>
+            <a class="product-nav__link" href="physique.html"><span data-i18n="nav_body">身体画像</span></a>
+            <a class="product-nav__link" href="genes.html"><span data-i18n="nav_genes">基因档案</span></a>
+            <a class="product-nav__link" href="my.html"><span data-i18n="nav_me">我的</span></a>
+        </nav>
+
+        <main class="archive-desk archive-desk--wide">
+            <p class="archive-eyebrow" data-i18n="exercise_library_eyebrow">exercise library</p>
+            <h1 class="archive-title" data-i18n="exercise_library_title">动作教学库</h1>
+            <p class="archive-desc" data-i18n="exercise_library_desc">浏览1324个训练动作，查看GIF演示和详细说明</p>
+
+            <!-- 搜索和筛选 -->
+            <div class="panel reveal" style="margin-bottom: 2rem;">
+                <div style="display: flex; gap: 1rem; margin-bottom: 1.5rem; flex-wrap: wrap; align-items: center;">
+                    <div style="flex: 1; min-width: 200px; position: relative;">
+                        <span style="position: absolute; left: 1rem; top: 50%; transform: translateY(-50%); color: var(--muted); font-size: 1.25rem;">🔍</span>
+                        <input
+                            type="search"
+                            id="searchInput"
+                            placeholder="搜索动作名称，按回车搜索..."
+                            data-i18n-placeholder="search_exercise_placeholder"
+                            style="width: 100%; padding: 0.75rem 0.75rem 0.75rem 3rem; border: 1px solid var(--border); border-radius: 4px; font-family: inherit;"
+                        />
+                    </div>
+                    <button class="sketch-btn" id="searchButton" data-i18n="search_button">搜索</button>
+                    <button class="sketch-btn" id="clearFilters" data-i18n="clear_filters">清除筛选</button>
+                </div>
+
+                <div class="mode-toggle" style="margin-bottom: 1rem;">
+                    <button class="mode-btn active" type="button" data-filter="bodyPart" data-i18n="filter_body_part">部位</button>
+                    <button class="mode-btn" type="button" data-filter="equipment" data-i18n="filter_equipment">器械</button>
+                    <button class="mode-btn" type="button" data-filter="target" data-i18n="filter_target">目标肌群</button>
+                </div>
+
+                <div id="filterOptions" class="filter-options"></div>
+            </div>
+
+            <!-- 结果统计 -->
+            <div id="resultsHeader" style="display: none; justify-content: space-between; align-items: center; margin-bottom: 1.5rem;">
+                <p style="color: var(--muted); margin: 0;">
+                    <span data-i18n="showing_results">显示</span>
+                    <strong id="resultCount">0</strong>
+                    <span data-i18n="exercises">个动作</span>
+                </p>
+            </div>
+
+            <!-- 动作网格 -->
+            <div id="exerciseGrid" class="exercise-grid"></div>
+
+            <!-- 加载中 -->
+            <div id="loadingState" class="panel" style="text-align: center; padding: 3rem 2rem;">
+                <div style="font-size: 3rem; margin-bottom: 1rem;">⏳</div>
+                <h2 data-i18n="loading">加载中...</h2>
+                <p style="color: var(--muted);" data-i18n="loading_exercises">正在加载动作库</p>
+            </div>
+
+            <!-- 空状态 -->
+            <div id="emptyState" class="panel" style="display: none; text-align: center; padding: 3rem 2rem;">
+                <div style="font-size: 3rem; margin-bottom: 1rem;">🔍</div>
+                <h2 data-i18n="no_results">未找到动作</h2>
+                <p style="color: var(--muted);" data-i18n="try_different_filters">尝试调整搜索词或筛选条件</p>
+            </div>
+        </main>
+    </div>
+
+    <!-- 动作详情模态框 -->
+    <div id="exerciseModal" class="gene-modal">
+        <div class="gene-modal-overlay"></div>
+        <div class="gene-archive" style="max-width: 800px;">
+            <button class="gene-modal-close" id="closeModal" aria-label="Close">&times;</button>
+
+            <div class="gene-papers-stack" style="background: var(--paper); padding: 2rem; border-radius: 8px;">
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 2rem;">
+                    <div>
+                        <img id="modalGif" src="" alt="" style="width: 100%; border-radius: 8px; background: #f5f5f5;" />
+                    </div>
+                    <div>
+                        <h2 id="modalName" style="margin: 0 0 1rem; font-size: 1.75rem;"></h2>
+
+                        <div style="display: flex; flex-direction: column; gap: 0.75rem; margin-bottom: 1.5rem;">
+                            <div>
+                                <span style="color: var(--muted); font-size: 0.875rem;" data-i18n="body_part">部位</span>
+                                <p id="modalBodyPart" style="margin: 0.25rem 0 0; font-weight: 500;"></p>
+                            </div>
+                            <div>
+                                <span style="color: var(--muted); font-size: 0.875rem;" data-i18n="target_muscle">目标肌群</span>
+                                <p id="modalTarget" style="margin: 0.25rem 0 0; font-weight: 500;"></p>
+                            </div>
+                            <div>
+                                <span style="color: var(--muted); font-size: 0.875rem;" data-i18n="equipment_needed">所需器械</span>
+                                <p id="modalEquipment" style="margin: 0.25rem 0 0; font-weight: 500;"></p>
+                            </div>
+                        </div>
+
+                        <div>
+                            <h3 style="font-size: 1.125rem; margin: 0 0 0.75rem;" data-i18n="instructions">动作说明</h3>
+                            <ol id="modalInstructions" style="padding-left: 1.25rem; color: var(--muted); line-height: 1.6;"></ol>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="script.js"></script>
+    <script src="data/exercise-dataset-client.js"></script>
+    <script src="data/exercise-categories.js"></script>
+    <script src="exercise-library-app.js"></script>
+</body>
+</html>

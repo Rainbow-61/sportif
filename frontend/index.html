@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>sportif | 首页</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="data/api-client.js"></script>
+</head>
+<body class="profile-page training-page">
+  <div class="page-shell profile-shell home-shell">
+    <!-- 顶部栏 -->
+    <header class="topbar profile-topbar">
+      <div class="brand-block">
+        <div class="brand-mark sketch-mark">S</div>
+        <div>
+          <p class="brand-name">sportif</p>
+          <p class="brand-subtitle">智能运动训练平台</p>
+        </div>
+      </div>
+      <div class="header-controls">
+        <div class="language-selector">
+          <button class="lang-btn" data-lang="en">EN</button>
+          <button class="lang-btn" data-lang="zh">中</button>
+        </div>
+        <a class="profile-pill" href="my.html">
+          <span class="avatar">A</span>
+          <span>User</span>
+        </a>
+      </div>
+    </header>
+
+    <!-- 侧边栏导航 -->
+    <nav class="product-nav product-nav--rail" aria-label="Primary navigation">
+      <a class="product-nav__link active" href="index.html"><span>首页</span></a>
+      <a class="product-nav__link" href="training-plan.html"><span>训练计划</span></a>
+      <a class="product-nav__link" href="exercise-library.html"><span>动作库</span></a>
+      <a class="product-nav__link" href="physique.html"><span>体质画像</span></a>
+      <a class="product-nav__link" href="genes.html"><span>基因档案</span></a>
+      <a class="product-nav__link" href="my.html"><span>我的</span></a>
+    </nav>
+
+    <!-- 主内容区 -->
+    <main class="archive-desk archive-desk--wide">
+      <!-- 欢迎区域 -->
+      <div class="welcome-section" style="margin-bottom: 2rem;">
+        <h1 style="font-size: 2rem; margin: 0 0 0.5rem;">欢迎使用 Sportif</h1>
+        <p style="color: var(--muted); font-size: 1.125rem; margin: 0;">
+          基于基因数据的个性化运动训练平台，为你量身定制最适合的训练方案
+        </p>
+      </div>
+
+      <!-- 快速入口 -->
+      <div style="margin-bottom: 3rem;">
+        <h2 style="font-size: 1.25rem; margin: 0 0 1rem;">快速开始</h2>
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 1rem;">
+
+          <!-- 训练计划 -->
+          <a href="training-plan.html" class="panel quick-link" style="text-decoration: none; color: inherit; transition: transform 0.2s, box-shadow 0.2s;">
+            <div style="display: flex; align-items: center; gap: 1rem; margin-bottom: 0.75rem;">
+              <div style="width: 48px; height: 48px; border-radius: 8px; background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%); display: flex; align-items: center; justify-content: center; color: white; font-size: 1.5rem;">💪</div>
+              <h3 style="margin: 0; font-size: 1.125rem;">训练计划</h3>
+            </div>
+            <p style="margin: 0; color: var(--muted); font-size: 0.875rem;">
+              查看和开始你的个性化训练计划，记录每次训练表现
+            </p>
+          </a>
+
+          <!-- 动作教学 -->
+          <a href="exercise-library.html" class="panel quick-link" style="text-decoration: none; color: inherit; transition: transform 0.2s, box-shadow 0.2s;">
+            <div style="display: flex; align-items: center; gap: 1rem; margin-bottom: 0.75rem;">
+              <div style="width: 48px; height: 48px; border-radius: 8px; background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%); display: flex; align-items: center; justify-content: center; color: white; font-size: 1.5rem;">🎯</div>
+              <h3 style="margin: 0; font-size: 1.125rem;">动作教学库</h3>
+            </div>
+            <p style="margin: 0; color: var(--muted); font-size: 0.875rem;">
+              学习正确的动作技巧，避免运动损伤，提升训练效果
+            </p>
+          </a>
+
+          <!-- 体质画像 -->
+          <a href="physique.html" class="panel quick-link" style="text-decoration: none; color: inherit; transition: transform 0.2s, box-shadow 0.2s;">
+            <div style="display: flex; align-items: center; gap: 1rem; margin-bottom: 0.75rem;">
+              <div style="width: 48px; height: 48px; border-radius: 8px; background: linear-gradient(135deg, #fa709a 0%, #fee140 100%); display: flex; align-items: center; justify-content: center; color: white; font-size: 1.5rem;">📊</div>
+              <h3 style="margin: 0; font-size: 1.125rem;">体质画像</h3>
+            </div>
+            <p style="margin: 0; color: var(--muted); font-size: 0.875rem;">
+              分析你的身体素质和运动能力，了解优势与改进空间
+            </p>
+          </a>
+
+          <!-- 基因档案 -->
+          <a href="genes.html" class="panel quick-link" style="text-decoration: none; color: inherit; transition: transform 0.2s, box-shadow 0.2s;">
+            <div style="display: flex; align-items: center; gap: 1rem; margin-bottom: 0.75rem;">
+              <div style="width: 48px; height: 48px; border-radius: 8px; background: linear-gradient(135deg, #30cfd0 0%, #330867 100%); display: flex; align-items: center; justify-content: center; color: white; font-size: 1.5rem;">🧬</div>
+              <h3 style="margin: 0; font-size: 1.125rem;">基因档案</h3>
+            </div>
+            <p style="margin: 0; color: var(--muted); font-size: 0.875rem;">
+              上传基因数据，获取基于遗传特征的运动建议（Professional 会员）
+            </p>
+          </a>
+
+        </div>
+      </div>
+
+      <!-- 功能亮点 -->
+      <div style="margin-bottom: 3rem;">
+        <h2 style="font-size: 1.25rem; margin: 0 0 1rem;">平台特色</h2>
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 1rem;">
+
+          <div class="panel">
+            <h3 style="margin: 0 0 0.5rem; font-size: 1rem;">🎯 个性化训练</h3>
+            <p style="margin: 0; color: var(--muted); font-size: 0.875rem;">
+              根据你的身体状况、运动目标和时间安排，智能生成专属训练计划
+            </p>
+          </div>
+
+          <div class="panel">
+            <h3 style="margin: 0 0 0.5rem; font-size: 1rem;">🧬 基因优化</h3>
+            <p style="margin: 0; color: var(--muted); font-size: 0.875rem;">
+              分析运动相关基因，了解你的遗传优势，制定最适合的训练策略
+            </p>
+          </div>
+
+          <div class="panel">
+            <h3 style="margin: 0 0 0.5rem; font-size: 1rem;">📈 数据驱动</h3>
+            <p style="margin: 0; color: var(--muted); font-size: 0.875rem;">
+              记录每次训练数据，可视化进步曲线，科学调整训练强度
+            </p>
+          </div>
+
+          <div class="panel">
+            <h3 style="margin: 0 0 0.5rem; font-size: 1rem;">🛡️ 伤病预防</h3>
+            <p style="margin: 0; color: var(--muted); font-size: 0.875rem;">
+              基于伤病史和身体状况，自动调整动作选择和强度，降低受伤风险
+            </p>
+          </div>
+
+        </div>
+      </div>
+
+      <!-- 最近活动 -->
+      <div>
+        <h2 style="font-size: 1.25rem; margin: 0 0 1rem;">最近活动</h2>
+        <div class="panel" id="recentActivity">
+          <p style="color: var(--muted); text-align: center; padding: 2rem 0;">
+            还没有训练记录，<a href="training-plan.html" style="color: var(--accent);">开始第一次训练</a>
+          </p>
+        </div>
+      </div>
+
+    </main>
+  </div>
+
+  <!-- 脚本 -->
+  <script src="script.js"></script>
+  <script src="nav-component.js"></script>
+  <script>
+    // 简单的悬停效果
+    document.querySelectorAll('.quick-link').forEach(link => {
+      link.addEventListener('mouseenter', function() {
+        this.style.transform = 'translateY(-4px)';
+        this.style.boxShadow = '0 8px 16px rgba(0,0,0,0.1)';
+      });
+      link.addEventListener('mouseleave', function() {
+        this.style.transform = 'translateY(0)';
+        this.style.boxShadow = '';
+      });
+    });
+  </script>
+</body>
+</html>

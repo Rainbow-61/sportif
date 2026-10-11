@@ -1,0 +1,15 @@
+uploads/
+output/
+__pycache__/
+*.pyc
+
+# Never commit user data or local state.
+# data/genetic_files/** holds encrypted whole-genome VCFs, data/recovery/**
+# holds carved database rows (they contain account and health data), and
+# data/panel_backups/** holds panel snapshots.
+data/
+instance/
+*.db
+*.db-wal
+*.db-shm
+.pytest_cache/

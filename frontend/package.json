@@ -1,0 +1,12 @@
+{
+  "name": "sportif-frontend",
+  "private": true,
+  "description": "原生 HTML/CSS/JS 多页应用（无打包工具）；tests/ 下是 Node 内置 test runner 的回归测试",
+  "scripts": {
+    "test": "node --test \"tests/*.test.mjs\""
+  },
+  "dependencies": {
+    "@musclemap/assets": "1.1.0",
+    "@musclemap/core": "1.1.0"
+  }
+}

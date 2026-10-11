@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>sportif | 训练反馈</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&family=Noto+Serif+SC:wght@400;600&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="styles.css" />
+    <style>
+        .feedback-page {
+            min-height: 100vh;
+            background: var(--bg);
+        }
+
+        .feedback-container {
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 2rem 1rem;
+        }
+
+        .feedback-header {
+            text-align: center;
+            margin-bottom: 3rem;
+        }
+
+        .feedback-icon {
+            font-size: 4rem;
+            margin-bottom: 1rem;
+        }
+
+        .feedback-title {
+            font-size: 2rem;
+            font-weight: 600;
+            margin-bottom: 0.5rem;
+        }
+
+        .feedback-subtitle {
+            color: var(--muted);
+        }
+
+        .feedback-section {
+            background: var(--panel);
+            border-radius: 8px;
+            padding: 2rem;
+            margin-bottom: 1.5rem;
+            border: 1px solid var(--border);
+        }
+
+        .section-title {
+            font-size: 1.25rem;
+            font-weight: 600;
+            margin-bottom: 1.5rem;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .rating-group {
+            margin-bottom: 2rem;
+        }
+
+        .rating-group:last-child {
+            margin-bottom: 0;
+        }
+
+        .rating-label {
+            display: block;
+            font-weight: 500;
+            margin-bottom: 1rem;
+            color: var(--text);
+        }
+
+        .rating-options {
+            display: flex;
+            gap: 0.75rem;
+            flex-wrap: wrap;
+        }
+
+        .rating-btn {
+            flex: 1;
+            min-width: 60px;
+            padding: 1rem 0.5rem;
+            border: 2px solid var(--border);
+            background: var(--bg);
+            border-radius: 8px;
+            font-family: inherit;
+            font-size: 1rem;
+            cursor: pointer;
+            transition: all 0.2s;
+            text-align: center;
+        }
+
+        .rating-btn:hover {
+            border-color: var(--accent);
+        }
+
+        .rating-btn.active {
+            border-color: var(--accent);
+            background: var(--accent-dim);
+            color: var(--accent);
+            font-weight: 600;
+        }
+
+        .rating-desc {
+            margin-top: 0.5rem;
+            font-size: 0.875rem;
+            color: var(--muted);
+        }
+
+        .body-map-mini {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 1rem;
+            margin-top: 1rem;
+        }
+
+        .body-side {
+            text-align: center;
+        }
+
+        .body-side-title {
+            font-size: 0.875rem;
+            color: var(--muted);
+            margin-bottom: 0.5rem;
+        }
+
+        .body-silhouette {
+            width: 100%;
+            max-width: 200px;
+            height: 300px;
+            margin: 0 auto;
+            background: var(--bg);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: var(--muted);
+            font-size: 0.875rem;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .body-silhouette:hover {
+            border-color: var(--accent);
+        }
+
+        .pain-chips {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.5rem;
+            margin-top: 1rem;
+        }
+
+        .pain-chip {
+            padding: 0.5rem 1rem;
+            background: var(--accent-dim);
+            color: var(--accent);
+            border-radius: 16px;
+            font-size: 0.875rem;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .pain-chip-remove {
+            cursor: pointer;
+            font-weight: bold;
+        }
+
+        .notes-textarea {
+            width: 100%;
+            min-height: 120px;
+            padding: 1rem;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            font-family: inherit;
+            font-size: 1rem;
+            background: var(--bg);
+            resize: vertical;
+        }
+
+        .submit-section {
+            display: flex;
+            gap: 1rem;
+            margin-top: 2rem;
+        }
+
+        .submit-btn {
+            flex: 1;
+            padding: 1.25rem;
+            border: none;
+            border-radius: 8px;
+            font-family: inherit;
+            font-size: 1.125rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .submit-btn-primary {
+            background: var(--accent);
+            color: white;
+        }
+
+        .submit-btn-primary:hover {
+            background: var(--gulf-orange);
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(244, 108, 11, 0.3);
+        }
+
+        .submit-btn-secondary {
+            background: var(--panel);
+            color: var(--text);
+            border: 1px solid var(--border);
+        }
+
+        .submit-btn-secondary:hover {
+            border-color: var(--accent);
+        }
+
+        .session-summary {
+            background: var(--accent-dim);
+            padding: 1.5rem;
+            border-radius: 8px;
+            margin-bottom: 2rem;
+        }
+
+        .summary-row {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 0.5rem;
+        }
+
+        .summary-row:last-child {
+            margin-bottom: 0;
+        }
+
+        .summary-label {
+            color: var(--muted);
+        }
+
+        .summary-value {
+            font-weight: 600;
+            color: var(--text);
+        }
+    </style>
+    <script src="data/api-client.js"></script>
+</head>
+<body class="feedback-page">
+    <div class="lando-grain" aria-hidden="true"></div>
+
+    <div class="feedback-container">
+        <!-- 头部 -->
+        <div class="feedback-header">
+            <div class="feedback-icon">🎉</div>
+            <h1 class="feedback-title">训练完成！</h1>
+            <p class="feedback-subtitle">请花一分钟反馈今天的训练感受</p>
+        </div>
+
+        <!-- 训练总结 -->
+        <div class="session-summary" id="sessionSummary">
+            <div class="summary-row">
+                <span class="summary-label">训练类型</span>
+                <span class="summary-value" id="sessionType">-</span>
+            </div>
+            <div class="summary-row">
+                <span class="summary-label">训练时长</span>
+                <span class="summary-value" id="sessionDuration">-</span>
+            </div>
+            <div class="summary-row">
+                <span class="summary-label">完成动作</span>
+                <span class="summary-value" id="sessionExercises">-</span>
+            </div>
+        </div>
+
+        <!-- 疲劳度评分 -->
+        <div class="feedback-section">
+            <h2 class="section-title">💪 疲劳度</h2>
+            <div class="rating-group">
+                <label class="rating-label">整体疲劳感</label>
+                <!-- 0-10 量表由 training-feedback-app.js 渲染（与后端量表一致） -->
+                <div class="rating-options" id="fatigueRating"></div>
+                <p class="rating-desc">0=完全不累 → 10=精疲力尽</p>
+            </div>
+        </div>
+
+        <!-- 酸痛度评分 -->
+        <div class="feedback-section">
+            <h2 class="section-title">🔥 肌肉酸痛</h2>
+            <div class="rating-group">
+                <label class="rating-label">肌肉酸痛程度</label>
+                <div class="rating-options" id="sorenessRating"></div>
+                <p class="rating-desc">0=无酸痛 → 10=严重酸痛</p>
+            </div>
+        </div>
+
+        <!-- 完成率（后端必填字段，默认按已完成组数自动算出） -->
+        <div class="feedback-section">
+            <h2 class="section-title">✅ 完成率</h2>
+            <div class="rating-group">
+                <label class="rating-label">本次训练完成比例（0-100%）</label>
+                <div style="display: flex; align-items: center; gap: 0.75rem;">
+                    <input type="number" id="completionRate" class="notes-textarea"
+                           style="max-width: 120px; min-height: auto;" min="0" max="100" step="5" value="100">
+                    <span style="color: var(--muted); font-size: 0.875rem;">%</span>
+                    <span id="completionRateHint" style="color: var(--muted); font-size: 0.8rem;"></span>
+                </div>
+            </div>
+        </div>
+
+        <!-- 疼痛/不适 -->
+        <div class="feedback-section">
+            <h2 class="section-title">⚠️ 疼痛或不适</h2>
+            <div class="rating-group">
+                <label class="rating-label">是否有疼痛或不适感？</label>
+                <div class="rating-options" id="painPresence">
+                    <button class="rating-btn" data-value="no" style="flex: 1;">无疼痛</button>
+                    <button class="rating-btn" data-value="yes" style="flex: 1;">有疼痛</button>
+                </div>
+            </div>
+
+            <div id="painDetails" style="display: none; margin-top: 1.5rem;">
+                <div class="rating-group">
+                    <label class="rating-label">疼痛程度</label>
+                    <div class="rating-options" id="painLevel">
+                        <button class="rating-btn" data-value="1">1</button>
+                        <button class="rating-btn" data-value="2">2</button>
+                        <button class="rating-btn" data-value="3">3</button>
+                        <button class="rating-btn" data-value="4">4</button>
+                        <button class="rating-btn" data-value="5">5</button>
+                        <button class="rating-btn" data-value="6">6</button>
+                        <button class="rating-btn" data-value="7">7</button>
+                        <button class="rating-btn" data-value="8">8</button>
+                        <button class="rating-btn" data-value="9">9</button>
+                        <button class="rating-btn" data-value="10">10</button>
+                    </div>
+                    <p class="rating-desc">1=轻微不适 → 10=剧烈疼痛</p>
+                </div>
+
+                <div class="rating-group">
+                    <label class="rating-label">疼痛部位（点击添加）</label>
+                    <div class="body-map-mini">
+                        <div class="body-side">
+                            <div class="body-side-title">正面</div>
+                            <div class="body-silhouette" data-side="front">
+                                点击标记
+                            </div>
+                        </div>
+                        <div class="body-side">
+                            <div class="body-side-title">背面</div>
+                            <div class="body-silhouette" data-side="back">
+                                点击标记
+                            </div>
+                        </div>
+                    </div>
+                    <div class="pain-chips" id="painLocations"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 备注 -->
+        <div class="feedback-section">
+            <h2 class="section-title">📝 其他备注</h2>
+            <textarea id="notesTextarea" class="notes-textarea" placeholder="记录今天的训练感受、遇到的问题或任何想法...（可选）"></textarea>
+        </div>
+
+        <!-- 提交按钮 -->
+        <div class="submit-section">
+            <button class="submit-btn submit-btn-secondary" id="skipBtn">跳过反馈</button>
+            <button class="submit-btn submit-btn-primary" id="submitBtn">提交反馈</button>
+        </div>
+    </div>
+
+    <!-- 脚本 -->
+    <script src="script.js"></script>
+    <script src="data/storage.js"></script>
+    <script src="training-feedback-app.js"></script>
+</body>
+</html>

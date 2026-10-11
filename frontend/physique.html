@@ -1,0 +1,493 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>sportif | 体质画像</title>
+    <link rel="stylesheet" href="styles.css">
+    <script src="data/api-client.js"></script>
+    <style>
+        .physique-container {
+            padding: 2rem;
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        .physique-header {
+            margin-bottom: 2rem;
+        }
+
+        .physique-header h1 {
+            margin: 0 0 0.5rem;
+            font-size: 2rem;
+        }
+
+        .physique-subtitle {
+            color: var(--muted);
+            margin: 0;
+        }
+
+        /* 主内容布局：整块空间都留给身体地图（原来的"综合能力"雷达图已移除） */
+        .physique-main {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr);
+            gap: 2rem;
+            margin-bottom: 2rem;
+        }
+
+        /* 身体地图区域 */
+        .body-map-section {
+            background: var(--panel);
+            border-radius: 8px;
+            padding: 2rem;
+            border: 1px solid var(--border);
+        }
+
+        .body-map-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1.5rem;
+        }
+
+        .body-map-header h2 {
+            margin: 0;
+            font-size: 1.25rem;
+        }
+
+        .view-toggle {
+            display: flex;
+            gap: 0.5rem;
+        }
+
+        .view-btn {
+            padding: 0.5rem 1rem;
+            background: transparent;
+            border: 1px solid var(--border);
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 0.875rem;
+            transition: all 0.2s;
+        }
+
+        .view-btn.active {
+            background: var(--accent);
+            color: white;
+            border-color: var(--accent);
+        }
+
+        .view-btn:hover:not(.active) {
+            border-color: var(--accent);
+        }
+
+        /* 图 + 信息卡片：两列网格，卡片独占右侧一列，永远不会盖住身体 */
+        .body-map-stage {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) 320px;
+            gap: 1.5rem;
+            align-items: start;
+        }
+
+        /* contain：卡片内容变化（悬停时常发生）不得触发布局/重绘溢出到地图上；
+           transform 让卡片自己成为一个合成层，重写卡片不会连带重绘 SVG。 */
+        .muscle-map-aside {
+            align-self: start;
+            position: sticky;
+            top: 1rem;
+            contain: layout paint;
+            transform: translateZ(0);
+        }
+
+        #bodyMapContainer {
+            display: flex;
+            justify-content: center;
+            align-items: flex-start;
+            align-self: start;
+            min-height: 0;
+        }
+
+        .muscle-map-figure {
+            width: 100%;
+            display: flex;
+            justify-content: center;
+            contain: layout paint;
+        }
+
+        /* 身体比例是 640:1500（≈0.427），所以「高度」是唯一能真正放大的杠杆：
+           雷达图移除后这里独占整块空间，高度取 clamp(600px, 88vh, 1200px)——
+           矮窗口（笔记本 + 高缩放）有 600px 保底，大屏最多吃到 1200px。
+           宽度按比例换算，列比高度允许的更宽时也不会被拉伸/留白变形。 */
+        .muscle-map-svg {
+            --mm-figure-height: clamp(600px, 88vh, 1200px);
+            width: min(100%, calc(var(--mm-figure-height) * 0.4267));
+            height: auto;
+            max-height: var(--mm-figure-height);
+            display: block;
+        }
+
+        .muscle-map-fallback {
+            color: var(--muted);
+            font-size: 0.875rem;
+            padding: 2rem;
+            border: 1px dashed var(--border);
+            border-radius: 8px;
+        }
+
+        /* 肌肉交互：不加 transition / filter —— 每次描边动画都会让整块复杂 SVG
+           重新栅格化，是页面卡顿的主要来源。选中只改描边颜色与线宽（瞬时）。 */
+        .muscle-path {
+            cursor: pointer;
+            outline: none;
+        }
+
+        .muscle-path.is-risk {
+            stroke-dasharray: 4 3;
+        }
+
+        .muscle-path:focus-visible {
+            stroke: var(--accent);
+            stroke-width: 2;
+        }
+
+        /* 悬停卡片 */
+        .muscle-map-card {
+            padding: 1rem 1.1rem;
+            background: var(--panel-strong);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            box-shadow: 0 12px 30px rgba(29, 93, 142, 0.12);
+            font-size: 0.875rem;
+        }
+
+        .muscle-map-hint {
+            margin: 0;
+            padding: 1rem;
+            border: 1px dashed var(--border);
+            border-radius: 10px;
+            color: var(--muted-dim);
+            font-size: 0.82rem;
+            line-height: 1.6;
+            text-align: center;
+        }
+
+        .muscle-card-head {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            gap: 0.75rem;
+            margin-bottom: 0.75rem;
+        }
+
+        .muscle-card-eyebrow {
+            margin: 0;
+            font-size: 0.7rem;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+            color: var(--muted-dim);
+        }
+
+        .muscle-card-head h3 {
+            margin: 0.15rem 0 0;
+            font-size: 1.05rem;
+        }
+
+        .muscle-card-head h3 span {
+            font-size: 0.75rem;
+            font-weight: 400;
+            color: var(--muted);
+        }
+
+        /* 负荷分是这张卡片的主数值，从角标移到正文首行，带标签与 "/100" 量纲 */
+        .muscle-card-row.is-score {
+            padding-bottom: 0.45rem;
+            margin-bottom: 0.15rem;
+            border-bottom: 1px dashed var(--border);
+            color: var(--text);
+            font-weight: 600;
+        }
+
+        .muscle-card-row.is-score strong {
+            font-size: 1.15rem;
+            color: var(--accent-ink);
+        }
+
+        .muscle-card-row.is-score em {
+            font-size: 0.75rem;
+            font-style: normal;
+            font-weight: 400;
+            color: var(--muted);
+        }
+
+        .muscle-card-footnote {
+            margin: 0.6rem 0 0;
+            font-size: 0.72rem;
+            line-height: 1.55;
+            color: var(--muted-dim);
+        }
+
+        .muscle-card-actions {
+            display: flex;
+            align-items: center;
+            gap: 0.4rem;
+        }
+
+        .muscle-card-close {
+            border: none;
+            background: transparent;
+            color: var(--muted);
+            font-size: 1.1rem;
+            line-height: 1;
+            cursor: pointer;
+            padding: 0 0.2rem;
+        }
+
+        .muscle-card-close:hover {
+            color: var(--accent-ink);
+        }
+
+        .muscle-card-rows {
+            display: flex;
+            flex-direction: column;
+            gap: 0.35rem;
+            padding-bottom: 0.75rem;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .muscle-card-row {
+            display: flex;
+            justify-content: space-between;
+            gap: 0.75rem;
+            color: var(--muted);
+        }
+
+        .muscle-card-row strong {
+            color: var(--text);
+            font-weight: 600;
+        }
+
+        .muscle-card-section-title {
+            margin: 0.85rem 0 0.4rem;
+            font-size: 0.75rem;
+            letter-spacing: 0.06em;
+            text-transform: uppercase;
+            color: var(--muted-dim);
+        }
+
+        .muscle-card-genes ul {
+            list-style: none;
+            margin: 0;
+            padding: 0;
+            display: flex;
+            flex-direction: column;
+            gap: 0.45rem;
+        }
+
+        .muscle-card-gene {
+            padding: 0.45rem 0.55rem;
+            background: var(--bg);
+            border-radius: 6px;
+            border-left: 3px solid var(--accent-2);
+        }
+
+        .muscle-card-gene.is-risk {
+            border-left-color: #e8722f;
+        }
+
+        .muscle-card-gene.is-empty {
+            border-left-color: var(--border);
+            color: var(--muted);
+        }
+
+        .gene-name {
+            font-weight: 600;
+            color: var(--text);
+        }
+
+        .gene-genotype,
+        .gene-risk {
+            margin-left: 0.35rem;
+            font-size: 0.72rem;
+            padding: 0.05rem 0.35rem;
+            border-radius: 999px;
+            background: var(--accent-3);
+            color: var(--accent-2);
+        }
+
+        .gene-risk {
+            background: rgba(232, 114, 47, 0.16);
+            color: #c0561c;
+        }
+
+        .gene-note {
+            display: block;
+            margin-top: 0.2rem;
+            font-size: 0.78rem;
+            line-height: 1.5;
+            color: var(--muted);
+        }
+
+        .muscle-card-warning {
+            margin: 0.75rem 0 0;
+            padding: 0.5rem 0.6rem;
+            border-radius: 6px;
+            background: rgba(232, 114, 47, 0.12);
+            color: #a94a12;
+            font-size: 0.78rem;
+            line-height: 1.5;
+        }
+
+        /* 图例与状态提示 */
+        .muscle-map-legend {
+            margin-top: 1rem;
+        }
+
+        .muscle-map-legend-bar {
+            height: 8px;
+            border-radius: 999px;
+        }
+
+        .muscle-map-legend-scale {
+            display: flex;
+            justify-content: space-between;
+            margin-top: 0.35rem;
+            font-size: 0.72rem;
+            color: var(--muted-dim);
+        }
+
+        .muscle-map-status {
+            margin-top: 0.75rem;
+            font-size: 0.78rem;
+            color: var(--muted);
+        }
+
+        .muscle-map-status p {
+            margin: 0.2rem 0;
+        }
+
+        /* 图例下面的一行说明：解释风险虚线 + 指向基因档案页。
+           页面上不再有独立的"基因影响"卡片（内容与悬停卡片、基因档案页重复）。 */
+        .muscle-map-legend-note {
+            margin: 0.6rem 0 0;
+            font-size: 0.78rem;
+            color: var(--muted);
+            display: flex;
+            align-items: center;
+            gap: 0.4rem;
+            flex-wrap: wrap;
+        }
+
+        .muscle-map-legend-note .risk-sample {
+            display: inline-block;
+            width: 22px;
+            height: 12px;
+            border: 1.5px dashed #e8722f;
+            border-radius: 3px;
+        }
+
+        .muscle-map-legend-note a {
+            color: var(--accent-ink);
+            text-decoration: none;
+        }
+
+        .muscle-map-legend-note a:hover {
+            text-decoration: underline;
+        }
+
+        @media (max-width: 1024px) {
+            .body-map-stage {
+                grid-template-columns: 1fr;
+            }
+
+            .muscle-map-aside {
+                position: static;
+            }
+        }
+
+        @media (max-width: 768px) {
+            .physique-container {
+                padding: 1rem;
+            }
+
+            .body-map-section {
+                padding: 1rem;
+            }
+        }
+    </style>
+</head>
+<body class="profile-page training-page">
+    <div class="page-shell profile-shell home-shell">
+        <!-- 顶部栏 -->
+        <header class="topbar profile-topbar">
+            <div class="brand-block">
+                <div class="brand-mark sketch-mark">S</div>
+                <div>
+                    <p class="brand-name">sportif</p>
+                    <p class="brand-subtitle">体质画像</p>
+                </div>
+            </div>
+            <div class="header-controls">
+                <div class="language-selector">
+                    <button class="lang-btn" data-lang="en">EN</button>
+                    <button class="lang-btn" data-lang="zh">中</button>
+                </div>
+                <a class="profile-pill" href="my.html">
+                    <span class="avatar">A</span>
+                    <span>User</span>
+                </a>
+            </div>
+        </header>
+
+        <!-- 侧边栏导航 -->
+        <nav class="product-nav product-nav--rail" aria-label="Primary navigation">
+            <!-- 导航由 nav-component.js 自动生成 -->
+        </nav>
+
+        <!-- 主内容区 -->
+        <main class="archive-desk archive-desk--wide">
+            <div class="physique-container">
+                <div class="physique-header">
+                    <h1>体质画像</h1>
+                    <p class="physique-subtitle">基于训练数据的身体素质综合分析</p>
+                </div>
+
+                <!-- 主内容区域 -->
+                <div class="physique-main">
+                    <!-- 左侧：身体地图 -->
+                    <div class="body-map-section">
+                        <div class="body-map-header">
+                            <h2>🗺️ 肌肉地形图</h2>
+                            <div class="view-toggle">
+                                <button class="view-btn active" data-view="front">正面</button>
+                                <button class="view-btn" data-view="back">背面</button>
+                            </div>
+                        </div>
+                        <!-- 图例与风险说明放在图上方：身体很高，放下面会被推到首屏之外 -->
+                        <div id="bodyMapLegend" class="muscle-map-legend" aria-hidden="true"></div>
+                        <p class="muscle-map-legend-note">
+                            <span class="risk-sample" aria-hidden="true"></span>
+                            <span>虚线边框：该部位相关基因有风险提示 ·</span>
+                            <a href="genes.html">查看基因档案</a>
+                        </p>
+                        <div class="body-map-stage">
+                            <div id="bodyMapContainer"></div>
+                            <div class="muscle-map-aside">
+                                <aside id="bodyMapCard" class="muscle-map-card" hidden aria-live="polite"></aside>
+                                <p id="bodyMapHint" class="muscle-map-hint">
+                                    悬停肌肉查看近期负荷与相关基因，点击可固定/取消选中。
+                                </p>
+                            </div>
+                        </div>
+                        <div id="bodyMapStatus" class="muscle-map-status" role="status"></div>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- 脚本 -->
+    <script src="data/genetic-repository.js"></script>
+    <script type="module" src="physique-app.js"></script>
+    <script src="script.js"></script>
+    <script src="nav-component.js"></script>
+</body>
+</html>

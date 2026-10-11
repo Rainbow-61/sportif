@@ -1,0 +1,63 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.pytest_cache/
+*.egg-info/
+.venv/
+venv/
+
+# Database
+*.db
+*.sqlite
+*.sqlite3
+instance/
+
+# Genetic data: encrypted VCF store, panel backups, recovery dumps.
+# Encrypted, but still sensitive and large - never commit it.
+backend/data/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+
+# Environment
+.env
+
+# Temporary files
+*.tmp
+*.bak
+.chrome-flow-*
+.edge-flow-*
+
+# Build
+dist/
+build/
+*.egg
+
+# Node
+node_modules/
+
+# 静态媒体资源（1324 个动作 GIF，122 MB）：不随代码版本化
+frontend/assets/
+
+# Local safety backups（删除文件前的快照）
+.backup-deleted-*/
+
+# Reports (keep only essential docs)
+*_REPORT.md
+*_CHECKLIST.md
+*_STATUS.md
+*_COMPLETION.md
+*_ACCEPTANCE.md
+PHASE*_COMPLETE.md

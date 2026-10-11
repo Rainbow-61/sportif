@@ -1,0 +1,543 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>sportif | 训练计划</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&family=Noto+Serif+SC:wght@400;600&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="styles.css" />
+    <style>
+        /* 计划选择器下拉菜单 */
+        .plan-dropdown {
+            position: absolute;
+            top: calc(100% + 0.5rem);
+            right: 0;
+            min-width: 280px;
+            background: var(--panel);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+            z-index: 100;
+            max-height: 400px;
+            overflow-y: auto;
+        }
+
+        .plan-dropdown-item {
+            padding: 1rem;
+            border-bottom: 1px solid var(--border);
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+
+        .plan-dropdown-item:last-child {
+            border-bottom: none;
+        }
+
+        .plan-dropdown-item:hover {
+            background: var(--accent-dim);
+        }
+
+        .plan-dropdown-item.active {
+            background: var(--accent-dim);
+        }
+
+        .plan-dropdown-item-title {
+            font-weight: 600;
+            margin-bottom: 0.25rem;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .plan-dropdown-item-meta {
+            font-size: 0.875rem;
+            color: var(--muted);
+        }
+
+        .plan-status-badge {
+            display: inline-block;
+            padding: 0.125rem 0.5rem;
+            border-radius: 4px;
+            font-size: 0.75rem;
+            font-weight: 500;
+        }
+
+        .plan-status-badge.active {
+            background: #4CAF50;
+            color: white;
+        }
+
+        .plan-status-badge.completed {
+            background: #e0e0e0;
+            color: #666;
+        }
+
+        .plan-status-badge.paused {
+            background: #fff3cd;
+            color: #856404;
+        }
+
+        .plan-status-badge.cancelled {
+            background: #f8d7da;
+            color: #721c24;
+        }
+
+        .plan-status-badge.pending {
+            background: #2196F3;
+            color: white;
+        }
+
+        .plan-dropdown-item-meta {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .delete-plan-btn {
+            background: none;
+            border: none;
+            cursor: pointer;
+            font-size: 1rem;
+            padding: 0.25rem 0.5rem;
+            opacity: 0.6;
+            transition: opacity 0.2s;
+        }
+
+        .delete-plan-btn:hover {
+            opacity: 1;
+        }
+
+        .switch-plan-btn {
+            background: var(--accent);
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 0.75rem;
+            padding: 0.25rem 0.75rem;
+            transition: all 0.2s;
+        }
+
+        .switch-plan-btn:hover {
+            background: var(--accent-hover);
+            transform: translateY(-1px);
+        }
+
+        /* 模态框样式 */
+        .modal {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1000;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .modal-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.5);
+            backdrop-filter: blur(4px);
+        }
+
+        .modal-content {
+            position: relative;
+            background: var(--panel);
+            border-radius: 12px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.2);
+            max-height: 90vh;
+            overflow-y: auto;
+            width: 90%;
+            max-width: 500px;
+            animation: modalSlideIn 0.3s ease;
+        }
+
+        @keyframes modalSlideIn {
+            from {
+                opacity: 0;
+                transform: translateY(-20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 1.5rem;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .modal-header h2 {
+            margin: 0;
+            font-size: 1.5rem;
+        }
+
+        .modal-close {
+            background: none;
+            border: none;
+            font-size: 2rem;
+            line-height: 1;
+            cursor: pointer;
+            color: var(--muted);
+            padding: 0;
+            width: 2rem;
+            height: 2rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: color 0.2s;
+        }
+
+        .modal-close:hover {
+            color: var(--text);
+        }
+
+        .modal-content form {
+            padding: 1.5rem;
+        }
+
+        .form-group {
+            margin-bottom: 1.5rem;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 0.5rem;
+            font-weight: 500;
+            color: var(--text);
+        }
+
+        .form-group input,
+        .form-group select {
+            width: 100%;
+            padding: 0.75rem;
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            background: var(--paper);
+            font-family: inherit;
+            font-size: 1rem;
+            transition: border-color 0.2s;
+        }
+
+        .form-group input:focus,
+        .form-group select:focus {
+            outline: none;
+            border-color: var(--accent);
+        }
+
+        .modal-actions {
+            display: flex;
+            gap: 0.75rem;
+            justify-content: flex-end;
+            margin-top: 2rem;
+            padding-top: 1.5rem;
+            border-top: 1px solid var(--border);
+        }
+
+        .sketch-btn-secondary {
+            background: transparent;
+            color: var(--text);
+            border: 1px solid var(--border);
+        }
+
+        .sketch-btn-secondary:hover {
+            background: var(--accent-dim);
+            border-color: var(--accent);
+        }
+
+        @media (max-width: 768px) {
+            .archive-desk > div:first-child {
+                flex-direction: column;
+                align-items: flex-start !important;
+                gap: 1rem;
+            }
+
+            .archive-desk > div:first-child > div:last-child {
+                width: 100%;
+            }
+
+            .plan-dropdown {
+                right: auto;
+                left: 0;
+            }
+        }
+    </style>
+</head>
+<body class="profile-page training-page">
+    <div class="splash-screen" id="splashScreen" aria-hidden="true">
+        <div class="splash-screen__inner">
+            <p class="splash-screen__eyebrow">gene-guided athletic insight</p>
+            <h1 class="splash-screen__wordmark" aria-label="sportif">
+                <span class="splash-screen__sport">sport</span><span class="splash-screen__if">if</span>
+            </h1>
+        </div>
+    </div>
+    <div class="lando-grain" aria-hidden="true"></div>
+    <div class="sketch-bg" aria-hidden="true"></div>
+
+    <div class="page-shell profile-shell home-shell">
+        <header class="topbar profile-topbar">
+            <div class="brand-block">
+                <div class="brand-mark sketch-mark">S</div>
+                <div>
+                    <p class="brand-name">sportif</p>
+                    <p class="brand-subtitle" data-i18n="brand_tagline">gene-guided athletic insight</p>
+                </div>
+            </div>
+            <div class="header-controls">
+                <div class="language-selector">
+                    <button class="lang-btn" data-lang="en" title="English">EN</button>
+                    <button class="lang-btn" data-lang="zh" title="中文">中</button>
+                </div>
+                <a class="profile-pill" href="my.html">
+                    <span class="avatar">A</span>
+                    <span>Alex</span>
+                </a>
+            </div>
+        </header>
+
+        <nav class="product-nav product-nav--rail" aria-label="Primary navigation">
+            <a class="product-nav__link" href="index.html"><span data-i18n="nav_today">今日</span></a>
+            <a class="product-nav__link active" href="training-plan.html"><span data-i18n="nav_training">训练</span></a>
+            <a class="product-nav__link" href="exercise-library.html"><span data-i18n="nav_exercises">动作教学库</span></a>
+            <a class="product-nav__link" href="physique.html"><span data-i18n="nav_body">身体画像</span></a>
+            <a class="product-nav__link" href="genes.html"><span data-i18n="nav_genes">基因档案</span></a>
+            <a class="product-nav__link" href="my.html"><span data-i18n="nav_me">我的</span></a>
+        </nav>
+
+        <main class="archive-desk archive-desk--wide">
+            <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 2rem;">
+                <div>
+                    <p class="archive-eyebrow" data-i18n="training_eyebrow">training</p>
+                    <h1 class="archive-title" data-i18n="training_title">我的训练计划</h1>
+                    <p class="archive-desc" data-i18n="training_desc">查看训练日历、跟踪进度、开始今日训练</p>
+                </div>
+                <div style="display: flex; gap: 0.75rem; align-items: center;">
+                    <div class="plan-selector-wrapper" style="position: relative;">
+                        <button id="planSelectorBtn" class="sketch-btn sketch-btn-secondary" style="display: flex; align-items: center; gap: 0.5rem;">
+                            <span id="currentPlanName">选择计划</span>
+                            <span style="font-size: 0.875rem;">▼</span>
+                        </button>
+                        <div id="planDropdown" class="plan-dropdown" style="display: none;"></div>
+                    </div>
+                    <button id="createPlanBtn" class="sketch-btn" style="display: flex; align-items: center; gap: 0.5rem;">
+                        <span style="font-size: 1.25rem; line-height: 1;">+</span>
+                        <span>制定新计划</span>
+                    </button>
+                </div>
+            </div>
+
+            <div class="dashboard-grid" id="statusCards">
+                <div class="panel stat-card reveal">
+                    <p class="eyebrow" data-i18n="current_week">当前周</p>
+                    <h2 class="stat-value" id="currentWeek">-</h2>
+                </div>
+                <div class="panel stat-card reveal reveal-delay-1">
+                    <p class="eyebrow" data-i18n="completed_sessions">已完成</p>
+                    <h2 class="stat-value" id="completedCount">0</h2>
+                </div>
+                <div class="panel stat-card reveal reveal-delay-2">
+                    <p class="eyebrow" data-i18n="total_duration">总时长</p>
+                    <h2 class="stat-value" id="totalDuration">0分钟</h2>
+                </div>
+                <div class="panel stat-card reveal reveal-delay-3">
+                    <p class="eyebrow" data-i18n="plan_progress">计划进度</p>
+                    <h2 class="stat-value" id="planProgress">0%</h2>
+                </div>
+            </div>
+
+
+            <!-- 当前计划为何是这样：基因优化 + 练后反馈微调（统一数据源 /plans/<id>/optimization） -->
+            <div id="planRationaleCard" class="panel reveal" style="display: none; margin: 2rem 0; border-left: 4px solid #667eea;">
+                <div style="display: flex; align-items: flex-start; gap: 1rem;">
+                    <span style="font-size: 2rem;">🧬</span>
+                    <div style="flex: 1;">
+                        <h3 style="margin: 0 0 0.35rem 0; font-size: 1.1rem; color: #667eea;">当前计划为何是这样</h3>
+
+                        <!-- 最后微调：时间 + 原因（基因数据 / 练后反馈） -->
+                        <p id="rationaleFineTune" style="margin: 0 0 1rem 0; color: var(--muted); line-height: 1.6;"></p>
+
+                        <!-- 来源标签 -->
+                        <div id="rationaleOrigins" style="display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 1rem;"></div>
+
+                        <!-- 调整依据（反馈信号） -->
+                        <div id="rationaleSignals" style="display: none; margin-bottom: 1rem; font-size: 0.875rem; color: var(--muted); line-height: 1.7;"></div>
+
+                        <!-- 当前参数 -->
+                        <div style="display: flex; flex-wrap: wrap; gap: 1rem; margin-bottom: 1rem;">
+                            <div style="display: flex; align-items: center; gap: 0.5rem;">
+                                <span style="font-size: 1.25rem;">🏃</span>
+                                <span style="font-size: 0.875rem; color: var(--muted);">有氧</span>
+                                <strong id="aerobicValue" style="color: #4ade80;">—</strong>
+                            </div>
+                            <div style="display: flex; align-items: center; gap: 0.5rem;">
+                                <span style="font-size: 1.25rem;">💪</span>
+                                <span style="font-size: 0.875rem; color: var(--muted);">力量</span>
+                                <strong id="strengthValue" style="color: #f87171;">—</strong>
+                            </div>
+                            <div style="display: flex; align-items: center; gap: 0.5rem;">
+                                <span style="font-size: 1.25rem;">⚡</span>
+                                <span style="font-size: 0.875rem; color: var(--muted);">强度</span>
+                                <strong id="intensityValue" style="color: var(--text);">—</strong>
+                            </div>
+                            <div style="display: flex; align-items: center; gap: 0.5rem;">
+                                <span style="font-size: 1.25rem;">📊</span>
+                                <span style="font-size: 0.875rem; color: var(--muted);">训练量</span>
+                                <strong id="volumeValue" style="color: var(--text);">—</strong>
+                            </div>
+                            <div style="display: flex; align-items: center; gap: 0.5rem;">
+                                <span style="font-size: 1.25rem;">🛌</span>
+                                <span style="font-size: 0.875rem; color: var(--muted);">休息</span>
+                                <strong id="restDaysValue" style="color: var(--text);">—</strong>
+                            </div>
+                        </div>
+
+                        <!-- 本次微调的前后变化 -->
+                        <div id="rationaleChanges" style="display: none; margin-bottom: 1rem; font-size: 0.9rem; line-height: 1.8;"></div>
+
+                        <!-- 安全提示（暂停 / 就医 / 训练限制 / 恢复手段） -->
+                        <div id="geneticAlerts" style="display: none; margin-bottom: 1rem;"></div>
+
+                        <!-- 命中的规则摘要（完整依据见基因页） -->
+                        <div id="geneticDetails" style="display: none; margin-bottom: 1rem; font-size: 0.875rem; color: var(--muted); line-height: 1.7;"></div>
+
+                        <!-- 可追溯行 -->
+                        <div id="geneticMeta" style="margin-bottom: 1rem; font-size: 0.75rem; color: var(--muted); opacity: 0.75;"></div>
+
+                        <div style="display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; margin-bottom: 0.75rem;">
+                            <button id="applyAdjustmentBtn" type="button" class="btn-primary" style="font-size: 0.9rem;">
+                                根据本周反馈调整计划
+                            </button>
+                            <span id="feedbackAdjustmentStatus" style="font-size: 0.8rem; color: var(--muted);"></span>
+                        </div>
+
+                        <a id="rationaleScienceLink" href="genes.html#training-advice" style="display: inline-flex; align-items: center; gap: 0.5rem; color: #667eea; text-decoration: none; font-size: 0.9rem; font-weight: 500;">
+                            <span>查看完整优化原因与科学依据</span>
+                            <span>→</span>
+                        </a>
+                    </div>
+                </div>
+            </div>
+
+
+            <div class="mode-toggle" role="group" aria-label="Training views" style="margin: 2rem 0;">
+                <button class="mode-btn active" type="button" data-tab="calendar" data-i18n="tab_calendar">日历视图</button>
+                <button class="mode-btn" type="button" data-tab="progress" data-i18n="tab_progress">训练进度</button>
+                <button class="mode-btn" type="button" data-tab="details" data-i18n="tab_details">详细安排</button>
+            </div>
+
+            <div class="training-content">
+                <div class="tab-panel active panel reveal" id="calendarView">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem;">
+                        <button class="sketch-btn" id="prevMonth" style="padding: 0.5rem 1rem;">&larr;</button>
+                        <div style="display: flex; align-items: center; gap: 0.5rem;">
+                            <select id="yearSelector" class="year-month-selector" title="选择年份"></select>
+                            <select id="monthSelector" class="year-month-selector" title="选择月份"></select>
+                        </div>
+                        <button class="sketch-btn" id="nextMonth" style="padding: 0.5rem 1rem;">&rarr;</button>
+                    </div>
+                    <div id="calendarGrid" style="display: grid; grid-template-columns: repeat(7, 1fr); gap: 0.5rem;"></div>
+                </div>
+
+                <div class="tab-panel panel reveal" id="progressView" style="display: none;">
+                    <h3 data-i18n="progress_summary">进度总览</h3>
+                    <div style="margin: 1.5rem 0;">
+                        <div style="width: 100%; height: 8px; background: var(--border); border-radius: 4px; overflow: hidden;">
+                            <div id="progressFill" style="height: 100%; background: var(--accent); width: 0%; transition: width 0.3s;"></div>
+                        </div>
+                        <p id="progressText" style="margin-top: 0.5rem; color: var(--muted);">0 / 0</p>
+                    </div>
+                    <div id="progressList"></div>
+                </div>
+
+                <div class="tab-panel panel reveal" id="detailsView" style="display: none;">
+                    <div style="margin-bottom: 1.5rem;">
+                        <label for="sessionSelector" style="display: block; margin-bottom: 0.5rem; font-weight: 500;">选择训练</label>
+                        <select id="sessionSelector" style="width: 100%; padding: 0.75rem; border: 1px solid var(--border); border-radius: 4px; background: var(--paper); font-family: inherit;">
+                            <option value="">选择训练...</option>
+                        </select>
+                    </div>
+                    <div id="sessionDetail">
+                        <p style="color: var(--muted);">请从下拉菜单选择一个训练查看详情</p>
+                    </div>
+                </div>
+            </div>
+
+            <div id="emptyState" class="panel" style="display: none; text-align: center; padding: 3rem 2rem;">
+                <div style="font-size: 3rem; margin-bottom: 1rem;">📋</div>
+                <h2>还没有训练计划</h2>
+                <p style="color: var(--muted); margin: 1rem 0 2rem;">创建您的第一个训练计划，开始智能训练之旅</p>
+                <button id="emptyStateCreateBtn" class="sketch-btn" style="padding: 1rem 2rem; font-size: 1.125rem;">创建我的第一个计划</button>
+            </div>
+
+            <!-- 创建计划模态框 -->
+            <div id="createPlanModal" class="modal" style="display: none;">
+                <div class="modal-overlay"></div>
+                <div class="modal-content" style="max-width: 500px;">
+                    <div class="modal-header">
+                        <h2>制定新训练计划</h2>
+                        <button class="modal-close" id="closeModalBtn">&times;</button>
+                    </div>
+                    <form id="createPlanForm">
+                        <div class="form-group">
+                            <label for="planGoal">训练目标 *</label>
+                            <select id="planGoal" required>
+                                <option value="">请选择</option>
+                                <option value="增肌">增肌 - 增加肌肉质量</option>
+                                <option value="减脂">减脂 - 降低体脂率</option>
+                                <option value="力量">力量 - 提升最大力量</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="planDuration">计划周期（周）*</label>
+                            <input type="number" id="planDuration" min="4" max="52" value="12" required>
+                            <small style="color: var(--muted); font-size: 0.875rem;">建议：8-16周</small>
+                        </div>
+                        <div class="form-group">
+                            <label for="planDays">每周训练天数 *</label>
+                            <select id="planDays" required>
+                                <option value="2">2天/周 - 适合初学者</option>
+                                <option value="3" selected>3天/周 - 推荐</option>
+                                <option value="4">4天/周 - 进阶</option>
+                                <option value="5">5天/周 - 高级</option>
+                                <option value="6">6天/周 - 专业</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="planLevel">健身水平 *</label>
+                            <select id="planLevel" required>
+                                <option value="初级">初级 - 训练经验 < 6个月</option>
+                                <option value="中级" selected>中级 - 训练经验 6个月-2年</option>
+                                <option value="高级">高级 - 训练经验 > 2年</option>
+                            </select>
+                        </div>
+                        <div class="modal-actions">
+                            <button type="button" class="sketch-btn sketch-btn-secondary" id="cancelModalBtn">取消</button>
+                            <button type="submit" class="sketch-btn" id="submitPlanBtn">创建计划</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script src="script.js"></script>
+    <script src="data/storage.js"></script>
+    <script src="data/models.js"></script>
+    <script src="data/api-client.js"></script>
+    <script src="data/plan-repository.js"></script>
+    <script src="training-plan-app.js"></script>
+</body>
+</html>

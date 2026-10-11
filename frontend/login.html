@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title data-i18n="title_login">sportif | 登录</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body class="login-page">
+  <div class="lando-grain"></div>
+
+  <div class="login-shell">
+    <div class="login-card">
+      <div class="brand-block login-brand">
+        <div class="brand-mark sketch-mark">S</div>
+        <div>
+          <p class="brand-name">sportif</p>
+          <p class="brand-subtitle" data-i18n="login_subtitle">个性化训练系统</p>
+        </div>
+      </div>
+
+      <div class="language-selector" style="margin: 1.5rem 0;">
+        <button class="lang-btn" data-lang="en">EN</button>
+        <button class="lang-btn" data-lang="zh">中</button>
+      </div>
+
+      <form id="loginForm" class="login-form">
+        <div class="form-group">
+          <label for="email" data-i18n="login_email">邮箱</label>
+          <input
+            type="email"
+            id="email"
+            name="email"
+            required
+            autocomplete="email"
+            class="sketch-input"
+          >
+        </div>
+
+        <div class="form-group">
+          <label for="password" data-i18n="login_password">密码</label>
+          <input
+            type="password"
+            id="password"
+            name="password"
+            required
+            autocomplete="current-password"
+            class="sketch-input"
+          >
+        </div>
+
+        <div id="errorMessage" class="error-message" style="display: none;"></div>
+
+        <button type="submit" class="sketch-btn sketch-btn--primary" id="loginBtn">
+          <span data-i18n="login_submit">登录</span>
+        </button>
+      </form>
+
+      <div class="login-footer">
+        <p>
+          <span data-i18n="login_no_account">还没有账号？</span>
+          <a href="register.html" data-i18n="login_register">注册新账号</a>
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <script src="script.js"></script>
+  <script src="data/api-client.js"></script>
+  <script>
+    (function() {
+      'use strict';
+
+      const form = document.getElementById('loginForm');
+      const loginBtn = document.getElementById('loginBtn');
+      const errorMessage = document.getElementById('errorMessage');
+
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+
+        const email = document.getElementById('email').value;
+        const password = document.getElementById('password').value;
+
+        // 禁用按钮
+        loginBtn.disabled = true;
+        loginBtn.querySelector('span').textContent = window.t('login_loading');
+        errorMessage.style.display = 'none';
+
+        try {
+          await window.apiClient.login(email, password);
+
+          // 登录成功，跳转到首页
+          window.location.href = 'index.html';
+        } catch (error) {
+          // 显示错误
+          errorMessage.textContent = window.t('login_error');
+          errorMessage.style.display = 'block';
+
+          // 恢复按钮
+          loginBtn.disabled = false;
+          loginBtn.querySelector('span').textContent = window.t('login_submit');
+        }
+      });
+    })();
+  </script>
+</body>
+</html>

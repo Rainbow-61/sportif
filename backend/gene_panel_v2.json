@@ -1,0 +1,1190 @@
+{
+  "panel_name": "Sportif 运动基因面板 v2.0",
+  "version": "2.0.0",
+  "last_updated": "2026-10-03",
+  "description": "扩展的运动表现、恢复能力、损伤风险、代谢相关基因位点（25个SNP）",
+  "total_snps": 25,
+  "snps": [
+    {
+      "rsid": "rs4148941",
+      "gene": "CHST3",
+      "chromosome": "unknown",
+      "position_grch37": 0,
+      "position_grch38": 0,
+      "ref_allele": "C",
+      "alt_allele": "A",
+      "phenotype": "腰椎间盘突出",
+      "category": "injury_risk",
+      "description": "与腰椎间盘突出易发相关",
+      "genotype_effects": {
+        "CC": {
+          "phenotype": "腰椎间盘突出风险无额外升高",
+          "training_impact": "常规核心稳定与腰背肌训练，保持动作规范",
+          "recommendations": [
+            "常规核心稳定与腰背肌训练，保持动作规范"
+          ]
+        },
+        "AA": {
+          "phenotype": "腰椎间盘突出易发",
+          "training_impact": "优先核心稳定（腹横肌、多裂肌）训练；减少大重量轴向负荷（深蹲、硬拉）与久坐，负荷循序渐进",
+          "recommendations": [
+            "优先核心稳定（腹横肌、多裂肌）训练；减少大重量轴向负荷（深蹲、硬拉）与久坐，负荷循序渐进"
+          ]
+        },
+        "AC": {
+          "phenotype": "腰椎间盘突出风险无额外升高与腰椎间盘突出易发中间状态",
+          "training_impact": "混合特征：常规核心稳定与腰背肌训练，保持动作规范...与优先核心稳定（腹横肌、多裂肌）训练；减少大重量轴向负荷（深蹲...",
+          "recommendations": [
+            "常规核心稳定与腰背肌训练，保持动作规范...",
+            "优先核心稳定（腹横肌、多裂肌）训练；减少大重量轴向负荷（深蹲、硬拉）与久坐，负荷循序渐进..."
+          ]
+        }
+      },
+      "evidence_strength": "中等",
+      "population_frequency_east_asian": {},
+      "references": [
+        "PMID: 24216480"
+      ],
+      "injury_alert": true,
+      "ref_allele_raw": "C",
+      "alt_allele_raw": "A",
+      "alt_requires_homozygous": false,
+      "evidence_note": ""
+    },
+    {
+      "rsid": "rs143383",
+      "gene": "GDF5",
+      "chromosome": "unknown",
+      "position_grch37": 0,
+      "position_grch38": 0,
+      "ref_allele": "C",
+      "alt_allele": "T",
+      "phenotype": "膝关节骨关节炎（半月板）",
+      "category": "injury_risk",
+      "description": "与膝关节骨关节炎易发相关",
+      "genotype_effects": {
+        "CC": {
+          "phenotype": "膝关节骨关节炎风险无额外升高",
+          "training_impact": "常规力量与有氧训练，注意膝关节热身",
+          "recommendations": [
+            "常规力量与有氧训练，注意膝关节热身"
+          ]
+        },
+        "TT": {
+          "phenotype": "膝关节骨关节炎易发",
+          "training_impact": "控制膝关节冲击负荷，多选游泳、骑行等低冲击有氧；强化股四头肌与臀肌，控制体重",
+          "recommendations": [
+            "控制膝关节冲击负荷，多选游泳、骑行等低冲击有氧；强化股四头肌与臀肌，控制体重"
+          ]
+        },
+        "CT": {
+          "phenotype": "膝关节骨关节炎风险无额外升高与膝关节骨关节炎易发中间状态",
+          "training_impact": "混合特征：常规力量与有氧训练，注意膝关节热身...与控制膝关节冲击负荷，多选游泳、骑行等低冲击有氧；强化股四头肌...",
+          "recommendations": [
+            "常规力量与有氧训练，注意膝关节热身...",
+            "控制膝关节冲击负荷，多选游泳、骑行等低冲击有氧；强化股四头肌与臀肌，控制体重..."
+          ]
+        }
+      },
+      "evidence_strength": "中等",
+      "population_frequency_east_asian": {},
+      "references": [
+        "PMID: 24861163"
+      ],
+      "injury_alert": true,
+      "ref_allele_raw": "C",
+      "alt_allele_raw": "T",
+      "alt_requires_homozygous": false,
+      "evidence_note": ""
+    },
+    {
+      "rsid": "rs970547",
+      "gene": "COL12A1",
+      "chromosome": "unknown",
+      "position_grch37": 0,
+      "position_grch38": 0,
+      "ref_allele": "G",
+      "alt_allele": "A",
+      "phenotype": "前交叉韧带损伤（半月板）",
+      "category": "injury_risk",
+      "description": "与前交叉韧带（ACL）损伤易发相关，不同荟萃分析结论不一致",
+      "genotype_effects": {
+        "GG": {
+          "phenotype": "ACL损伤风险无额外升高",
+          "training_impact": "常规力量训练，保持规范的落地与变向技术",
+          "recommendations": [
+            "常规力量训练，保持规范的落地与变向技术"
+          ]
+        },
+        "AA": {
+          "phenotype": "ACL损伤易发（AA基因型）",
+          "training_impact": "强化腘绳肌、臀肌力量与落地/变向神经肌肉控制训练；避免疲劳状态下反复急停变向",
+          "recommendations": [
+            "强化腘绳肌、臀肌力量与落地/变向神经肌肉控制训练；避免疲劳状态下反复急停变向"
+          ]
+        },
+        "AG": {
+          "phenotype": "ACL损伤风险无额外升高",
+          "interpretation": null,
+          "training_impact": "常规力量训练，保持规范的落地与变向技术",
+          "recommendations": [
+            "常规力量训练，保持规范的落地与变向技术"
+          ],
+          "effect_applies": false,
+          "carrier": true,
+          "note": "杂合携带，不表现 A 等位基因影响：COL12A1 的该影响仅在 AA 纯合时出现（Hom）"
+        }
+      },
+      "evidence_strength": "中等",
+      "population_frequency_east_asian": {},
+      "references": [
+        "PMID: 42076899",
+        "PMID: 32239963"
+      ],
+      "injury_alert": true,
+      "ref_allele_raw": "G",
+      "alt_allele_raw": "A(Hom)",
+      "alt_requires_homozygous": true,
+      "evidence_note": ""
+    },
+    {
+      "rsid": "rs679620",
+      "gene": "MMP3",
+      "chromosome": "unknown",
+      "position_grch37": 0,
+      "position_grch38": 0,
+      "ref_allele": "C",
+      "alt_allele": "T",
+      "phenotype": "软组织损伤（肌腱/韧带）",
+      "category": "injury_risk",
+      "description": "与肌腱/韧带损伤风险相关，不同研究的风险等位基因方向不一致",
+      "genotype_effects": {
+        "CC": {
+          "phenotype": "软组织损伤风险无额外升高",
+          "training_impact": "常规训练，充分热身",
+          "recommendations": [
+            "常规训练，充分热身"
+          ]
+        },
+        "TT": {
+          "phenotype": "韧带损伤风险较高（TT基因型）",
+          "training_impact": "延长热身与恢复时间，训练量与强度渐进增加，加强离心力量与肌腱适应性训练",
+          "recommendations": [
+            "延长热身与恢复时间，训练量与强度渐进增加，加强离心力量与肌腱适应性训练"
+          ]
+        },
+        "CT": {
+          "phenotype": "软组织损伤风险无额外升高",
+          "interpretation": null,
+          "training_impact": "常规训练，充分热身",
+          "recommendations": [
+            "常规训练，充分热身"
+          ],
+          "effect_applies": false,
+          "carrier": true,
+          "note": "杂合携带，不表现 T 等位基因影响：MMP3 的该影响仅在 TT 纯合时出现（Hom）"
+        }
+      },
+      "evidence_strength": "中等",
+      "population_frequency_east_asian": {},
+      "references": [
+        "J Sci Med Sport 2025;28(9)（无PMID）"
+      ],
+      "injury_alert": true,
+      "ref_allele_raw": "C",
+      "alt_allele_raw": "T(Hom)",
+      "alt_requires_homozygous": true,
+      "evidence_note": "来源标注：万因（所属体系/人群频率来源；总表未提供对应文献）",
+      "source_label": "万因"
+    },
+    {
+      "rsid": "rs227425",
+      "gene": "SMOC1",
+      "chromosome": "unknown",
+      "position_grch37": 0,
+      "position_grch38": 0,
+      "ref_allele": "T",
+      "alt_allele": "G",
+      "phenotype": "骨密度（骨质疏松）",
+      "category": "injury_risk",
+      "description": "全基因组显著的骨密度位点（14q24.2），G等位基因倾向降低骨密度",
+      "genotype_effects": {
+        "TT": {
+          "phenotype": "骨密度相对较高",
+          "training_impact": "常规负重与抗阻训练",
+          "recommendations": [
+            "常规负重与抗阻训练"
+          ]
+        },
+        "GG": {
+          "phenotype": "骨密度降低倾向，骨质疏松易发",
+          "training_impact": "增加负重与抗阻、冲击类训练（深蹲、跳绳等）促进骨量；保证钙与维生素D摄入，定期检测骨密度",
+          "recommendations": [
+            "增加负重与抗阻、冲击类训练（深蹲、跳绳等）促进骨量；保证钙与维生素D摄入，定期检测骨密度"
+          ]
+        },
+        "GT": {
+          "phenotype": "骨密度相对较高与骨密度降低倾向，骨质疏松易发中间状态",
+          "training_impact": "混合特征：常规负重与抗阻训练...与增加负重与抗阻、冲击类训练（深蹲、跳绳等）促进骨量；保证钙与...",
+          "recommendations": [
+            "常规负重与抗阻训练...",
+            "增加负重与抗阻、冲击类训练（深蹲、跳绳等）促进骨量；保证钙与维生素D摄入，定期检测骨密度..."
+          ]
+        }
+      },
+      "evidence_strength": "中等",
+      "population_frequency_east_asian": {},
+      "references": [
+        "PMID: 24249740"
+      ],
+      "injury_alert": true,
+      "ref_allele_raw": "T",
+      "alt_allele_raw": "G",
+      "alt_requires_homozygous": false,
+      "evidence_note": ""
+    },
+    {
+      "rsid": "rs1815739",
+      "gene": "ACTN3",
+      "chromosome": "unknown",
+      "position_grch37": 0,
+      "position_grch38": 0,
+      "ref_allele": "C",
+      "alt_allele": "T",
+      "phenotype": "快肌纤维",
+      "category": "power",
+      "description": "R577X变异，影响爆发力",
+      "genotype_effects": {
+        "CC": {
+          "phenotype": "快肌纤维完整，爆发力优势",
+          "training_impact": "适合高强度间歇、举重、短跑",
+          "recommendations": [
+            "适合高强度间歇、举重、短跑"
+          ]
+        },
+        "TT": {
+          "phenotype": "快肌纤维缺失，耐力优势",
+          "training_impact": "适合长跑、马拉松、耐力训练",
+          "recommendations": [
+            "适合长跑、马拉松、耐力训练"
+          ]
+        },
+        "CT": {
+          "phenotype": "快肌纤维完整，爆发力优势",
+          "interpretation": null,
+          "training_impact": "适合高强度间歇、举重、短跑",
+          "recommendations": [
+            "适合高强度间歇、举重、短跑"
+          ],
+          "effect_applies": false,
+          "carrier": true,
+          "note": "杂合携带，不表现 T 等位基因影响：ACTN3 的该影响仅在 TT 纯合时出现（Hom）"
+        }
+      },
+      "evidence_strength": "中等",
+      "population_frequency_east_asian": {},
+      "references": [
+        "PMID: 23358679"
+      ],
+      "ref_allele_raw": "C",
+      "alt_allele_raw": "T(Hom)",
+      "alt_requires_homozygous": true,
+      "evidence_note": ""
+    },
+    {
+      "rsid": "rs17602729",
+      "gene": "AMPD1",
+      "chromosome": "unknown",
+      "position_grch37": 0,
+      "position_grch38": 0,
+      "ref_allele": "C",
+      "alt_allele": "T",
+      "phenotype": "耐力/力量运动员状态",
+      "category": "endurance",
+      "description": "c.34C>T（Q12X），T为无义变异，导致AMPD1缺乏",
+      "genotype_effects": {
+        "CC": {
+          "phenotype": "AMPD1酶活性正常；在精英耐力、力量运动员中占比更高",
+          "training_impact": "耐力与力量训练均可，按个人目标均衡安排",
+          "recommendations": [
+            "耐力与力量训练均可，按个人目标均衡安排"
+          ]
+        },
+        "TT": {
+          "phenotype": "AMPD1酶活性降低或缺乏，成为精英耐力/力量运动员的概率较低；对最大摄氧量无明确影响",
+          "training_impact": "训练量与强度循序渐进，关注运动后异常疲劳或肌肉疼痛并保证恢复，必要时就医评估",
+          "recommendations": [
+            "训练量与强度循序渐进，关注运动后异常疲劳或肌肉疼痛并保证恢复，必要时就医评估"
+          ]
+        },
+        "CT": {
+          "phenotype": "AMPD1酶活性正常；在精英耐力、力量运动员中占比更高",
+          "interpretation": null,
+          "training_impact": "耐力与力量训练均可，按个人目标均衡安排",
+          "recommendations": [
+            "耐力与力量训练均可，按个人目标均衡安排"
+          ],
+          "effect_applies": false,
+          "carrier": true,
+          "note": "杂合携带，不表现 T 等位基因影响：AMPD1 的该影响仅在 TT 纯合时出现（Hom）"
+        }
+      },
+      "evidence_strength": "中等",
+      "population_frequency_east_asian": {},
+      "references": [
+        "PMID: 40332645"
+      ],
+      "ref_allele_raw": "C",
+      "alt_allele_raw": "T(Hom)",
+      "alt_requires_homozygous": true,
+      "evidence_note": ""
+    },
+    {
+      "rsid": "rs1208",
+      "gene": "NAT2",
+      "chromosome": "unknown",
+      "position_grch37": 0,
+      "position_grch38": 0,
+      "ref_allele": "G",
+      "alt_allele": "A",
+      "phenotype": "无氧效率",
+      "category": "power",
+      "description": "与无氧效率较高相关",
+      "genotype_effects": {
+        "GG": {
+          "phenotype": "无氧效率处于常规水平",
+          "training_impact": "有氧、力量与高强度训练均衡安排",
+          "recommendations": [
+            "有氧、力量与高强度训练均衡安排"
+          ]
+        },
+        "AA": {
+          "phenotype": "无氧效率高",
+          "training_impact": "可侧重短时高强度训练（冲刺、HIIT、力量训练），并配合充分恢复",
+          "recommendations": [
+            "可侧重短时高强度训练（冲刺、HIIT、力量训练），并配合充分恢复"
+          ]
+        },
+        "AG": {
+          "phenotype": "无氧效率处于常规水平与无氧效率高中间状态",
+          "training_impact": "混合特征：有氧、力量与高强度训练均衡安排...与可侧重短时高强度训练（冲刺、HIIT、力量训练），并配合充分...",
+          "recommendations": [
+            "有氧、力量与高强度训练均衡安排...",
+            "可侧重短时高强度训练（冲刺、HIIT、力量训练），并配合充分恢复..."
+          ]
+        }
+      },
+      "evidence_strength": "中等",
+      "population_frequency_east_asian": {},
+      "references": [],
+      "ref_allele_raw": "G",
+      "alt_allele_raw": "A",
+      "alt_requires_homozygous": false,
+      "evidence_note": "来源标注：万因（所属体系/人群频率来源；总表未提供对应文献）",
+      "source_label": "万因"
+    },
+    {
+      "rsid": "rs2010963",
+      "gene": "VEGFA",
+      "chromosome": "unknown",
+      "position_grch37": 0,
+      "position_grch38": 0,
+      "ref_allele": "G",
+      "alt_allele": "C",
+      "phenotype": "有氧耐力（血管生成）",
+      "category": "endurance",
+      "description": "-634G>C，C等位基因与耐力表现相关",
+      "genotype_effects": {
+        "GG": {
+          "phenotype": "GG：对抗阻训练的适应优于耐力训练",
+          "training_impact": "可侧重抗阻力量训练，同时保持基础有氧",
+          "recommendations": [
+            "可侧重抗阻力量训练，同时保持基础有氧"
+          ]
+        },
+        "CC": {
+          "phenotype": "C等位基因：与精英耐力运动员状态、较高最大摄氧量和最大功率相关；CC基因型在系统综述中与ACL断裂风险较高相关",
+          "training_impact": "对有氧耐力训练反应潜力较好，可增加有氧与间歇训练；注意落地与变向控制以保护膝关节",
+          "recommendations": [
+            "对有氧耐力训练反应潜力较好，可增加有氧与间歇训练；注意落地与变向控制以保护膝关节"
+          ]
+        },
+        "CG": {
+          "phenotype": "GG：对抗阻训练的适应优于耐力训练与C等位基因：与精英耐力运动员状态、较高最大摄氧量和最大功率相关；CC基因型在系统综述中与ACL断裂风险较高相关中间状态",
+          "training_impact": "混合特征：可侧重抗阻力量训练，同时保持基础有氧...与对有氧耐力训练反应潜力较好，可增加有氧与间歇训练；注意落地与...",
+          "recommendations": [
+            "可侧重抗阻力量训练，同时保持基础有氧...",
+            "对有氧耐力训练反应潜力较好，可增加有氧与间歇训练；注意落地与变向控制以保护膝关节..."
+          ]
+        }
+      },
+      "evidence_strength": "中等",
+      "population_frequency_east_asian": {},
+      "references": [
+        "PMID: 36326960"
+      ],
+      "ref_allele_raw": "G",
+      "alt_allele_raw": "C",
+      "alt_requires_homozygous": false,
+      "evidence_note": "来源标注：万因（所属体系/人群频率来源；总表未提供对应文献）",
+      "source_label": "万因"
+    },
+    {
+      "rsid": "rs10887741",
+      "gene": "PAPSS2",
+      "chromosome": "unknown",
+      "position_grch37": 0,
+      "position_grch38": 0,
+      "ref_allele": "C",
+      "alt_allele": "T",
+      "phenotype": "运动积极性（业余运动参与）",
+      "category": "motivation",
+      "description": "与成年人业余时间运动参与相关（GWAS，未达全基因组显著）",
+      "genotype_effects": {
+        "CC": {
+          "phenotype": "运动参与倾向处于常规水平",
+          "training_impact": "借助计划打卡、运动搭档等外部激励建立运动习惯",
+          "recommendations": [
+            "借助计划打卡、运动搭档等外部激励建立运动习惯"
+          ]
+        },
+        "TT": {
+          "phenotype": "T等位基因：与更高的业余运动参与相关（方向取自GWAS Catalog，需核对原文）",
+          "training_impact": "运动参与倾向可能更高，仍需合理安排恢复，避免过度训练",
+          "recommendations": [
+            "运动参与倾向可能更高，仍需合理安排恢复，避免过度训练"
+          ]
+        },
+        "CT": {
+          "phenotype": "运动参与倾向处于常规水平与T等位基因：与更高的业余运动参与相关（方向取自GWAS Catalog，需核对原文）中间状态",
+          "training_impact": "混合特征：借助计划打卡、运动搭档等外部激励建立运动习惯...与运动参与倾向可能更高，仍需合理安排恢复，避免过度训练...",
+          "recommendations": [
+            "借助计划打卡、运动搭档等外部激励建立运动习惯...",
+            "运动参与倾向可能更高，仍需合理安排恢复，避免过度训练..."
+          ]
+        }
+      },
+      "evidence_strength": "强",
+      "population_frequency_east_asian": {},
+      "references": [
+        "PMID: 19727025"
+      ],
+      "ref_allele_raw": "C",
+      "alt_allele_raw": "T",
+      "alt_requires_homozygous": false,
+      "evidence_note": "来源标注：万因（所属体系/人群频率来源；总表未提供对应文献）",
+      "source_label": "万因"
+    },
+    {
+      "rsid": "rs2016520",
+      "gene": "PPARD",
+      "chromosome": "unknown",
+      "position_grch37": 0,
+      "position_grch38": 0,
+      "ref_allele": "T",
+      "alt_allele": "C",
+      "phenotype": "耐力运动员状态",
+      "category": "endurance",
+      "description": "T294C，C等位基因与精英耐力运动员状态相关，研究结果不一致",
+      "genotype_effects": {
+        "TT": {
+          "phenotype": "无明确耐力优势",
+          "training_impact": "有氧与力量均衡安排",
+          "recommendations": [
+            "有氧与力量均衡安排"
+          ]
+        },
+        "CC": {
+          "phenotype": "C等位基因（尤其CC合并PPARGC1A Gly/Gly）在精英耐力运动员中更常见",
+          "training_impact": "可适当提高耐力训练比重",
+          "recommendations": [
+            "可适当提高耐力训练比重"
+          ]
+        },
+        "CT": {
+          "phenotype": "无明确耐力优势与C等位基因（尤其CC合并PPARGC1A Gly/Gly）在精英耐力运动员中更常见中间状态",
+          "training_impact": "混合特征：有氧与力量均衡安排...与可适当提高耐力训练比重...",
+          "recommendations": [
+            "有氧与力量均衡安排...",
+            "可适当提高耐力训练比重..."
+          ]
+        }
+      },
+      "evidence_strength": "较弱",
+      "population_frequency_east_asian": {},
+      "references": [
+        "PMID: 19666693"
+      ],
+      "ref_allele_raw": "T",
+      "alt_allele_raw": "C",
+      "alt_requires_homozygous": false,
+      "evidence_note": "来源标注：万因（所属体系/人群频率来源；总表未提供对应文献）",
+      "source_label": "万因"
+    },
+    {
+      "rsid": "rs11549465",
+      "gene": "HIF1A",
+      "chromosome": "unknown",
+      "position_grch37": 0,
+      "position_grch38": 0,
+      "ref_allele": "C",
+      "alt_allele": "T",
+      "phenotype": "力量/爆发力运动员状态",
+      "category": "power",
+      "description": "P582S，T（Ser）等位基因在力量/爆发力型运动员中更常见",
+      "genotype_effects": {
+        "CC": {
+          "phenotype": "无明确力量/爆发力项目倾向",
+          "training_impact": "力量与耐力训练均衡安排",
+          "recommendations": [
+            "力量与耐力训练均衡安排"
+          ]
+        },
+        "TT": {
+          "phenotype": "T（Ser）等位基因：力量、爆发力型运动员中频率较高",
+          "training_impact": "可适当增加力量与爆发力训练的比重",
+          "recommendations": [
+            "可适当增加力量与爆发力训练的比重"
+          ]
+        },
+        "CT": {
+          "phenotype": "无明确力量/爆发力项目倾向与T（Ser）等位基因：力量、爆发力型运动员中频率较高中间状态",
+          "training_impact": "混合特征：力量与耐力训练均衡安排...与可适当增加力量与爆发力训练的比重...",
+          "recommendations": [
+            "力量与耐力训练均衡安排...",
+            "可适当增加力量与爆发力训练的比重..."
+          ]
+        }
+      },
+      "evidence_strength": "中等",
+      "population_frequency_east_asian": {},
+      "references": [
+        "PMID: 38053960"
+      ],
+      "ref_allele_raw": "C",
+      "alt_allele_raw": "T",
+      "alt_requires_homozygous": false,
+      "evidence_note": "来源标注：万因（所属体系/人群频率来源；总表未提供对应文献）",
+      "source_label": "万因"
+    },
+    {
+      "rsid": "rs1052373",
+      "gene": "MYBPC3",
+      "chromosome": "unknown",
+      "position_grch37": 0,
+      "position_grch38": 0,
+      "ref_allele": "A",
+      "alt_allele": "G",
+      "phenotype": "耐力运动员状态/最大摄氧量",
+      "category": "endurance",
+      "description": "GG基因型与耐力运动员状态相关（OR约2.2）",
+      "genotype_effects": {
+        "AA": {
+          "phenotype": "最大摄氧量处于常规水平",
+          "training_impact": "有氧与力量均衡安排",
+          "recommendations": [
+            "有氧与力量均衡安排"
+          ]
+        },
+        "GG": {
+          "phenotype": "GG：耐力运动员状态相关，俄罗斯运动员中最大摄氧量更高",
+          "training_impact": "可安排更多最大摄氧量间歇与有氧能力训练以发挥优势",
+          "recommendations": [
+            "可安排更多最大摄氧量间歇与有氧能力训练以发挥优势"
+          ]
+        },
+        "AG": {
+          "phenotype": "最大摄氧量处于常规水平",
+          "interpretation": null,
+          "training_impact": "有氧与力量均衡安排",
+          "recommendations": [
+            "有氧与力量均衡安排"
+          ],
+          "effect_applies": false,
+          "carrier": true,
+          "note": "杂合携带，不表现 G 等位基因影响：MYBPC3 的该影响仅在 GG 纯合时出现（Hom）"
+        }
+      },
+      "evidence_strength": "中等",
+      "population_frequency_east_asian": {},
+      "references": [
+        "PMID: 32612638"
+      ],
+      "ref_allele_raw": "A",
+      "alt_allele_raw": "G(Hom)",
+      "alt_requires_homozygous": true,
+      "evidence_note": ""
+    },
+    {
+      "rsid": "c.427T>C",
+      "gene": "LMNA",
+      "chromosome": "unknown",
+      "position_grch37": 0,
+      "position_grch38": 0,
+      "ref_allele": "T",
+      "alt_allele": "C",
+      "phenotype": "猝死风险（扩张型心肌病）",
+      "category": "cardiac_risk",
+      "description": "c.427T>C（p.Ser143Pro），见于扩张型心肌病家系；LMNA相关心肌病猝死风险高",
+      "genotype_effects": {
+        "TT": {
+          "phenotype": "无该变异相关的已知心脏风险",
+          "training_impact": "常规训练，按常规定期体检",
+          "recommendations": [
+            "常规训练，按常规定期体检"
+          ]
+        },
+        "CC": {
+          "phenotype": "扩张型心肌病风险，与猝死风险相关",
+          "training_impact": "请先经心脏专科评估；未获评估前避免自行进行高强度或竞技类训练，出现胸闷、心悸、晕厥立即停止并就医",
+          "recommendations": [
+            "请先经心脏专科评估；未获评估前避免自行进行高强度或竞技类训练，出现胸闷、心悸、晕厥立即停止并就医"
+          ]
+        },
+        "CT": {
+          "phenotype": "无该变异相关的已知心脏风险与扩张型心肌病风险，与猝死风险相关中间状态",
+          "training_impact": "混合特征：常规训练，按常规定期体检...与请先经心脏专科评估；未获评估前避免自行进行高强度或竞技类训练...",
+          "recommendations": [
+            "常规训练，按常规定期体检...",
+            "请先经心脏专科评估；未获评估前避免自行进行高强度或竞技类训练，出现胸闷、心悸、晕厥立即停止并就医..."
+          ]
+        }
+      },
+      "evidence_strength": "中等",
+      "population_frequency_east_asian": {},
+      "references": [
+        "PMID: 40050430",
+        "PMID: 27235420"
+      ],
+      "injury_alert": true,
+      "ref_allele_raw": "T",
+      "alt_allele_raw": "C",
+      "alt_requires_homozygous": false,
+      "evidence_note": ""
+    },
+    {
+      "rsid": "rs1800171",
+      "gene": "KCNQ1",
+      "chromosome": "unknown",
+      "position_grch37": 0,
+      "position_grch38": 0,
+      "ref_allele": "G",
+      "alt_allele": "A",
+      "phenotype": "猝死风险（长QT综合征）",
+      "category": "cardiac_risk",
+      "description": "c.1032G>A（p.Ala344=），影响剪接，与长QT综合征1型（LQT1）相关",
+      "genotype_effects": {
+        "GG": {
+          "phenotype": "无该变异相关的已知心脏风险",
+          "training_impact": "常规训练，按常规定期体检",
+          "recommendations": [
+            "常规训练，按常规定期体检"
+          ]
+        },
+        "AA": {
+          "phenotype": "LQT1（Romano-Ward综合征），运动可诱发心律失常",
+          "training_impact": "请先经心脏专科评估；未获评估前避免剧烈/竞技运动及独自游泳，严格遵医嘱，出现晕厥或心悸立即停止并就医",
+          "recommendations": [
+            "请先经心脏专科评估；未获评估前避免剧烈/竞技运动及独自游泳，严格遵医嘱，出现晕厥或心悸立即停止并就医"
+          ]
+        },
+        "AG": {
+          "phenotype": "无该变异相关的已知心脏风险与LQT1（Romano-Ward综合征），运动可诱发心律失常中间状态",
+          "training_impact": "混合特征：常规训练，按常规定期体检...与请先经心脏专科评估；未获评估前避免剧烈/竞技运动及独自游泳，...",
+          "recommendations": [
+            "常规训练，按常规定期体检...",
+            "请先经心脏专科评估；未获评估前避免剧烈/竞技运动及独自游泳，严格遵医嘱，出现晕厥或心悸立即停止并就医..."
+          ]
+        }
+      },
+      "evidence_strength": "中等",
+      "population_frequency_east_asian": {},
+      "references": [
+        "PMID: 11136691",
+        "PMID: 21810471",
+        "PMID: 26118460"
+      ],
+      "injury_alert": true,
+      "ref_allele_raw": "G",
+      "alt_allele_raw": "A",
+      "alt_requires_homozygous": false,
+      "evidence_note": ""
+    },
+    {
+      "rsid": "rs4253778",
+      "gene": "PPARA",
+      "chromosome": "unknown",
+      "position_grch37": 0,
+      "position_grch38": 0,
+      "ref_allele": "C",
+      "alt_allele": "G",
+      "phenotype": "肌纤维类型/耐力表现",
+      "category": "endurance",
+      "description": "与肌纤维类型及耐力/力量表型有关，研究结果不完全一致",
+      "genotype_effects": {
+        "CC": {
+          "phenotype": "无明确优势",
+          "training_impact": "力量与有氧均衡安排",
+          "recommendations": [
+            "力量与有氧均衡安排"
+          ]
+        },
+        "GG": {
+          "phenotype": "耐力/氧化型表型倾向",
+          "training_impact": "可适当增加耐力训练，但不作为单独处方依据",
+          "recommendations": [
+            "可适当增加耐力训练，但不作为单独处方依据"
+          ]
+        },
+        "CG": {
+          "phenotype": "无明确优势与耐力/氧化型表型倾向中间状态",
+          "training_impact": "混合特征：力量与有氧均衡安排...与可适当增加耐力训练，但不作为单独处方依据...",
+          "recommendations": [
+            "力量与有氧均衡安排...",
+            "可适当增加耐力训练，但不作为单独处方依据..."
+          ]
+        }
+      },
+      "evidence_strength": "较弱",
+      "population_frequency_east_asian": {},
+      "references": [],
+      "ref_allele_raw": "C",
+      "alt_allele_raw": "G",
+      "alt_requires_homozygous": false,
+      "evidence_note": "候选基因研究，结果不一致"
+    },
+    {
+      "rsid": "rs8192678",
+      "gene": "PPARGC1A",
+      "chromosome": "unknown",
+      "position_grch37": 0,
+      "position_grch38": 0,
+      "ref_allele": "G",
+      "alt_allele": "A",
+      "phenotype": "线粒体生物合成/耐力适应",
+      "category": "endurance",
+      "description": "与线粒体功能、耐力表现及训练适应有关，效应较小",
+      "genotype_effects": {
+        "GG": {
+          "phenotype": "无明确优势",
+          "training_impact": "力量与有氧均衡安排",
+          "recommendations": [
+            "力量与有氧均衡安排"
+          ]
+        },
+        "AA": {
+          "phenotype": "耐力适应潜力倾向",
+          "training_impact": "可适当增加有氧与间歇训练",
+          "recommendations": [
+            "可适当增加有氧与间歇训练"
+          ]
+        },
+        "AG": {
+          "phenotype": "无明确优势与耐力适应潜力倾向中间状态",
+          "training_impact": "混合特征：力量与有氧均衡安排...与可适当增加有氧与间歇训练...",
+          "recommendations": [
+            "力量与有氧均衡安排...",
+            "可适当增加有氧与间歇训练..."
+          ]
+        }
+      },
+      "evidence_strength": "中等",
+      "population_frequency_east_asian": {},
+      "references": [],
+      "ref_allele_raw": "G",
+      "alt_allele_raw": "A",
+      "alt_requires_homozygous": false,
+      "evidence_note": "候选基因研究；效应小且复制不稳定"
+    },
+    {
+      "rsid": "rs35767",
+      "gene": "IGF1",
+      "chromosome": "unknown",
+      "position_grch37": 0,
+      "position_grch38": 0,
+      "ref_allele": "T",
+      "alt_allele": "C",
+      "phenotype": "生长因子/肌肉与骨骼生长",
+      "category": "recovery",
+      "description": "与IGF-1水平及部分生长表型有关，运动性能证据有限",
+      "genotype_effects": {
+        "TT": {
+          "phenotype": "无明确优势",
+          "training_impact": "常规力量与有氧训练",
+          "recommendations": [
+            "常规力量与有氧训练"
+          ]
+        },
+        "CC": {
+          "phenotype": "IGF-1相关表型倾向",
+          "training_impact": "按实际力量和恢复反应调整",
+          "recommendations": [
+            "按实际力量和恢复反应调整"
+          ]
+        },
+        "CT": {
+          "phenotype": "无明确优势与IGF-1相关表型倾向中间状态",
+          "training_impact": "混合特征：常规力量与有氧训练...与按实际力量和恢复反应调整...",
+          "recommendations": [
+            "常规力量与有氧训练...",
+            "按实际力量和恢复反应调整..."
+          ]
+        }
+      },
+      "evidence_strength": "较弱",
+      "population_frequency_east_asian": {},
+      "references": [],
+      "ref_allele_raw": "T",
+      "alt_allele_raw": "C",
+      "alt_requires_homozygous": false,
+      "evidence_note": "候选基因研究；效应小"
+    },
+    {
+      "rsid": "rs1130864",
+      "gene": "CRP",
+      "chromosome": "unknown",
+      "position_grch37": 0,
+      "position_grch38": 0,
+      "ref_allele": "C",
+      "alt_allele": "T",
+      "phenotype": "炎症反应/恢复",
+      "category": "recovery",
+      "description": "对CRP浓度的关联较有重复性，但不等同于运动恢复能力",
+      "genotype_effects": {
+        "CC": {
+          "phenotype": "炎症水平常规倾向",
+          "training_impact": "常规训练并重视恢复",
+          "recommendations": [
+            "常规训练并重视恢复"
+          ]
+        },
+        "TT": {
+          "phenotype": "CRP水平可能升高倾向",
+          "training_impact": "关注睡眠、营养及训练负荷，不据此判断恢复速度",
+          "recommendations": [
+            "关注睡眠、营养及训练负荷，不据此判断恢复速度"
+          ]
+        },
+        "CT": {
+          "phenotype": "炎症水平常规倾向与CRP水平可能升高倾向中间状态",
+          "training_impact": "混合特征：常规训练并重视恢复...与关注睡眠、营养及训练负荷，不据此判断恢复速度...",
+          "recommendations": [
+            "常规训练并重视恢复...",
+            "关注睡眠、营养及训练负荷，不据此判断恢复速度..."
+          ]
+        }
+      },
+      "evidence_strength": "中等",
+      "population_frequency_east_asian": {},
+      "references": [],
+      "ref_allele_raw": "C",
+      "alt_allele_raw": "T",
+      "alt_requires_homozygous": false,
+      "evidence_note": "生物标志物证据强于运动表现证据"
+    },
+    {
+      "rsid": "rs1800629",
+      "gene": "TNF",
+      "chromosome": "unknown",
+      "position_grch37": 0,
+      "position_grch38": 0,
+      "ref_allele": "G",
+      "alt_allele": "A",
+      "phenotype": "炎症因子表达/恢复",
+      "category": "recovery",
+      "description": "与TNF表达和炎症表型有关，运动恢复结果矛盾",
+      "genotype_effects": {
+        "GG": {
+          "phenotype": "无明确炎症优势",
+          "training_impact": "训练量渐进并充分恢复",
+          "recommendations": [
+            "训练量渐进并充分恢复"
+          ]
+        },
+        "AA": {
+          "phenotype": "炎症反应可能增强",
+          "training_impact": "关注过度疲劳和炎症症状",
+          "recommendations": [
+            "关注过度疲劳和炎症症状"
+          ]
+        },
+        "AG": {
+          "phenotype": "无明确炎症优势与炎症反应可能增强中间状态",
+          "training_impact": "混合特征：训练量渐进并充分恢复...与关注过度疲劳和炎症症状...",
+          "recommendations": [
+            "训练量渐进并充分恢复...",
+            "关注过度疲劳和炎症症状..."
+          ]
+        }
+      },
+      "evidence_strength": "较弱",
+      "population_frequency_east_asian": {},
+      "references": [],
+      "ref_allele_raw": "G",
+      "alt_allele_raw": "A",
+      "alt_requires_homozygous": false,
+      "evidence_note": "研究结果不一致"
+    },
+    {
+      "rsid": "rs4880",
+      "gene": "SOD2",
+      "chromosome": "unknown",
+      "position_grch37": 0,
+      "position_grch38": 0,
+      "ref_allele": "T",
+      "alt_allele": "C",
+      "phenotype": "氧化应激/恢复",
+      "category": "recovery",
+      "description": "Ala16Val影响线粒体靶向和酶活性，与氧化应激及训练反应有关",
+      "genotype_effects": {
+        "TT": {
+          "phenotype": "氧化应激倾向较低",
+          "training_impact": "常规训练并重视恢复",
+          "recommendations": [
+            "常规训练并重视恢复"
+          ]
+        },
+        "CC": {
+          "phenotype": "氧化应激倾向较高",
+          "training_impact": "逐步增加训练量，保证睡眠和营养",
+          "recommendations": [
+            "逐步增加训练量，保证睡眠和营养"
+          ]
+        },
+        "CT": {
+          "phenotype": "氧化应激倾向较低与氧化应激倾向较高中间状态",
+          "training_impact": "混合特征：常规训练并重视恢复...与逐步增加训练量，保证睡眠和营养...",
+          "recommendations": [
+            "常规训练并重视恢复...",
+            "逐步增加训练量，保证睡眠和营养..."
+          ]
+        }
+      },
+      "evidence_strength": "中等",
+      "population_frequency_east_asian": {},
+      "references": [],
+      "ref_allele_raw": "T",
+      "alt_allele_raw": "C",
+      "alt_requires_homozygous": false,
+      "evidence_note": "机制与生物标志物证据中等"
+    },
+    {
+      "rsid": "rs9939609",
+      "gene": "FTO",
+      "chromosome": "unknown",
+      "position_grch37": 0,
+      "position_grch38": 0,
+      "ref_allele": "T",
+      "alt_allele": "A",
+      "phenotype": "肥胖易感性/能量代谢",
+      "category": "metabolism",
+      "description": "与肥胖风险的关联证据充分；对运动能力的直接证据弱",
+      "genotype_effects": {
+        "TT": {
+          "phenotype": "肥胖风险较低",
+          "training_impact": "结合体重和体成分制定训练",
+          "recommendations": [
+            "结合体重和体成分制定训练"
+          ]
+        },
+        "AA": {
+          "phenotype": "肥胖风险较高倾向",
+          "training_impact": "重视能量平衡与持续运动",
+          "recommendations": [
+            "重视能量平衡与持续运动"
+          ]
+        },
+        "AT": {
+          "phenotype": "肥胖风险较低与肥胖风险较高倾向中间状态",
+          "training_impact": "混合特征：结合体重和体成分制定训练...与重视能量平衡与持续运动...",
+          "recommendations": [
+            "结合体重和体成分制定训练...",
+            "重视能量平衡与持续运动..."
+          ]
+        }
+      },
+      "evidence_strength": "强",
+      "population_frequency_east_asian": {},
+      "references": [],
+      "ref_allele_raw": "T",
+      "alt_allele_raw": "A",
+      "alt_requires_homozygous": false,
+      "evidence_note": "肥胖风险证据强；不等同于运动能力预测"
+    },
+    {
+      "rsid": "rs4994",
+      "gene": "ADRB3",
+      "chromosome": "unknown",
+      "position_grch37": 0,
+      "position_grch38": 0,
+      "ref_allele": "T",
+      "alt_allele": "C",
+      "phenotype": "脂解/能量代谢",
+      "category": "metabolism",
+      "description": "与肥胖、静息代谢和脂解表型有一定关联",
+      "genotype_effects": {
+        "TT": {
+          "phenotype": "无明确代谢优势",
+          "training_impact": "有氧与力量均衡",
+          "recommendations": [
+            "有氧与力量均衡"
+          ]
+        },
+        "CC": {
+          "phenotype": "脂解/肥胖表型可能受影响",
+          "training_impact": "结合体成分变化调整训练",
+          "recommendations": [
+            "结合体成分变化调整训练"
+          ]
+        },
+        "CT": {
+          "phenotype": "无明确代谢优势与脂解/肥胖表型可能受影响中间状态",
+          "training_impact": "混合特征：有氧与力量均衡...与结合体成分变化调整训练...",
+          "recommendations": [
+            "有氧与力量均衡...",
+            "结合体成分变化调整训练..."
+          ]
+        }
+      },
+      "evidence_strength": "中等",
+      "population_frequency_east_asian": {},
+      "references": [],
+      "ref_allele_raw": "T",
+      "alt_allele_raw": "C",
+      "alt_requires_homozygous": false,
+      "evidence_note": "效应小且人群差异大"
+    },
+    {
+      "rsid": "rs1801282",
+      "gene": "PPARG",
+      "chromosome": "unknown",
+      "position_grch37": 0,
+      "position_grch38": 0,
+      "ref_allele": "C",
+      "alt_allele": "G",
+      "phenotype": "脂肪细胞分化/胰岛素敏感性",
+      "category": "metabolism",
+      "description": "Pro12Ala与胰岛素敏感性和糖尿病风险的关联相对稳定",
+      "genotype_effects": {
+        "CC": {
+          "phenotype": "胰岛素敏感性常规倾向",
+          "training_impact": "有氧、抗阻并重",
+          "recommendations": [
+            "有氧、抗阻并重"
+          ]
+        },
+        "GG": {
+          "phenotype": "代谢风险表型可能受影响",
+          "training_impact": "结合血糖、体重和体成分调整",
+          "recommendations": [
+            "结合血糖、体重和体成分调整"
+          ]
+        },
+        "CG": {
+          "phenotype": "胰岛素敏感性常规倾向与代谢风险表型可能受影响中间状态",
+          "training_impact": "混合特征：有氧、抗阻并重...与结合血糖、体重和体成分调整...",
+          "recommendations": [
+            "有氧、抗阻并重...",
+            "结合血糖、体重和体成分调整..."
+          ]
+        }
+      },
+      "evidence_strength": "中等",
+      "population_frequency_east_asian": {},
+      "references": [],
+      "ref_allele_raw": "C",
+      "alt_allele_raw": "G",
+      "alt_requires_homozygous": false,
+      "evidence_note": "代谢证据中等；运动表现关联弱"
+    },
+    {
+      "rsid": "rs12722",
+      "gene": "COL5A1",
+      "chromosome": "unknown",
+      "position_grch37": 0,
+      "position_grch38": 0,
+      "ref_allele": "C",
+      "alt_allele": "T",
+      "phenotype": "肌腱/韧带损伤",
+      "category": "injury_risk",
+      "description": "运动损伤遗传学中研究较多，涉及胶原结构和软组织风险",
+      "genotype_effects": {
+        "CC": {
+          "phenotype": "软组织风险常规倾向",
+          "training_impact": "常规力量训练和充分热身",
+          "recommendations": [
+            "常规力量训练和充分热身"
+          ]
+        },
+        "TT": {
+          "phenotype": "肌腱/韧带风险可能升高",
+          "training_impact": "渐进增加负荷，强化肌腱与离心训练",
+          "recommendations": [
+            "渐进增加负荷，强化肌腱与离心训练"
+          ]
+        },
+        "CT": {
+          "phenotype": "软组织风险常规倾向与肌腱/韧带风险可能升高中间状态",
+          "training_impact": "混合特征：常规力量训练和充分热身...与渐进增加负荷，强化肌腱与离心训练...",
+          "recommendations": [
+            "常规力量训练和充分热身...",
+            "渐进增加负荷，强化肌腱与离心训练..."
+          ]
+        }
+      },
+      "evidence_strength": "中等",
+      "population_frequency_east_asian": {},
+      "references": [],
+      "injury_alert": true,
+      "ref_allele_raw": "C",
+      "alt_allele_raw": "T",
+      "alt_requires_homozygous": false,
+      "evidence_note": "效应小，复制不完全一致"
+    }
+  ],
+  "categories": {
+    "power": {
+      "name_zh": "爆发力",
+      "name_en": "Power & Strength",
+      "description": "影响快肌纤维功能和短时间高强度输出"
+    },
+    "endurance": {
+      "name_zh": "耐力",
+      "name_en": "Endurance",
+      "description": "影响有氧能力和长时间运动表现"
+    },
+    "recovery": {
+      "name_zh": "恢复能力",
+      "name_en": "Recovery",
+      "description": "影响运动后炎症反应和恢复速度"
+    },
+    "metabolism": {
+      "name_zh": "代谢",
+      "name_en": "Metabolism",
+      "description": "影响能量代谢和体重管理"
+    },
+    "injury_risk": {
+      "name_zh": "损伤风险",
+      "name_en": "Injury Risk",
+      "description": "影响软组织强度和损伤易感性"
+    },
+    "cardiac_risk": {
+      "name_zh": "心脏风险",
+      "name_en": "Cardiac Risk",
+      "description": "影响心脏健康和猝死风险"
+    },
+    "motivation": {
+      "name_zh": "运动动机",
+      "name_en": "Motivation",
+      "description": "影响运动参与倾向和积极性"
+    },
+    "other": {
+      "name_zh": "其他",
+      "name_en": "Other",
+      "description": "其他运动相关表型"
+    }
+  },
+  "reference_genome": "GRCh38/hg38",
+  "lookup_method": "position_based",
+  "evidence_schema_version": 2
+}

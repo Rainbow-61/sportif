@@ -1,0 +1,383 @@
+{
+  "panel_name": "Sportif 运动基因面板 v1.0",
+  "version": "1.0.0",
+  "last_updated": "2026-10-02",
+  "description": "运动表现、恢复能力、损伤风险相关的核心基因位点",
+  "snps": [
+    {
+      "rsid": "rs1815739",
+      "gene": "ACTN3",
+      "chromosome": "11",
+      "position_grch37": 66328095,
+      "position_grch38": 66560624,
+      "ref_allele": "C",
+      "alt_allele": "T",
+      "phenotype": "快肌纤维功能",
+      "category": "power",
+      "description": "ACTN3 基因编码α-辅肌动蛋白-3，主要在快肌纤维中表达",
+      "genotype_effects": {
+        "CC": {
+          "interpretation": "正常 ACTN3 表达",
+          "phenotype": "快肌纤维优势，爆发力倾向",
+          "training_impact": "适合短跑、举重等爆发力项目",
+          "recommendations": [
+            "力量训练",
+            "爆发力训练",
+            "短距离冲刺"
+          ]
+        },
+        "TT": {
+          "interpretation": "ACTN3 缺失（R577X 突变）",
+          "phenotype": "慢肌纤维优势，耐力倾向",
+          "training_impact": "适合长跑、自行车等耐力项目",
+          "recommendations": [
+            "耐力训练",
+            "有氧运动",
+            "长距离项目"
+          ]
+        },
+        "CT": {
+          "interpretation": "部分 ACTN3 表达",
+          "phenotype": "快慢肌纤维平衡",
+          "training_impact": "全能型，适应多种运动模式",
+          "recommendations": [
+            "混合训练",
+            "中长距离项目",
+            "综合体能"
+          ]
+        }
+      },
+      "evidence_strength": "中等",
+      "population_frequency_east_asian": {
+        "C": 0.78,
+        "T": 0.22
+      },
+      "references": [
+        "PMID: 12879365",
+        "PMID: 18043716"
+      ],
+      "ref_allele_raw": "C",
+      "alt_allele_raw": "T",
+      "alt_requires_homozygous": false,
+      "evidence_note": ""
+    },
+    {
+      "rsid": "rs4880",
+      "gene": "SOD2",
+      "chromosome": "6",
+      "position_grch37": 160113872,
+      "position_grch38": 159692840,
+      "ref_allele": "T",
+      "alt_allele": "C",
+      "phenotype": "抗氧化能力",
+      "category": "recovery",
+      "description": "SOD2 基因编码超氧化物歧化酶，清除运动产生的自由基",
+      "genotype_effects": {
+        "TT": {
+          "interpretation": "较低 SOD2 活性",
+          "phenotype": "氧化应激敏感",
+          "training_impact": "需要更长恢复时间，注意抗氧化补充",
+          "recommendations": [
+            "充足休息",
+            "抗氧化饮食",
+            "避免过度训练"
+          ]
+        },
+        "CC": {
+          "interpretation": "较高 SOD2 活性",
+          "phenotype": "优秀抗氧化能力",
+          "training_impact": "恢复能力强，可承受更高训练量",
+          "recommendations": [
+            "高强度训练",
+            "密集训练周期"
+          ]
+        },
+        "CT": {
+          "interpretation": "中等 SOD2 活性",
+          "phenotype": "正常抗氧化能力",
+          "training_impact": "标准恢复周期",
+          "recommendations": [
+            "均衡训练与休息",
+            "适度营养补充"
+          ]
+        }
+      },
+      "evidence_strength": "中等",
+      "population_frequency_east_asian": {
+        "T": 0.42,
+        "C": 0.58
+      },
+      "references": [
+        "PMID: 16400617",
+        "PMID: 19299006"
+      ],
+      "ref_allele_raw": "T",
+      "alt_allele_raw": "C",
+      "alt_requires_homozygous": false,
+      "evidence_note": ""
+    },
+    {
+      "rsid": "rs1800795",
+      "gene": "IL6",
+      "chromosome": "7",
+      "position_grch37": 22766645,
+      "position_grch38": 22726627,
+      "ref_allele": "G",
+      "alt_allele": "C",
+      "phenotype": "炎症反应",
+      "category": "recovery",
+      "description": "IL6 基因影响炎症因子 IL-6 的表达水平",
+      "genotype_effects": {
+        "GG": {
+          "interpretation": "较高 IL-6 表达",
+          "phenotype": "炎症反应较强",
+          "training_impact": "运动后炎症反应明显，恢复需更多时间",
+          "recommendations": [
+            "抗炎饮食",
+            "充分热身与拉伸",
+            "冰敷恢复"
+          ]
+        },
+        "CC": {
+          "interpretation": "较低 IL-6 表达",
+          "phenotype": "炎症反应较弱",
+          "training_impact": "恢复快，但需注意疼痛敏感度降低",
+          "recommendations": [
+            "监控过度训练",
+            "注意隐性损伤"
+          ]
+        },
+        "CG": {
+          "interpretation": "中等 IL-6 表达",
+          "phenotype": "正常炎症反应",
+          "training_impact": "标准恢复周期",
+          "recommendations": [
+            "标准恢复措施",
+            "注意训练负荷"
+          ]
+        }
+      },
+      "evidence_strength": "中等",
+      "population_frequency_east_asian": {
+        "G": 0.65,
+        "C": 0.35
+      },
+      "references": [
+        "PMID: 17476112",
+        "PMID: 18974721",
+        "Naval J, Alonso V, Herranz M A. Genetic polymorphisms and skin aging: the identification of population genotypic groups holds potential for personalized treatments[J]. Clinical, cosmetic and investigational dermatology, 2014: 207-214."
+      ],
+      "ref_allele_raw": "G",
+      "alt_allele_raw": "C",
+      "alt_requires_homozygous": false,
+      "evidence_note": ""
+    },
+    {
+      "rsid": "rs1799752",
+      "gene": "ACE",
+      "chromosome": "17",
+      "position_grch37": 61565879,
+      "position_grch38": 63488529,
+      "ref_allele": "I",
+      "alt_allele": "D",
+      "phenotype": "心血管适应能力",
+      "category": "endurance",
+      "description": "ACE 基因 I/D 多态性影响血管紧张素转换酶活性",
+      "genotype_effects": {
+        "II": {
+          "interpretation": "插入纯合子",
+          "phenotype": "耐力优势型",
+          "training_impact": "适合长时间有氧运动，心肺功能提升快",
+          "recommendations": [
+            "长距离跑步",
+            "自行车",
+            "游泳等耐力项目"
+          ]
+        },
+        "DD": {
+          "interpretation": "缺失纯合子",
+          "phenotype": "爆发力优势型",
+          "training_impact": "适合高强度短时间运动",
+          "recommendations": [
+            "HIIT",
+            "力量训练",
+            "短跑冲刺"
+          ]
+        },
+        "ID": {
+          "interpretation": "杂合子",
+          "phenotype": "平衡型",
+          "training_impact": "耐力与爆发力兼具",
+          "recommendations": [
+            "混合训练",
+            "中等强度有氧+力量"
+          ]
+        }
+      },
+      "evidence_strength": "强",
+      "population_frequency_east_asian": {
+        "I": 0.58,
+        "D": 0.42
+      },
+      "references": [
+        "PMID: 9856948",
+        "PMID: 10731132"
+      ],
+      "ref_allele_raw": "I",
+      "alt_allele_raw": "D",
+      "alt_requires_homozygous": false,
+      "evidence_note": ""
+    },
+    {
+      "rsid": "rs1042713",
+      "gene": "ADRB2",
+      "chromosome": "5",
+      "position_grch37": 148206440,
+      "position_grch38": 148826877,
+      "ref_allele": "A",
+      "alt_allele": "G",
+      "phenotype": "代谢效率",
+      "category": "metabolism",
+      "description": "ADRB2 基因编码β2-肾上腺素受体，影响脂肪代谢",
+      "genotype_effects": {
+        "AA": {
+          "interpretation": "Arg16Arg",
+          "phenotype": "较低脂肪代谢效率",
+          "training_impact": "减脂较难，需要更多有氧训练",
+          "recommendations": [
+            "中低强度长时间有氧",
+            "控制饮食",
+            "增加训练频率"
+          ]
+        },
+        "GG": {
+          "interpretation": "Gly16Gly",
+          "phenotype": "较高脂肪代谢效率",
+          "training_impact": "减脂效果好，容易保持低体脂",
+          "recommendations": [
+            "HIIT",
+            "力量训练",
+            "灵活饮食"
+          ]
+        },
+        "AG": {
+          "interpretation": "Arg16Gly",
+          "phenotype": "中等脂肪代谢效率",
+          "training_impact": "标准减脂效果",
+          "recommendations": [
+            "有氧+力量结合",
+            "均衡饮食"
+          ]
+        }
+      },
+      "evidence_strength": "中等",
+      "population_frequency_east_asian": {
+        "A": 0.48,
+        "G": 0.52
+      },
+      "references": [
+        "PMID: 11893776",
+        "PMID: 16926246"
+      ],
+      "ref_allele_raw": "A",
+      "alt_allele_raw": "G",
+      "alt_requires_homozygous": false,
+      "evidence_note": ""
+    },
+    {
+      "rsid": "rs1800012",
+      "gene": "COL1A1",
+      "chromosome": "17",
+      "position_grch37": 48267455,
+      "position_grch38": 50198002,
+      "ref_allele": "G",
+      "alt_allele": "T",
+      "phenotype": "韧带和肌腱强度",
+      "category": "injury_risk",
+      "description": "COL1A1 基因影响 I 型胶原蛋白合成，关系到结缔组织强度",
+      "genotype_effects": {
+        "GG": {
+          "interpretation": "正常胶原蛋白合成",
+          "phenotype": "标准结缔组织强度",
+          "training_impact": "正常损伤风险",
+          "recommendations": [
+            "标准力量训练",
+            "注意渐进超负荷"
+          ]
+        },
+        "TT": {
+          "interpretation": "胶原蛋白合成改变",
+          "phenotype": "较低结缔组织强度",
+          "training_impact": "韧带肌腱损伤风险高",
+          "recommendations": [
+            "谨慎力量训练",
+            "重视预防性训练",
+            "避免爆发动作"
+          ]
+        },
+        "GT": {
+          "interpretation": "部分胶原蛋白改变",
+          "phenotype": "略低结缔组织强度",
+          "training_impact": "软组织损伤风险略高",
+          "recommendations": [
+            "充分热身",
+            "渐进式加重",
+            "加强柔韧性训练"
+          ]
+        }
+      },
+      "evidence_strength": "中等",
+      "population_frequency_east_asian": {
+        "G": 0.88,
+        "T": 0.12
+      },
+      "references": [
+        "PMID: 19193041",
+        "PMID: 23821469"
+      ],
+      "injury_alert": true,
+      "ref_allele_raw": "G",
+      "alt_allele_raw": "T",
+      "alt_requires_homozygous": false,
+      "evidence_note": ""
+    }
+  ],
+  "categories": {
+    "power": {
+      "name_zh": "爆发力",
+      "name_en": "Power & Strength",
+      "description": "影响快肌纤维功能和短时间高强度输出"
+    },
+    "endurance": {
+      "name_zh": "耐力",
+      "name_en": "Endurance",
+      "description": "影响有氧能力和长时间运动表现"
+    },
+    "recovery": {
+      "name_zh": "恢复能力",
+      "name_en": "Recovery",
+      "description": "影响运动后炎症反应和恢复速度"
+    },
+    "metabolism": {
+      "name_zh": "代谢",
+      "name_en": "Metabolism",
+      "description": "影响能量代谢和体重管理"
+    },
+    "injury_risk": {
+      "name_zh": "损伤风险",
+      "name_en": "Injury Risk",
+      "description": "影响软组织强度和损伤易感性"
+    }
+  },
+  "limitations": [
+    "基因分析结果受限于当前科学证据水平",
+    "表型受多基因和环境因素共同影响",
+    "个体差异较大，结果仅供参考",
+    "不能替代专业医学诊断",
+    "需结合实际训练反馈调整"
+  ],
+  "total_snps": 6,
+  "reference_genome": "GRCh38/hg38",
+  "lookup_method": "position_based",
+  "evidence_schema_version": 2
+}
