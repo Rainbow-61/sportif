@@ -1240,7 +1240,7 @@
             ${relevant.map(finding => `
               <li style="margin-bottom: 0.5rem;">
                 <strong>${escapeHtmlText(finding.gene)}</strong>
-                ${finding.rsid ? `<span style="color: var(--muted); font-size: 0.75rem;">${escapeHtmlText(finding.rsid)}</span>` : ''}
+                ${finding.rsid ? `<span class="locus-rsid">${escapeHtmlText(finding.rsid)}</span>` : ''}
                 ${finding.user_genotype ? t('genes_advice_genotype_prefix', ' · 基因型 {genotype}', { genotype: escapeHtmlText(finding.user_genotype) }) : ''}
                 ${finding.effect_applies === false ? ` · <span style="color: var(--muted);">${t('genes_advice_not_applicable', '该位点影响不适用于此基因型')}</span>` : ''}
                 <div style="font-size: 0.85rem;">

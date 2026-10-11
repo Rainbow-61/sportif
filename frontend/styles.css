@@ -440,6 +440,18 @@ textarea {
   font-style: italic;
   /* 拉丁字母斜体在小字号下容易糊，稍微放宽字距；不改变字重以免和强调色打架 */
   letter-spacing: 0.01em;
+  /* ⚠️ 斜体字形向右上探，会"吃掉"紧跟在后面的那个空格，于是「ACTN3 rs1815739」这种
+     基因名 + rsID 的写法视觉上会贴在一起。补一点点侧边距，等价于把斜体溢出量还回去。
+     左右对称给，避免同一个基因名在句首/句中出现不一致的间距。 */
+  margin-inline: 0.08em;
+}
+
+/* 位点列表（genes.html「与训练相关的位点」）里紧跟基因名的 rsID：
+   基因名斜体后靠着它太挤，这里显式留出间距，不依赖单个空格的宽度。 */
+.locus-rsid {
+  margin-left: 0.5em;
+  font-size: 0.75rem;
+  color: var(--muted);
 }
 
 .upload-zone {
@@ -1252,7 +1264,7 @@ textarea {
 }
 
 .gene-detail-title {
-  margin: 0 0 1rem;
+  margin: 0 0 1.5rem;
   font-size: 2rem;
   font-weight: 700;
   color: var(--text);

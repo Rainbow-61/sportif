@@ -205,6 +205,12 @@ test('没有训练计划时回退到报告级建议，而不是"暂无建议"', 
   assert.match(advice, /ACTN3/);
   assert.match(advice, /爆发力型/);
   assert.match(advice, /先做心脏评估/);
+
+  // 基因名后面紧跟的 rsID 必须带显式间距类：
+  // 基因名会被 emphasizeGeneNames() 包成斜体，斜体溢出会吃掉中间那个空格，
+  // 只靠一个空格的话「ACTN3 rs1815739」会贴在一起。
+  // （斜体本身在 gene-name-italic.test.mjs 里验证，这里只守间距类。）
+  assert.match(advice, /class="locus-rsid"/, 'rsID 应带 .locus-rsid 间距类');
 });
 
 test('优化说明接口失败时也要给出报告级建议（不空白）', async () => {
