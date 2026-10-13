@@ -203,16 +203,17 @@ window.SPORTIF_I18N_PAGE = Object.assign(window.SPORTIF_I18N_PAGE || {}, {
   genes_advice_safety_title: { zh: '安全提示', en: 'Safety alerts' },
   genes_advice_layer_group: { zh: '{label}（{count} 条）', en: '{label} ({count} rules)' },
   genes_advice_training_feedback: { zh: '训练反馈', en: 'Training feedback' },
+  // 多基因规则要标出覆盖了哪几个基因（不是文献也不是机理，保留）
   genes_advice_multi_gene: { zh: ' · 该规则含多基因（{genes}）', en: ' · multi-gene rule ({genes})' },
   genes_advice_your_genotype: { zh: '你的基因型 <strong>{genotype}</strong>', en: 'Your genotype <strong>{genotype}</strong>' },
   genes_advice_genotype_matched: { zh: '（命中）', en: ' (matched)' },
   genes_advice_evidence: { zh: '证据强度：{strength}', en: 'Evidence strength: {strength}' },
-  genes_advice_source_label: { zh: '来源体系：{label}（未提供文献）', en: 'Source: {label} (no literature provided)' },
   genes_advice_conditions: { zh: ' · 触发条件：{conditions}', en: ' · Triggered by: {conditions}' },
-  genes_advice_training_impact: { zh: '对训练的影响：', en: 'Impact on training:' },
-  genes_advice_effect_reason: { zh: '—— {reason}', en: '— {reason}' },
-  genes_advice_references: { zh: '参考：{references}', en: 'References: {references}' },
-  genes_advice_evidence_note: { zh: '证据说明：{note}', en: 'Evidence note: {note}' },
+  // 产品决定（2026-10）：训练建议只保留「证据 → 改变」，不再展示参考文献与机理。
+  // 随之删掉的键（有"无死键"守门测试，留着会失败）：
+  //   genes_advice_multi_gene / genes_advice_source_label /
+  //   genes_advice_training_impact / genes_advice_effect_reason /
+  //   genes_advice_references / genes_advice_evidence_note
   genes_advice_origin_count: { zh: '{label} 命中 {count} 条', en: '{label}: {count} rules' },
   genes_advice_basis: { zh: '依据：{origins}', en: 'Based on: {origins}' },
   genes_advice_rules_version: { zh: ' · 规则库 v{version}', en: ' · rule set v{version}' },

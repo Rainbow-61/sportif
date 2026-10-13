@@ -1363,30 +1363,8 @@ textarea {
   font-size: var(--text-xl);
 }
 
-.recommendations-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-  gap: var(--space-4);
-}
-
-.rec-box {
-  padding: var(--space-5);
-  background: var(--panel);
-  border-radius: var(--radius-lg);
-  border-left: 3px solid var(--accent-2);
-}
-
-.rec-box h4 {
-  margin: 0 0 var(--space-4);
-  font-size: var(--text-base);
-}
-
-.rec-box ul {
-  margin: 0;
-  padding-left: var(--space-5);
-  line-height: 1.8;
-  color: var(--muted);
-}
+/* 训练建议的网格与卡片定义见下方「训练建议：四层卡片」一节（此处曾有一条
+   auto-fit minmax(280px) 的旧规则，会把四张卡排成"上三下一"，已删除）。 */
 
 .alert-box {
   border-left-color: var(--danger-line);
@@ -1787,6 +1765,100 @@ textarea {
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
+}
+
+/* ── 训练建议：四层卡片（安全 / 训练倾向 / 恢复 / 训练反馈）──────────────
+   产品决定（2026-10）：四张卡固定 **2×2**（原来是 auto-fit minmax(280px)，
+   容器放不下 4 张就变成"上三下一"，很难看）；卡片样式对齐参考做法：
+   **整卡实色**（不是纸白底 + 一条亮色左边框）、**无亮色边框**、条目之间用
+   虚线分隔。文字按面选色：黄/蓝/绿块 → 深墨，红块 → 纸白（见文件头硬规则）。 */
+.recommendations-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4);
+  align-items: start;
+}
+
+@media (max-width: 720px) {
+  .recommendations-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.rec-box {
+  padding: var(--space-5);
+  border: none;
+  border-radius: var(--radius-lg);
+  /* 默认（未知层级）：纸白底 + 深棕字 */
+  background: var(--surface);
+  color: var(--text);
+}
+
+/* 每层一个实色：与统计卡/文件夹标签同一套语义配色 */
+.rec-box--safety {
+  background: var(--danger);
+  color: var(--text-inverse);
+}
+.rec-box--bias {
+  background: var(--accent-2);
+  color: var(--text-on-block);
+}
+.rec-box--recovery {
+  background: var(--success);
+  color: var(--text-on-block);
+}
+.rec-box--feedback {
+  background: var(--accent);
+  color: var(--text-on-accent);
+}
+
+.rec-box h4 {
+  margin: 0 0 var(--space-3);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  letter-spacing: 0.06em;
+  text-transform: none;
+  opacity: 0.92;
+}
+
+/* 条目列表：无项目符号，条目之间**虚线**分隔（参考图的做法），不再用亮色边框 */
+.rec-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.rec-item {
+  padding: var(--space-3) 0;
+  border-top: 1px dashed currentColor;
+  opacity: 0.96;
+}
+
+.rec-item:first-child {
+  border-top: none;
+  padding-top: 0;
+}
+
+.rec-item-head {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.rec-item-head strong {
+  font-size: var(--text-sm);
+}
+
+.rec-item-meta {
+  font-size: var(--text-2xs);
+  opacity: 0.86;
+}
+
+.rec-effects {
+  margin: var(--space-2) 0 0;
+  padding-left: var(--space-4);
+  font-size: var(--text-sm);
+  line-height: 1.65;
 }
 
 .advice-rule {

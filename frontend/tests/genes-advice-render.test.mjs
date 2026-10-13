@@ -162,11 +162,12 @@ test('有计划时：训练建议列出规则、层级、基因型、证据与 P
   assert.match(advice, /CC/);
   assert.match(advice, /证据强度：强/);
 
-  // PMID 变成 PubMed 链接
-  assert.match(advice, /pubmed\.ncbi\.nlm\.nih\.gov\/12345678/);
+  // 产品决定（2026-10）：训练建议里**不放参考文献与机理**，只留「证据 → 改变」。
+  // 这里反过来守：一旦有人把 PMID / 证据说明 / 机理加回来，这条会失败。
+  assert.doesNotMatch(advice, /pubmed\.ncbi\.nlm\.nih\.gov/, '训练建议不再展示文献链接');
+  assert.doesNotMatch(advice, /参考：|证据说明：/, '训练建议不再展示文献与证据说明');
 
-  // "这条规则改了什么"
-  assert.match(advice, /对训练的影响/);
+  // "这条规则改了什么"（改变本身要保留）
   assert.match(advice, /强度上限 0\.70/);
   assert.match(advice, /力量占比 70%/);
 
@@ -261,13 +262,12 @@ test('★ references 是字符串时不能崩（2026-10-11 真实事故）', asy
   assert.match(advice, /训练建议/);
   assert.match(advice, /心脏风险：心肌病（LMNA）/);
 
-  // 字符串里的 PMID 仍要变成两个链接
-  assert.match(advice, /pubmed\.ncbi\.nlm\.nih\.gov\/42076899/);
-  assert.match(advice, /pubmed\.ncbi\.nlm\.nih\.gov\/32239963/);
-  assert.match(advice, /pubmed\.ncbi\.nlm\.nih\.gov\/36326960/);
-
-  // 不是引用的内容落到"证据说明"，不伪造文献链接
-  assert.match(advice, /证据说明：候选基因研究，结果不一致/);
+  // 产品决定（2026-10）：训练建议不再渲染 references，这些字符串形态的引用
+  // 已不进入渲染路径。这条测试的初衷是"形态异常的 references 不能把页面搞崩"，
+  // 现在改成守住新契约：无论 references 是什么形态，规则照常渲染、且不出文献链接。
+  assert.doesNotMatch(advice, /pubmed\.ncbi\.nlm\.nih\.gov/, '训练建议不再展示文献链接');
+  assert.doesNotMatch(advice, /证据说明：/, '训练建议不再展示证据说明');
+  assert.match(advice, /强度上限 0\.70/, '规则内容本身必须照常渲染');
 });
 
 test('★ effects / feedback_conditions 形态异常也不能崩', async () => {

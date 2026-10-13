@@ -1083,12 +1083,7 @@
     return renderReportLevelAdvice(report);
   }
 
-  /** PMID → PubMed 链接（无法解析时原样显示） */
-  function pmidLink(reference) {
-    const digits = String(reference || '').match(/(\d{6,})/);
-    if (!digits) return escapeHtmlText(reference);
-    return `<a href="https://pubmed.ncbi.nlm.nih.gov/${digits[1]}/" target="_blank" rel="noopener noreferrer">${escapeHtmlText(reference)}</a>`;
-  }
+  // （原 pmidLink() 已删除：训练建议不再展示参考文献 —— 产品决定，见 renderRuleAdvice。）
 
   function escapeHtmlText(value) {
     if (value === null || value === undefined) return '';
@@ -1124,12 +1119,6 @@
     });
 
     const layerOrder = ['safety', 'bias', 'recovery', 'feedback'];
-    const layerColors = {
-      safety: '#f87171',
-      bias: '#667eea',
-      recovery: '#fbbf24',
-      feedback: '#34d399',
-    };
 
     const groups = layerOrder
       .map(layer => ({
@@ -1138,24 +1127,22 @@
       }))
       .filter(group => group.items.length);
 
+    // ⚠️ 这里以前是硬编码的 Tailwind 亮色（#f87171 / #667eea / #fbbf24 / #34d399）
+    // 写在 inline style 的 border-left 上 —— 既不在色板里、又正是产品要求去掉的
+    // "亮色边框"。现在颜色交给 CSS 类（.rec-box--<layer>），实色卡 + 深色/纸白字。
     const rulesHTML = groups.map(group => `
-      <div class="rec-box" style="border-left: 3px solid ${layerColors[group.layer] || 'var(--muted)'};">
+      <div class="rec-box rec-box--${group.layer}">
         <h4>${escapeHtmlText(t('genes_advice_layer_group', '{label}（{count} 条）', {
           label: (group.items[0] || {}).layer_label || group.layer,
           count: group.items.length
         }))}</h4>
-        <ul style="list-style: none; padding-left: 0;">
+        <ul class="rec-list">
           ${group.items.map(item => {
             // 多基因规则（or_logic）要展示**实际命中**的那个基因，否则会张冠李戴
             const shownGene = item.matched_gene || item.gene;
             const locus = shownGene
               ? `${escapeHtmlText(shownGene)}${item.rsid ? ` · ${escapeHtmlText(item.rsid)}` : ''}`
               : t('genes_advice_training_feedback', '训练反馈');
-            const multiGene = (item.genes || []).length > 1
-              ? t('genes_advice_multi_gene', ' · 该规则含多基因（{genes}）', {
-                  genes: (item.genes || []).map(escapeHtmlText).join('/')
-                })
-              : '';
             const genotype = item.your_genotype
               ? t('genes_advice_your_genotype', '你的基因型 <strong>{genotype}</strong>', {
                   genotype: escapeHtmlText(item.your_genotype)
@@ -1165,44 +1152,38 @@
             const evidence = item.evidence_strength
               ? t('genes_advice_evidence', '证据强度：{strength}', { strength: escapeHtmlText(item.evidence_strength) })
               : '';
-            // references 可能是数组、字符串或缺失（旧面板 23/29 个位点是字符串）
-            const references = toArray(item.references).map(pmidLink).join(t('genes_list_sep', '、'));
-            const evidenceNote = item.evidence_note || '';
-            const sourceLabel = item.source_label
-              ? t('genes_advice_source_label', '来源体系：{label}（未提供文献）', { label: escapeHtmlText(item.source_label) })
+            // 多基因规则要标出这条规则覆盖了哪几个基因（否则用户只看到一个位点，
+            // 会以为规则只跟那一个基因有关）—— 它既不是文献也不是机理，保留。
+            const multiGene = (item.genes || []).length > 1
+              ? t('genes_advice_multi_gene', ' · 该规则含多基因（{genes}）', {
+                  genes: (item.genes || []).map(escapeHtmlText).join('/')
+                })
               : '';
             const conditions = toArray(item.feedback_conditions_display)
               .map(condition => (typeof condition === 'string' ? condition : condition.display))
               .filter(Boolean).join(t('genes_advice_reason_sep', '；'));
+
+            // 产品决定（2026-10）：训练建议里**不再**放参考文献与机理阐述，
+            // 只保留「证据 → 改变」两段：上面是证据（基因型 / 证据强度 / 触发条件），
+            // 下面是改变（对训练的影响）。effect 的 reason（机理）也一并去掉。
             const effects = toArray(item.effects).map(effect => {
               const text = typeof effect === 'string' ? effect : effect.effect;
-              const reason = typeof effect === 'string' ? '' : effect.reason;
-              return `
-              <li style="margin-left: 1rem;">
-                ${escapeHtmlText(text)}
-                ${reason ? `<span style="color: var(--muted);">${t('genes_advice_effect_reason', '—— {reason}', { reason: escapeHtmlText(reason) })}</span>` : ''}
-              </li>
-            `;
+              return `<li>${escapeHtmlText(text)}</li>`;
             }).join('');
 
             return `
-              <li style="margin-bottom: 0.9rem;">
-                <div>
+              <li class="rec-item">
+                <div class="rec-item-head">
                   <strong>${escapeHtmlText(item.rule_name || item.rule_id)}</strong>
-                  <span style="color: var(--muted); font-size: 0.8rem;">
-                    ${locus}${item.phenotype ? ` · ${escapeHtmlText(item.phenotype)}` : ''}
+                  <span class="rec-item-meta">
+                    ${locus}
                     ${genotype ? ` · ${genotype}` : ''}
                     ${conditions ? t('genes_advice_conditions', ' · 触发条件：{conditions}', { conditions: escapeHtmlText(conditions) }) : ''}
                     ${evidence ? ` · ${evidence}` : ''}
                     ${multiGene}
                   </span>
                 </div>
-                ${item.description ? `<div style="color: var(--muted); font-size: 0.85rem;">${escapeHtmlText(item.description)}</div>` : ''}
-                <div style="font-size: 0.85rem; margin-top: 0.2rem;"><strong>${t('genes_advice_training_impact', '对训练的影响：')}</strong></div>
-                <ul style="margin: 0.15rem 0 0 0; padding: 0; font-size: 0.85rem;">${effects}</ul>
-                ${references ? `<div style="font-size: 0.75rem; color: var(--muted); margin-top: 0.2rem;">${t('genes_advice_references', '参考：{references}', { references })}</div>` : ''}
-                ${evidenceNote ? `<div style="font-size: 0.75rem; color: var(--muted); margin-top: 0.2rem;">${t('genes_advice_evidence_note', '证据说明：{note}', { note: escapeHtmlText(evidenceNote) })}</div>` : ''}
-                ${sourceLabel ? `<div style="font-size: 0.75rem; color: var(--muted); margin-top: 0.2rem;">${sourceLabel}</div>` : ''}
+                ${effects ? `<ul class="rec-effects">${effects}</ul>` : ''}
               </li>
             `;
           }).join('')}
