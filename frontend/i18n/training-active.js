@@ -59,9 +59,9 @@ window.SPORTIF_I18N_PAGE = Object.assign(window.SPORTIF_I18N_PAGE || {}, {
     en: 'End this session? Your progress will be saved.',
   },
   active_save_failed: {
-    zh: '⚠️ 训练记录未能保存到服务器（本次已存在本机，稍后可在反馈页重试保存）。\n'
+    zh: '训练记录未能保存到服务器（本次已存在本机，稍后可在反馈页重试保存）。\n'
       + '计划页的完成数与时长会因此不更新。',
-    en: '⚠️ The training record could not be saved to the server (it is kept on this device; '
+    en: 'The training record could not be saved to the server (it is kept on this device; '
       + 'you can retry from the feedback page).\nThe completed count and duration on the plan page will not update.',
   },
 });

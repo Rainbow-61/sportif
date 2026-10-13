@@ -17,7 +17,7 @@ window.SPORTIF_I18N_PAGE = Object.assign(window.SPORTIF_I18N_PAGE || {}, {
     zh: '无法加载动作库数据',
     en: 'Unable to load the exercise library data',
   },
-  'library_recommended_title': { zh: '💪 推荐动作', en: '💪 Recommended exercises' },
+  'library_recommended_title': { zh: '推荐动作', en: 'Recommended exercises' },
   'library_recommended_desc': {
     zh: '基于常见训练部位为你推荐',
     en: 'Selected for you based on commonly trained body parts',

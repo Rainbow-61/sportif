@@ -432,7 +432,6 @@
                  收进 #rationaleBody。折叠状态记在 localStorage，刷新后保持。 -->
             <div id="planRationaleCard" class="panel reveal rationale-card" style="display: none; margin: 2rem 0; border-left: 4px solid var(--accent-2);">
                 <div class="rationale-head">
-                    <span class="rationale-icon" aria-hidden="true">🧬</span>
                     <div class="rationale-heading">
                         <h3 class="rationale-title" data-i18n="plan_rationale_title">当前计划为何是这样</h3>
                         <!-- 最后微调：时间 + 原因（基因数据 / 练后反馈）—— 折叠时这句就是"结论" -->
@@ -448,27 +447,22 @@
                 <!-- 当前参数（折叠时也可见：这就是"现在的计划长什么样"） -->
                 <div class="rationale-params">
                     <div class="rationale-param">
-                        <span aria-hidden="true">🏃</span>
                         <span class="rationale-param-label" data-i18n="plan_param_aerobic">有氧</span>
                         <strong id="aerobicValue" style="color: var(--success-text);">—</strong>
                     </div>
                     <div class="rationale-param">
-                        <span aria-hidden="true">💪</span>
                         <span class="rationale-param-label" data-i18n="plan_param_strength">力量</span>
                         <strong id="strengthValue" style="color: var(--danger-text);">—</strong>
                     </div>
                     <div class="rationale-param">
-                        <span aria-hidden="true">⚡</span>
                         <span class="rationale-param-label" data-i18n="plan_param_intensity">强度</span>
                         <strong id="intensityValue" style="color: var(--text);">—</strong>
                     </div>
                     <div class="rationale-param">
-                        <span aria-hidden="true">📊</span>
                         <span class="rationale-param-label" data-i18n="plan_param_volume">训练量</span>
                         <strong id="volumeValue" style="color: var(--text);">—</strong>
                     </div>
                     <div class="rationale-param">
-                        <span aria-hidden="true">🛌</span>
                         <span class="rationale-param-label" data-i18n="plan_param_rest">休息</span>
                         <strong id="restDaysValue" style="color: var(--text);">—</strong>
                     </div>
@@ -552,7 +546,6 @@
             </div>
 
             <div id="emptyState" class="panel" style="display: none; text-align: center; padding: 3rem 2rem;">
-                <div style="font-size: 3rem; margin-bottom: 1rem;">📋</div>
                 <h2 data-i18n="plan_empty_title">还没有训练计划</h2>
                 <p style="color: var(--muted); margin: 1rem 0 2rem;" data-i18n="plan_empty_desc">创建您的第一个训练计划，开始智能训练之旅</p>
                 <button id="emptyStateCreateBtn" class="sketch-btn" style="padding: 1rem 2rem; font-size: 1.125rem;" data-i18n="plan_empty_cta">创建我的第一个计划</button>

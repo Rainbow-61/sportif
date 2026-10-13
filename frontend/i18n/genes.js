@@ -42,8 +42,8 @@ window.SPORTIF_I18N_PAGE = Object.assign(window.SPORTIF_I18N_PAGE || {}, {
   genes_upload_how_ancestry: { zh: 'AncestryDNA: 导出 DNA 数据', en: 'AncestryDNA: export your DNA data' },
   genes_upload_how_other: { zh: '其他基因检测公司提供的 VCF 文件', en: 'VCF files from other genetic testing providers' },
   genes_upload_privacy: {
-    zh: '🔒 你的数据将被加密存储，仅用于个性化训练建议',
-    en: '🔒 Your data is stored encrypted and used only for personalized training advice',
+    zh: '你的数据将被加密存储，仅用于个性化训练建议',
+    en: 'Your data is stored encrypted and used only for personalized training advice',
   },
   genes_upload_invalid_type: { zh: '仅支持 .vcf 或 .vcf.gz 格式', en: 'Only .vcf or .vcf.gz files are supported' },
   genes_upload_failed: { zh: '上传失败', en: 'Upload failed' },
@@ -51,7 +51,7 @@ window.SPORTIF_I18N_PAGE = Object.assign(window.SPORTIF_I18N_PAGE || {}, {
   genes_uploading_hint: { zh: '文件上传中，请稍候', en: 'Uploading your file, please wait' },
 
   // ── 质量检查 ────────────────────────────────────────────────────────────
-  genes_quality_success_title: { zh: '✅ 文件上传成功', en: '✅ File uploaded' },
+  genes_quality_success_title: { zh: '文件上传成功', en: 'File uploaded' },
   genes_quality_done: { zh: '质量检查完成', en: 'Quality check complete' },
   genes_quality_report: { zh: '质量报告', en: 'Quality report' },
   genes_quality_filename: { zh: '文件名', en: 'File name' },
@@ -67,12 +67,12 @@ window.SPORTIF_I18N_PAGE = Object.assign(window.SPORTIF_I18N_PAGE || {}, {
   genes_quality_score: { zh: '质量评分', en: 'Quality score' },
   genes_quality_confidence: { zh: '置信度', en: 'Confidence' },
   genes_quality_analyzable: { zh: '可分析性', en: 'Analyzability' },
-  genes_quality_sufficient: { zh: '✅ 充足', en: '✅ Sufficient' },
-  genes_quality_insufficient: { zh: '⚠️ 不足', en: '⚠️ Insufficient' },
+  genes_quality_sufficient: { zh: '充足', en: 'Sufficient' },
+  genes_quality_insufficient: { zh: '不足', en: 'Insufficient' },
   genes_quality_continue: { zh: '继续 →', en: 'Continue →' },
   genes_quality_warning: {
-    zh: '⚠️ 文件质量不足，可能影响分析准确性',
-    en: '⚠️ File quality is insufficient and may affect analysis accuracy',
+    zh: '文件质量不足，可能影响分析准确性',
+    en: 'File quality is insufficient and may affect analysis accuracy',
   },
   genes_quality_upload_another: { zh: '上传其他文件', en: 'Upload another file' },
 
@@ -131,7 +131,7 @@ window.SPORTIF_I18N_PAGE = Object.assign(window.SPORTIF_I18N_PAGE || {}, {
   genes_consent_cancel_confirm: { zh: '确定要取消吗？你可以稍后再来分析。', en: 'Cancel now? You can come back and analyze later.' },
 
   // ── 分析中 ──────────────────────────────────────────────────────────────
-  genes_analyzing_title: { zh: '⏳ 正在分析你的基因数据...', en: '⏳ Analyzing your genetic data...' },
+  genes_analyzing_title: { zh: '正在分析你的基因数据...', en: 'Analyzing your genetic data...' },
   genes_analyzing_eta: { zh: '这通常需要 2-5 分钟', en: 'This usually takes 2-5 minutes' },
   genes_analyzing_extracting: { zh: '正在提取 SNP 位点...', en: 'Extracting SNP loci...' },
   genes_analyzing_step_validate: { zh: '文件验证', en: 'File validation' },
@@ -143,7 +143,7 @@ window.SPORTIF_I18N_PAGE = Object.assign(window.SPORTIF_I18N_PAGE || {}, {
   genes_analyzing_failed_message: { zh: '分析失败', en: 'Analysis failed' },
 
   // ── 报告视图 ────────────────────────────────────────────────────────────
-  genes_report_render_error_title: { zh: '✅ 你的基因档案已生成', en: '✅ Your gene archive is ready' },
+  genes_report_render_error_title: { zh: '你的基因档案已生成', en: 'Your gene archive is ready' },
   genes_report_render_error_desc: { zh: '分析已完成并入库，但这一页渲染时出错了。', en: 'The analysis finished and was saved, but this page failed to render.' },
   genes_report_render_error_label: { zh: '渲染错误：', en: 'Render error: ' },
   genes_report_render_error_note: {
@@ -151,7 +151,7 @@ window.SPORTIF_I18N_PAGE = Object.assign(window.SPORTIF_I18N_PAGE || {}, {
     en: 'No data was lost: the report and locus results are saved on the server. Refresh to retry; if it keeps happening, please send us this error message.',
   },
   genes_report_render_error_alert: { zh: '报告已生成，但页面渲染出错：{message}', en: 'The report was generated, but rendering failed: {message}' },
-  genes_report_title: { zh: '✅ 你的基因档案', en: '✅ Your gene archive' },
+  genes_report_title: { zh: '你的基因档案', en: 'Your gene archive' },
   genes_report_generated_at: { zh: '生成于 {date} · {version}', en: 'Generated {date} · {version}' },
   genes_report_overview: { zh: '运动基因概览', en: 'Athletic gene overview' },
   genes_report_loci_title: { zh: '基因位点详情 ({count} 个)', en: 'Gene loci ({count})' },
@@ -167,13 +167,13 @@ window.SPORTIF_I18N_PAGE = Object.assign(window.SPORTIF_I18N_PAGE || {}, {
   genes_report_status_error: { zh: '无法解读', en: 'Not interpretable' },
 
   // ── 类别雷达图 / 条形退化视图 ────────────────────────────────────────────
-  genes_category_power: { zh: '💪 爆发力', en: '💪 Power' },
-  genes_category_endurance: { zh: '🏃 耐力', en: '🏃 Endurance' },
-  genes_category_recovery: { zh: '🔋 恢复', en: '🔋 Recovery' },
-  genes_category_metabolism: { zh: '🔥 代谢', en: '🔥 Metabolism' },
-  genes_category_injury_risk: { zh: '⚠️ 损伤风险', en: '⚠️ Injury risk' },
-  genes_category_cardiac_risk: { zh: '❤️ 心脏风险', en: '❤️ Cardiac risk' },
-  genes_category_motivation: { zh: '🎯 运动动机', en: '🎯 Motivation' },
+  genes_category_power: { zh: '爆发力', en: 'Power' },
+  genes_category_endurance: { zh: '耐力', en: 'Endurance' },
+  genes_category_recovery: { zh: '恢复', en: 'Recovery' },
+  genes_category_metabolism: { zh: '代谢', en: 'Metabolism' },
+  genes_category_injury_risk: { zh: '损伤风险', en: 'Injury risk' },
+  genes_category_cardiac_risk: { zh: '心脏风险', en: 'Cardiac risk' },
+  genes_category_motivation: { zh: '运动动机', en: 'Motivation' },
   genes_category_power_short: { zh: '爆发力', en: 'Power' },
   genes_category_endurance_short: { zh: '耐力', en: 'Endurance' },
   genes_category_recovery_short: { zh: '恢复', en: 'Recovery' },
@@ -195,12 +195,12 @@ window.SPORTIF_I18N_PAGE = Object.assign(window.SPORTIF_I18N_PAGE || {}, {
   genes_list_sep: { zh: '、', en: ', ' },
 
   // ── 训练建议：规则级（有计划） ──────────────────────────────────────────
-  genes_advice_halt: { zh: '⚠️ 当前建议暂停加量并优先恢复（详见训练计划页）', en: '⚠️ We recommend pausing load increases and prioritising recovery (see the training plan)' },
-  genes_advice_medical: { zh: '🩺 需要先完成医学评估再训练', en: '🩺 Complete a medical evaluation before training' },
-  genes_advice_medical_reasons: { zh: '🩺 需要先完成医学评估再训练：{reasons}', en: '🩺 Complete a medical evaluation before training: {reasons}' },
+  genes_advice_halt: { zh: '当前建议暂停加量并优先恢复（详见训练计划页）', en: 'We recommend pausing load increases and prioritising recovery (see the training plan)' },
+  genes_advice_medical: { zh: '需要先完成医学评估再训练', en: 'Complete a medical evaluation before training' },
+  genes_advice_medical_reasons: { zh: '需要先完成医学评估再训练：{reasons}', en: 'Complete a medical evaluation before training: {reasons}' },
   genes_advice_reason_sep: { zh: '；', en: '; ' },
-  genes_advice_restriction: { zh: '🚫 {label}', en: '🚫 {label}' },
-  genes_advice_safety_title: { zh: '🚨 安全提示', en: '🚨 Safety alerts' },
+  genes_advice_restriction: { zh: '{label}', en: '{label}' },
+  genes_advice_safety_title: { zh: '安全提示', en: 'Safety alerts' },
   genes_advice_layer_group: { zh: '{label}（{count} 条）', en: '{label} ({count} rules)' },
   genes_advice_training_feedback: { zh: '训练反馈', en: 'Training feedback' },
   genes_advice_multi_gene: { zh: ' · 该规则含多基因（{genes}）', en: ' · multi-gene rule ({genes})' },
@@ -231,7 +231,7 @@ window.SPORTIF_I18N_PAGE = Object.assign(window.SPORTIF_I18N_PAGE || {}, {
     zh: '你还没有训练计划：下面是按位点整理的训练相关结论。创建计划后，这里会显示 <strong>命中的规则、证据强度与 PMID</strong>（与训练计划页共用同一份依据）。',
     en: 'You do not have a training plan yet: below are training-related conclusions grouped by locus. Once you create a plan, this section shows the <strong>matched rules, evidence strength and PMIDs</strong> (the same source as the training plan page).',
   },
-  genes_advice_relevant_loci: { zh: '🎯 与训练相关的位点（{count} 个）', en: '🎯 Training-related loci ({count})' },
+  genes_advice_relevant_loci: { zh: '与训练相关的位点（{count} 个）', en: 'Training-related loci ({count})' },
   genes_advice_genotype_prefix: { zh: ' · 基因型 {genotype}', en: ' · genotype {genotype}' },
   genes_advice_not_applicable: { zh: '该位点影响不适用于此基因型', en: 'This locus does not affect your genotype' },
   genes_advice_recommended_actions: { zh: '建议：{actions}', en: 'Suggested: {actions}' },

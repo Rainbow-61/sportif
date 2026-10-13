@@ -360,7 +360,9 @@ test('⑥ 技术细节默认折叠：GQ/DP/FILTER 不在结论之前出现', asy
   assert.match(html, /<details class="gene-detail-fold">/, '技术细节应是折叠块');
   assert.ok(!/<details[^>]*\sopen/.test(html), '折叠块默认必须是收起的');
 
-  const beforeTechnical = html.split('🔎 技术细节')[0];
+  // ⚠️ 锚点不能带 emoji：全站已清掉装饰性 emoji（`🔎 技术细节` → `技术细节`），
+  // 带 emoji 的 split 会切不开、把整页当成"技术细节之前"，断言就白写了。
+  const beforeTechnical = html.split('技术细节')[0];
   for (const hidden of ['GQ', '深度 DP', 'FILTER', '质量分']) {
     assert.ok(!beforeTechnical.includes(hidden), `${hidden} 属于分析过程量，不应出现在技术细节之前`);
   }

@@ -606,7 +606,7 @@
     if (safety.halt_recommended) {
       alerts.push({
         color: '#f87171',
-        text: `⚠️ ${t('plan_alert_halt', '根据当前反馈/基因风险，建议暂停加量并优先恢复')}`
+        text: `${t('plan_alert_halt', '根据当前反馈/基因风险，建议暂停加量并优先恢复')}`
       });
     }
 
@@ -617,14 +617,14 @@
         .filter(Boolean);
       alerts.push({
         color: '#f87171',
-        text: `🩺 ${t('plan_alert_medical_required', '需要先完成医学评估再训练')}`
+        text: `${t('plan_alert_medical_required', '需要先完成医学评估再训练')}`
           + (reasons.length ? `${t('plan_colon', '：')}${joinSentences(reasons)}` : '')
       });
     } else if ((safety.medical_notes || []).length) {
       const note = safety.medical_notes[0] || {};
       alerts.push({
         color: '#fbbf24',
-        text: `🩺 ${note.reason || t('plan_alert_medical_optional', '建议进行一次心脏/关节评估')}`
+        text: `${note.reason || t('plan_alert_medical_optional', '建议进行一次心脏/关节评估')}`
       });
     }
 
@@ -1241,13 +1241,13 @@
         if (plan.status === 'completed') {
           statusText = statusLabel('completed');
           statusClass = 'completed';
-          actionButton = `<button class="delete-plan-btn" data-plan-id="${plan.id}" title="${t('plan_delete', '删除计划')}">🗑️</button>`;
+          actionButton = `<button class="delete-plan-btn" data-plan-id="${plan.id}" title="${t('plan_delete', '删除计划')}"></button>`;
         } else if (plan.status === 'paused') {
           statusText = statusLabel('paused');
           statusClass = 'paused';
           actionButton = `
             <button class="switch-plan-btn" data-plan-id="${plan.id}" title="${t('plan_switch_hint', '切换到此计划')}">${t('plan_switch', '切换计划')}</button>
-            <button class="delete-plan-btn" data-plan-id="${plan.id}" title="${t('plan_delete', '删除计划')}">🗑️</button>
+            <button class="delete-plan-btn" data-plan-id="${plan.id}" title="${t('plan_delete', '删除计划')}"></button>
           `;
         } else if (plan.status === 'pending') {
           statusText = statusLabel('pending');
@@ -1256,7 +1256,7 @@
         } else if (plan.status === 'cancelled') {
           statusText = statusLabel('cancelled');
           statusClass = 'cancelled';
-          actionButton = `<button class="delete-plan-btn" data-plan-id="${plan.id}" title="${t('plan_delete', '删除计划')}">🗑️</button>`;
+          actionButton = `<button class="delete-plan-btn" data-plan-id="${plan.id}" title="${t('plan_delete', '删除计划')}"></button>`;
         }
 
         return `

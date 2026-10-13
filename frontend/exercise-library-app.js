@@ -70,7 +70,6 @@
     } catch (error) {
       console.error('Failed to load exercises:', error);
       elements.loadingState.innerHTML = `
-        <div style="font-size: 3rem; margin-bottom: 1rem;">❌</div>
         <h2>${t('library_load_failed_title')}</h2>
         <p style="color: var(--muted);">${t('library_load_failed_desc')}</p>
       `;

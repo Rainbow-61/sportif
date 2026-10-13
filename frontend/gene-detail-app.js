@@ -51,14 +51,14 @@
 
   /** 类别标签：[i18n 键, 中文原文兜底]（渲染时取词，切语言后重渲染即生效）。 */
   const CATEGORY_LABELS = {
-    power: ['gene_detail_category_power', '💪 爆发力'],
-    endurance: ['gene_detail_category_endurance', '🏃 耐力'],
-    recovery: ['gene_detail_category_recovery', '🔋 恢复'],
-    metabolism: ['gene_detail_category_metabolism', '🔥 代谢'],
-    injury_risk: ['gene_detail_category_injury_risk', '⚠️ 损伤风险'],
-    cardiac_risk: ['gene_detail_category_cardiac_risk', '❤️ 心脏风险'],
-    motivation: ['gene_detail_category_motivation', '🎯 运动动机'],
-    other: ['gene_detail_category_other', '🧬 其他']
+    power: ['gene_detail_category_power', '爆发力'],
+    endurance: ['gene_detail_category_endurance', '耐力'],
+    recovery: ['gene_detail_category_recovery', '恢复'],
+    metabolism: ['gene_detail_category_metabolism', '代谢'],
+    injury_risk: ['gene_detail_category_injury_risk', '损伤风险'],
+    cardiac_risk: ['gene_detail_category_cardiac_risk', '心脏风险'],
+    motivation: ['gene_detail_category_motivation', '运动动机'],
+    other: ['gene_detail_category_other', '其他']
   };
 
   /** 判定状态标签：[i18n 键, 中文原文兜底]。 */
@@ -327,7 +327,7 @@
     document.getElementById('gene-detail-main').innerHTML = `
       <div class="gene-detail-header">
         <div class="gene-detail-eyebrow">${categoryLabel(category)}</div>
-        <h1 class="gene-detail-title">🧬 ${esc(gene)}</h1>
+        <h1 class="gene-detail-title">${esc(gene)}</h1>
         <div class="gene-detail-meta">
           <span>${esc(state.rsid)}</span>
           ${chromosome ? `<span>•</span><span>${esc(t('gene_detail_chromosome', '{chromosome} 号染色体', { chromosome }))}</span>` : ''}
@@ -361,12 +361,12 @@
 
     return `
       <section class="gene-section result-section">
-        <h2>${t('gene_detail_your_result', '📊 你的结果')}</h2>
+        <h2>${t('gene_detail_your_result', '你的结果')}</h2>
 
         <div class="result-headline">
           <span class="result-genotype">${esc(genotype)}</span>
           <p class="result-conclusion">${esc(finding.phenotype_conclusion || '')}</p>
-          ${finding.injury_alert ? `<p class="injury-alert">${t('gene_detail_injury_alert', '⚠️ 该位点带有损伤风险提示')}</p>` : ''}
+          ${finding.injury_alert ? `<p class="injury-alert">${t('gene_detail_injury_alert', '该位点带有损伤风险提示')}</p>` : ''}
         </div>
 
         <div class="result-box">
@@ -397,7 +397,7 @@
   function renderNoFinding(locus) {
     return `
       <section class="gene-section result-section">
-        <h2>${t('gene_detail_your_result', '📊 你的结果')}</h2>
+        <h2>${t('gene_detail_your_result', '你的结果')}</h2>
         <div class="explanation-box">
           <p>${t('gene_detail_no_finding', '这份报告里没有 {rsid} 的判定结果；下面是该位点的面板参考资料。', { rsid: esc(state.rsid || '') })}</p>
         </div>
@@ -436,7 +436,7 @@
 
     return `
       <section class="gene-section">
-        <h2>${t('gene_detail_what_it_means', '💡 这说明什么？')}</h2>
+        <h2>${t('gene_detail_what_it_means', '这说明什么？')}</h2>
         ${rows.length ? `<div class="meaning-grid">${rows.join('')}</div>`
           : `<div class="explanation-box"><p>${t('gene_detail_no_conclusion', '该位点当前没有可解读的结论。')}</p></div>`}
         ${!applies ? `<p class="snp-status">${t('gene_detail_carrier_note', '注意：该位点的遗传影响当前不适用于你的基因型，以上为携带信息。')}</p>` : ''}
@@ -464,7 +464,7 @@
 
     return `
       <section class="gene-section" id="gene-training-effect">
-        <h2>${t('gene_detail_training_effect', '🎯 对你的训练意味着什么')}</h2>
+        <h2>${t('gene_detail_training_effect', '对你的训练意味着什么')}</h2>
         ${body}
         <p class="snp-status">${t('gene_detail_advice_footer', '以上规则会直接改变训练计划的参数或动作；练后反馈带来的调整不在这里，见训练计划页。')}</p>
       </section>
@@ -523,7 +523,7 @@
 
     return `
       <section class="gene-section">
-        <h2>${t('gene_detail_science', '📚 科学依据')}</h2>
+        <h2>${t('gene_detail_science', '科学依据')}</h2>
 
         <div class="evidence-box">
           ${references.length ? `
@@ -571,7 +571,7 @@
     if (!frequencies || Object.keys(frequencies).length === 0) {
       return `
         <div class="population-block">
-          <h3>${t('gene_detail_population_full', '📈 人群分布（等位基因频率）')}</h3>
+          <h3>${t('gene_detail_population_full', '人群分布（等位基因频率）')}</h3>
           <p class="snp-status">${esc(reference.note || t('gene_detail_no_frequency', '该位点暂无东亚人群频率数据（面板未提供），因此不做人群对比。'))}</p>
         </div>
       `;
@@ -596,7 +596,7 @@
 
     return `
       <div class="population-block">
-        <h3>${t('gene_detail_population_full', '📈 人群分布（等位基因频率）')}</h3>
+        <h3>${t('gene_detail_population_full', '人群分布（等位基因频率）')}</h3>
         <div class="frequency-chart">${rows}</div>
         <p class="snp-status">
           ${t('gene_detail_data_source', '数据来源：{source}', { source: databaseLabel(reference.database) })}
@@ -637,7 +637,7 @@
     return `
       <section class="gene-section">
         <details class="gene-detail-fold">
-          <summary>${t('gene_detail_technical', '🔎 技术细节（数据质量与判定来源）')}</summary>
+          <summary>${t('gene_detail_technical', '技术细节（数据质量与判定来源）')}</summary>
 
           <div class="evidence-box">
             ${hasConfidence ? `
@@ -676,7 +676,7 @@
   function renderDisclaimer() {
     return `
       <section class="gene-section disclaimer-section">
-        <h2>${t('gene_detail_disclaimer_title', '⚠️ 免责声明')}</h2>
+        <h2>${t('gene_detail_disclaimer_title', '免责声明')}</h2>
         <div class="disclaimer-box">
           <ul>
             <li>${t('gene_detail_disclaimer_1', '基因分析结果仅供参考，不构成医疗建议')}</li>
@@ -693,7 +693,7 @@
   function showError(message) {
     document.getElementById('gene-detail-main').innerHTML = `
       <div class="error-state">
-        <h2>❌ ${esc(message)}</h2>
+        <h2>${esc(message)}</h2>
         <p><a href="genes.html" class="btn-primary">${t('gene_detail_back_plain', '返回基因档案')}</a></p>
       </div>
     `;

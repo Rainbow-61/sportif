@@ -55,7 +55,6 @@
             <div class="panel reveal" style="margin-bottom: 2rem;">
                 <div style="display: flex; gap: 1rem; margin-bottom: 1.5rem; flex-wrap: wrap; align-items: center;">
                     <div style="flex: 1; min-width: 200px; position: relative;">
-                        <span style="position: absolute; left: 1rem; top: 50%; transform: translateY(-50%); color: var(--muted); font-size: 1.25rem;">🔍</span>
                         <input
                             type="search"
                             id="searchInput"
@@ -91,14 +90,12 @@
 
             <!-- 加载中 -->
             <div id="loadingState" class="panel" style="text-align: center; padding: 3rem 2rem;">
-                <div style="font-size: 3rem; margin-bottom: 1rem;">⏳</div>
                 <h2 data-i18n="loading">加载中...</h2>
                 <p style="color: var(--muted);" data-i18n="loading_exercises">正在加载动作库</p>
             </div>
 
             <!-- 空状态 -->
             <div id="emptyState" class="panel" style="display: none; text-align: center; padding: 3rem 2rem;">
-                <div style="font-size: 3rem; margin-bottom: 1rem;">🔍</div>
                 <h2 data-i18n="no_results">未找到动作</h2>
                 <p style="color: var(--muted);" data-i18n="try_different_filters">尝试调整搜索词或筛选条件</p>
             </div>

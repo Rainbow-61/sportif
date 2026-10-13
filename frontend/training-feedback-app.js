@@ -313,7 +313,7 @@
 
       // 带 {message} 的兜底用模板字符串：里面的 \n 必须是真换行才能与词典 zh 一致
       if (data.warnings) {
-        alert(t('feedback_submitted_warning', `已提交。\n\n⚠️ {warnings}`, { warnings: data.warnings }));
+        alert(t('feedback_submitted_warning', `已提交。\n\n{warnings}`, { warnings: data.warnings }));
       } else {
         alert(t('feedback_submitted', '反馈已提交，计划会在你点击"根据本周反馈调整计划"后更新。'));
       }

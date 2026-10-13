@@ -24,14 +24,14 @@ window.SPORTIF_I18N_PAGE = Object.assign(window.SPORTIF_I18N_PAGE || {}, {
   gene_detail_chromosome: { zh: '{chromosome} 号染色体', en: 'Chromosome {chromosome}' },
 
   // ── 类别标签 ────────────────────────────────────────────────────────────
-  gene_detail_category_power: { zh: '💪 爆发力', en: '💪 Power' },
-  gene_detail_category_endurance: { zh: '🏃 耐力', en: '🏃 Endurance' },
-  gene_detail_category_recovery: { zh: '🔋 恢复', en: '🔋 Recovery' },
-  gene_detail_category_metabolism: { zh: '🔥 代谢', en: '🔥 Metabolism' },
-  gene_detail_category_injury_risk: { zh: '⚠️ 损伤风险', en: '⚠️ Injury risk' },
-  gene_detail_category_cardiac_risk: { zh: '❤️ 心脏风险', en: '❤️ Cardiac risk' },
-  gene_detail_category_motivation: { zh: '🎯 运动动机', en: '🎯 Motivation' },
-  gene_detail_category_other: { zh: '🧬 其他', en: '🧬 Other' },
+  gene_detail_category_power: { zh: '爆发力', en: 'Power' },
+  gene_detail_category_endurance: { zh: '耐力', en: 'Endurance' },
+  gene_detail_category_recovery: { zh: '恢复', en: 'Recovery' },
+  gene_detail_category_metabolism: { zh: '代谢', en: 'Metabolism' },
+  gene_detail_category_injury_risk: { zh: '损伤风险', en: 'Injury risk' },
+  gene_detail_category_cardiac_risk: { zh: '心脏风险', en: 'Cardiac risk' },
+  gene_detail_category_motivation: { zh: '运动动机', en: 'Motivation' },
+  gene_detail_category_other: { zh: '其他', en: 'Other' },
 
   // ── 判定状态（后端 status）──────────────────────────────────────────────
   gene_detail_status_detected: { zh: '已直接检出', en: 'Directly observed' },
@@ -54,7 +54,7 @@ window.SPORTIF_I18N_PAGE = Object.assign(window.SPORTIF_I18N_PAGE || {}, {
   gene_detail_confidence_low: { zh: '低', en: 'Low' },
 
   // ── ① 你的结果 ──────────────────────────────────────────────────────────
-  gene_detail_your_result: { zh: '📊 你的结果', en: '📊 Your result' },
+  gene_detail_your_result: { zh: '你的结果', en: 'Your result' },
   gene_detail_label_detection: { zh: '检测方式', en: 'How it was called' },
   gene_detail_label_confidence: { zh: '结果可信度', en: 'Result confidence' },
   gene_detail_not_called: { zh: '未检出', en: 'Not called' },
@@ -73,9 +73,9 @@ window.SPORTIF_I18N_PAGE = Object.assign(window.SPORTIF_I18N_PAGE || {}, {
   gene_detail_locus_phenotype: { zh: '该位点的表型：{phenotype}', en: 'Phenotype of this locus: {phenotype}' },
 
   // ── ② 这说明什么 ────────────────────────────────────────────────────────
-  gene_detail_what_it_means: { zh: '💡 这说明什么？', en: '💡 What does this mean?' },
+  gene_detail_what_it_means: { zh: '这说明什么？', en: 'What does this mean?' },
   gene_detail_no_conclusion: { zh: '该位点当前没有可解读的结论。', en: 'There is no interpretable conclusion for this locus yet.' },
-  gene_detail_injury_alert: { zh: '⚠️ 该位点带有损伤风险提示', en: '⚠️ This locus carries an injury-risk flag' },
+  gene_detail_injury_alert: { zh: '该位点带有损伤风险提示', en: 'This locus carries an injury-risk flag' },
   gene_detail_interpretation: { zh: '解读', en: 'Interpretation' },
   gene_detail_training_impact: { zh: '训练影响', en: 'Training impact' },
   gene_detail_gene_function: { zh: '基因功能', en: 'Gene function' },
@@ -85,7 +85,7 @@ window.SPORTIF_I18N_PAGE = Object.assign(window.SPORTIF_I18N_PAGE || {}, {
   },
 
   // ── ③ 对你的训练意味着什么（本位点命中的规则，与计划页同源）─────────────
-  gene_detail_training_effect: { zh: '🎯 对你的训练意味着什么', en: '🎯 What this means for your training' },
+  gene_detail_training_effect: { zh: '对你的训练意味着什么', en: 'What this means for your training' },
   gene_detail_advice_no_plan: {
     zh: '还没有可读取的训练计划；建立计划后，这里会列出本位点实际触发的调整规则。',
     en: 'No training plan is available yet; once you have one, the rules this locus actually triggered will be listed here.',
@@ -103,7 +103,7 @@ window.SPORTIF_I18N_PAGE = Object.assign(window.SPORTIF_I18N_PAGE || {}, {
   },
 
   // ── ④ 科学依据 ──────────────────────────────────────────────────────────
-  gene_detail_science: { zh: '📚 科学依据', en: '📚 Scientific evidence' },
+  gene_detail_science: { zh: '科学依据', en: 'Scientific evidence' },
   gene_detail_references: { zh: '参考文献', en: 'References' },
   gene_detail_no_reference: { zh: '该位点面板未提供文献', en: 'The panel provides no paper for this locus' },
   gene_detail_evidence_note: { zh: '证据说明', en: 'Evidence note' },
@@ -111,7 +111,7 @@ window.SPORTIF_I18N_PAGE = Object.assign(window.SPORTIF_I18N_PAGE || {}, {
   gene_detail_source_label_note: { zh: '（数据来源体系名，不是文献）', en: ' (a data-source system name, not a citation)' },
 
   // ── ④ 人群分布（背景资料，不再是独立一节）──────────────────────────────
-  gene_detail_population_full: { zh: '📈 人群分布（等位基因频率）', en: '📈 Population distribution (allele frequency)' },
+  gene_detail_population_full: { zh: '人群分布（等位基因频率）', en: 'Population distribution (allele frequency)' },
   gene_detail_no_frequency: {
     zh: '该位点暂无东亚人群频率数据（面板未提供），因此不做人群对比。',
     en: 'No East Asian frequency data is available for this locus (not provided by the panel), so no population comparison is made.',
@@ -125,7 +125,7 @@ window.SPORTIF_I18N_PAGE = Object.assign(window.SPORTIF_I18N_PAGE || {}, {
   gene_detail_panel_line: { zh: '面板：{panel} {version} · 参考基因组 {genome}', en: 'Panel: {panel} {version} · reference genome {genome}' },
 
   // ── ⑤ 技术细节（默认折叠）──────────────────────────────────────────────
-  gene_detail_technical: { zh: '🔎 技术细节（数据质量与判定来源）', en: '🔎 Technical details (data quality and how it was called)' },
+  gene_detail_technical: { zh: '技术细节（数据质量与判定来源）', en: 'Technical details (data quality and how it was called)' },
   gene_detail_label_determination: { zh: '判定', en: 'Call' },
   gene_detail_label_source: { zh: '判定来源', en: 'Call source' },
   gene_detail_label_position: { zh: '位置', en: 'Position' },
@@ -133,7 +133,7 @@ window.SPORTIF_I18N_PAGE = Object.assign(window.SPORTIF_I18N_PAGE || {}, {
   gene_detail_quality_dp: { zh: '深度 DP', en: 'Depth DP' },
 
   // ── 免责声明 ────────────────────────────────────────────────────────────
-  gene_detail_disclaimer_title: { zh: '⚠️ 免责声明', en: '⚠️ Disclaimer' },
+  gene_detail_disclaimer_title: { zh: '免责声明', en: 'Disclaimer' },
   gene_detail_disclaimer_1: { zh: '基因分析结果仅供参考，不构成医疗建议', en: 'Genetic analysis is for reference only and is not medical advice' },
   gene_detail_disclaimer_2: { zh: '结果受限于当前科学证据，可能随研究进展更新', en: 'Results reflect current scientific evidence and may change as research advances' },
   gene_detail_disclaimer_3: { zh: '运动表现受多种因素影响（环境、训练、营养、心理等）', en: 'Athletic performance depends on many factors (environment, training, nutrition, mindset and more)' },

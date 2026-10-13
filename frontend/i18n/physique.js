@@ -17,7 +17,7 @@ window.SPORTIF_I18N_PAGE = Object.assign(window.SPORTIF_I18N_PAGE || {}, {
     zh: '基于训练数据的身体素质综合分析',
     en: 'A composite read on physical qualities, built from your training data',
   },
-  physique_map_title: { zh: '🗺️ 肌肉地形图', en: '🗺️ Muscle terrain map' },
+  physique_map_title: { zh: '肌肉地形图', en: 'Muscle terrain map' },
   physique_view_front: { zh: '正面', en: 'Front' },
   physique_view_back: { zh: '背面', en: 'Back' },
   physique_hatch_note: {

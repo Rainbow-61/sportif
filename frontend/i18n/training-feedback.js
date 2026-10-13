@@ -17,17 +17,17 @@ window.SPORTIF_I18N_PAGE = Object.assign(window.SPORTIF_I18N_PAGE || {}, {
   feedback_duration_minutes: { zh: '{minutes} 分钟', en: '{minutes} min' },
 
   // 疲劳度
-  feedback_fatigue_title: { zh: '💪 疲劳度', en: '💪 Fatigue' },
+  feedback_fatigue_title: { zh: '疲劳度', en: 'Fatigue' },
   feedback_fatigue_label: { zh: '整体疲劳感', en: 'Overall fatigue' },
   feedback_fatigue_scale: { zh: '0=完全不累 → 10=精疲力尽', en: '0 = not tired at all → 10 = completely exhausted' },
 
   // 肌肉酸痛
-  feedback_soreness_title: { zh: '🔥 肌肉酸痛', en: '🔥 Muscle soreness' },
+  feedback_soreness_title: { zh: '肌肉酸痛', en: 'Muscle soreness' },
   feedback_soreness_label: { zh: '肌肉酸痛程度', en: 'Muscle soreness' },
   feedback_soreness_scale: { zh: '0=无酸痛 → 10=严重酸痛', en: '0 = no soreness → 10 = severe soreness' },
 
   // 完成率
-  feedback_completion_title: { zh: '✅ 完成率', en: '✅ Completion rate' },
+  feedback_completion_title: { zh: '完成率', en: 'Completion rate' },
   feedback_completion_label: { zh: '本次训练完成比例（0-100%）', en: 'Share of this session completed (0-100%)' },
   feedback_completion_hint_auto: {
     zh: '按已完成组数自动估算（{completed}/{total} 组）',
@@ -36,7 +36,7 @@ window.SPORTIF_I18N_PAGE = Object.assign(window.SPORTIF_I18N_PAGE || {}, {
   feedback_completion_hint_manual: { zh: '按实际完成情况填写', en: 'Enter what you actually completed' },
 
   // 疼痛 / 不适
-  feedback_pain_title: { zh: '⚠️ 疼痛或不适', en: '⚠️ Pain or discomfort' },
+  feedback_pain_title: { zh: '疼痛或不适', en: 'Pain or discomfort' },
   feedback_pain_question: { zh: '是否有疼痛或不适感？', en: 'Any pain or discomfort?' },
   feedback_pain_no: { zh: '无疼痛', en: 'No pain' },
   feedback_pain_yes: { zh: '有疼痛', en: 'Yes, pain' },
@@ -52,7 +52,7 @@ window.SPORTIF_I18N_PAGE = Object.assign(window.SPORTIF_I18N_PAGE || {}, {
   },
 
   // 备注
-  feedback_notes_title: { zh: '📝 其他备注', en: '📝 Other notes' },
+  feedback_notes_title: { zh: '其他备注', en: 'Other notes' },
   feedback_notes_ph: {
     zh: '记录今天的训练感受、遇到的问题或任何想法...（可选）',
     en: 'Note how the session felt, any issues or ideas... (optional)',
@@ -71,7 +71,7 @@ window.SPORTIF_I18N_PAGE = Object.assign(window.SPORTIF_I18N_PAGE || {}, {
     zh: '反馈已提交，计划会在你点击"根据本周反馈调整计划"后更新。',
     en: 'Feedback submitted. The plan updates after you click "Apply this week\'s feedback".',
   },
-  feedback_submitted_warning: { zh: '已提交。\n\n⚠️ {warnings}', en: 'Submitted.\n\n⚠️ {warnings}' },
+  feedback_submitted_warning: { zh: '已提交。\n\n{warnings}', en: 'Submitted.\n\n{warnings}' },
   feedback_submit_failed: {
     zh: '反馈提交失败：{message}\n已保留在本地，可稍后重试。',
     en: 'Feedback submission failed: {message}\nIt is kept locally, please retry later.',
