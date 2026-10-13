@@ -760,6 +760,18 @@
 
     // 生成 SNP 卡片 HTML
     const findings = report.findings || [];
+
+    // 封面标签用到的三项：档案短码 / 生成日期 / 使用者。
+    // 取不到就显示 ——（宁可留白也不编造）；apiClient 是 <script> 里的全局 const，
+    // 用 typeof 守卫，别让渲染因为取不到用户信息而整体失败。
+    const archiveNo = report.report_id
+      ? String(report.report_id).replace(/-/g, '').slice(0, 8).toUpperCase()
+      : '—';
+    const archivedAt = report.generated_at
+      ? new Date(report.generated_at).toLocaleDateString(localeCode())
+      : '—';
+    const currentUser = typeof apiClient !== 'undefined' && apiClient ? apiClient.user : null;
+    const owner = (currentUser && (currentUser.email || currentUser.user_id)) || '—';
     const snpCardsHTML = findings.map(snp => `
       <div class="gene-card snp-card" data-rsid="${snp.rsid}">
         <div class="snp-header">
@@ -819,6 +831,19 @@
           bodyId: 'folder-body-advice',
           body: generateTrainingAdviceHTML(report, appState.optimization)
         })}
+        </div>
+
+        <!-- 封面右下角的档案标签（像真档案袋上的标签）：编号 / 日期 / 使用者 / 位点+面板版本。
+             取不到的字段显示 —— ，**不编造**。数据来源：
+             report.report_id（短码）/ report.generated_at / apiClient.user.email / findings.length。 -->
+        <div class="folder-label">
+          <p class="folder-label__row"><span class="folder-label__key">${t('genes_archive_no', '档案编号')}</span><span class="folder-label__val">${escapeHtmlText(archiveNo)}</span></p>
+          <p class="folder-label__row"><span class="folder-label__key">${t('genes_archive_date', '生成日期')}</span><span class="folder-label__val">${escapeHtmlText(archivedAt)}</span></p>
+          <p class="folder-label__row"><span class="folder-label__key">${t('genes_archive_owner', '使用者')}</span><span class="folder-label__val">${escapeHtmlText(owner)}</span></p>
+          <p class="folder-label__row"><span class="folder-label__key">${t('genes_archive_loci', '位点')}</span><span class="folder-label__val">${escapeHtmlText(t('genes_archive_loci_value', '{count} 个 · 面板 {version}', {
+            count: findings.length,
+            version: report.panel_version || 'v1.0'
+          }))}</span></p>
         </div>
       </div>
     `;

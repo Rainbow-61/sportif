@@ -43,7 +43,7 @@
      纸袋在下半部分是大片空白牛皮纸，而不是刚好包住里面的纸）。
      min-height 保证三层全收起时也是一张立得住的纸袋，而不是一条窄边。 */
   padding: calc(var(--skeu-tab-height) + var(--space-4)) var(--space-5) var(--space-7);
-  min-height: 420px;
+  min-height: 480px;
   border: var(--skeu-line-width) solid var(--skeu-line);
   border-radius: var(--skeu-radius-paper);
   background: var(--brand-kraft-warm);
@@ -315,6 +315,70 @@
   fill: var(--skeu-hole-fill);
   stroke: var(--skeu-line);
   stroke-width: 1.4;
+}
+
+/* 封面右下角的档案标签：像真档案袋上贴的标签。
+   四行"键 ···· 值"，键用小号等宽字，值右对齐；行间用点线引导（dotted leader），
+   这是档案/表格标签的通用做法，也让数字串更好读。
+   取不到的字段由 JS 给 ——（不编造）。 */
+.folder-label {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  width: max-content;
+  max-width: 100%;
+  margin: var(--space-5) 0 0 auto;   /* 靠右 */
+  padding: var(--space-3) var(--space-4);
+  border: var(--skeu-line-width) solid rgba(78, 49, 30, 0.45);
+  border-radius: var(--skeu-radius-paper);
+  /* 标签纸比外皮亮一档，像另贴上去的一张纸 */
+  background: var(--surface);
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  box-shadow: var(--skeu-shadow-1);
+}
+
+.folder-label__row {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  margin: 0;
+  min-width: 0;
+}
+
+.folder-label__key {
+  flex: none;
+  color: var(--text-muted);
+  letter-spacing: 0.04em;
+}
+
+/* 点线引导：把键和值连起来（值长时也不会看错行） */
+.folder-label__row::after {
+  content: "";
+  order: 1;
+  flex: 1 1 var(--space-4);
+  min-width: var(--space-4);
+  border-bottom: 1px dotted rgba(78, 49, 30, 0.45);
+  transform: translateY(-2px);
+}
+
+.folder-label__val {
+  order: 2;
+  flex: none;
+  max-width: 60%;
+  overflow-wrap: anywhere;
+  color: var(--text);
+}
+
+@media (max-width: 640px) {
+  .folder-label {
+    margin-top: var(--space-4);
+    padding: var(--space-2) var(--space-3);
+  }
+
+  .folder-label__val {
+    max-width: 52%;
+  }
 }
 
 /* ── 窄屏：横向错位会挤压内容，改为不挪位、标签缩短 ───────────── */

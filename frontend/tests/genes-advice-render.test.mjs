@@ -321,3 +321,56 @@ test('多基因规则按"实际命中的基因"展示，不张冠李戴', async 
   // 不能把命中基因写成 FTO
   assert.doesNotMatch(advice, /FTO · rs1801282/);
 });
+
+test('封面右下角的档案标签：编号 / 日期 / 使用者 / 位点+面板版本', async () => {
+  const env = await boot();
+  const html = env.nodes.get('genes-main').innerHTML;
+
+  // 四行齐全（键走 i18n，值来自真实数据）
+  for (const key of ['档案编号', '生成日期', '使用者', '位点']) {
+    assert.match(html, new RegExp(`folder-label__key">${key}<`), `标签缺少「${key}」行`);
+  }
+
+  // 值：report_id 短码（大写）、/auth/me 的 email、generated_at、panel_version
+  assert.match(html, /folder-label__val">R1</, '档案编号应取 report_id 的短码');
+  assert.match(html, /folder-label__val">a@b\.com</, '使用者应取 /auth/me 的 email');
+  assert.match(html, /folder-label__val">[^<]*2026[^<]*</, '生成日期应来自 generated_at（不断言本地化格式）');
+  assert.match(html, /folder-label__val">[^<]*面板 v3\.0\.0</, '位点行要带面板版本');
+
+  // 位置：外皮内、三层之后（右下角，不是页面底部）
+  // ⚠️ 必须匹配**真实标签**，不能用裸类名 —— 模板里的注释也会提到 .folder-stack
+  // （"三层纸挂在其内的 .folder-stack 下"），裸 indexOf 会抓到注释、顺序判断就废了。
+  const shellAt = html.indexOf('<div class="folder-shell skeu-paper">');
+  const stackAt = html.indexOf('<div class="folder-stack" id="genes-folders">');
+  const labelAt = html.indexOf('<div class="folder-label">');
+  assert.ok(shellAt !== -1, '找不到外皮容器');
+  assert.ok(shellAt < stackAt && stackAt < labelAt,
+    `档案标签要在档案袋内部、且在三层之后（实际 shell=${shellAt} stack=${stackAt} label=${labelAt}）`);
+});
+
+test('档案标签取不到数据时显示 ——（不编造）', async () => {
+  // 用户没有 email/user_id（报告里的 report_id/generated_at 会从列表项保留下来，
+  // 所以这里只验证"使用者"这一项：拿不到就是 ——，绝不拿别的字段顶上）
+  const env = createEnvironment({
+    search: '',
+    token: 'test-token',
+    fetchImpl: (url) => {
+      if (url.includes('/auth/me')) return jsonResponse({ success: true, data: { membership: { tier: 'premium' } } });
+      if (url.includes('/optimization')) return jsonResponse({ success: false }, 500);
+      if (url.endsWith('/training/plans')) return jsonResponse({ success: false, data: [] }, 404);
+      if (url.endsWith('/genetic/reports')) return jsonResponse(REPORT_LIST);
+      if (url.includes('/genetic/reports/')) {
+        return jsonResponse({ success: true, data: { panel_version: 'v3.0.0', summary: {}, findings: [] } });
+      }
+      return jsonResponse({ success: false, data: [] }, 404);
+    },
+  });
+  loadScripts(env.sandbox, ['data/api-client.js', 'data/genetic-repository.js', 'genes-app.js']);
+  await settle(200);
+
+  const html = env.nodes.get('genes-main').innerHTML;
+  assert.match(html, /<div class="folder-label">/, '取不到字段时标签仍要在');
+  const owner = html.match(/使用者<\/span><span class="folder-label__val">([^<]*)</);
+  assert.ok(owner, '找不到"使用者"这一行的值');
+  assert.equal(owner[1], '—', '取不到使用者时必须显示 ——，不能拿别的字段顶上');
+});

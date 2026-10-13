@@ -88,6 +88,9 @@ test('③ 材质契约：不许出现"玻璃感"的写法', () => {
   // 描边必须是实色（半透明描边是玻璃边缘的特征）
   assert.match(FOLDER_CSS, /^\.folder__body\s*\{[^}]*border:\s*var\(--skeu-line-width\) solid var\(--skeu-line\)/m,
     '纸的边必须是实色 --skeu-line');
+  // 封面右下角的档案标签是"另贴上去的一张纸"，同样必须走硬投影 token
+  assert.match(FOLDER_CSS, /^\.folder-label\s*\{[^}]*box-shadow:\s*var\(--skeu-shadow-1\)/m,
+    '档案标签也必须用硬投影 token（它是贴上去的纸片）');
 });
 
 test('④ 降级安全：折叠挂在 .is-enhanced 下，JS 未加载时三层全部展开', () => {

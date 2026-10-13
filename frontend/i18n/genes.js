@@ -156,6 +156,12 @@ window.SPORTIF_I18N_PAGE = Object.assign(window.SPORTIF_I18N_PAGE || {}, {
   genes_report_overview: { zh: '运动基因概览', en: 'Athletic gene overview' },
   // 档案袋外皮上的标签（写明这份档案的面板版本，像档案袋侧脊上的标注）
   genes_folder_cover_label: { zh: '档案 · {version}', en: 'Archive · {version}' },
+  // 封面右下角的档案标签（像真档案袋上贴的标签）
+  genes_archive_no: { zh: '档案编号', en: 'Archive no.' },
+  genes_archive_date: { zh: '生成日期', en: 'Generated' },
+  genes_archive_owner: { zh: '使用者', en: 'Owner' },
+  genes_archive_loci: { zh: '位点', en: 'Loci' },
+  genes_archive_loci_value: { zh: '{count} 个 · 面板 {version}', en: '{count} · panel {version}' },
   genes_report_loci_title: { zh: '基因位点详情 ({count} 个)', en: 'Gene loci ({count})' },
   genes_report_advice_title: { zh: '训练建议', en: 'Training advice' },
   genes_report_upload_new: { zh: '上传新文件', en: 'Upload a new file' },
