@@ -62,8 +62,6 @@ window.SPORTIF_I18N_PAGE = Object.assign(window.SPORTIF_I18N_PAGE || {}, {
     en: 'Automatically adjust exercise selection and intensity based on your injury history and condition to lower the risk of injury',
   },
 
-  // 最近活动（空态）
-  'index_recent_title': { zh: '最近活动', en: 'Recent activity' },
-  'index_recent_empty': { zh: '还没有训练记录，', en: 'No training records yet.' },
-  'index_recent_empty_cta': { zh: '开始第一次训练', en: 'Start your first session' },
+  // （原「最近活动」空态的三个键已随区块删除：index_recent_title /
+  //   index_recent_empty / index_recent_empty_cta —— 无死键守门，留着会失败。）
 });
