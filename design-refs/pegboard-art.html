@@ -20,13 +20,22 @@
     h1 { margin: 0 0 var(--space-2, 8px); }
     .sheet-note { color: var(--text-muted); margin: 0 0 var(--space-6, 32px); font-size: var(--text-sm, 14px); }
     .sheet-key { font-family: var(--font-mono); font-size: var(--text-2xs, 11px); color: var(--text-muted); }
-    .peg-sport__sportname { font-weight: 600; }
+    /* 对照表里卡片一直显示（真实页面上是悬停/聚焦才出现） */
+    .peg-sport .peg-tip {
+      position: static;
+      transform: none;
+      opacity: 1;
+      visibility: visible;
+      margin-top: var(--space-2, 8px);
+      max-width: 200px;
+    }
   </style>
 </head>
 <body>
   <h1>洞洞板图形对照表</h1>
   <p class="sheet-note">
-    每格 = 一件器材：上面是挂钩、下面是图形，下面标出 gear 键与所属运动。
+    每格 = 一件器材：上面是挂钩、下面是图形，下面标出 gear 键与所属运动；
+    卡片在真实页面上是悬停/聚焦才出现，这里一直显示。
     这是开发预览（design-refs/），不属于前端构建物。
   </p>
 
@@ -43,11 +52,15 @@
       var host = document.getElementById('sheet');
 
       function cell(gearKey, sport) {
-        return '<article class="peg-sport" data-sport="' + sport.id + '" data-status="' + sport.status + '">'
-          + '<div class="peg-rack"><div class="peg-unit">' + art.hook() + art.gear(gearKey) + '</div></div>'
-          + '<div class="peg-label"><span class="peg-label__name">' + gearKey + '</span>'
-          + '<span class="peg-label__status">' + sport.names.zh + ' · ' + sport.status + '</span></div>'
-          + '</article>';
+        var name = (sport.names && sport.names.zh) || gearKey;
+        var desc = (sport.descs && sport.descs.zh) || '';
+        return '<div class="peg-sport" data-sport="' + sport.id + '" data-status="' + sport.status + '">'
+          + '<span class="peg-rack"><span class="peg-unit">' + art.hook() + art.gear(gearKey) + '</span></span>'
+          + '<span class="peg-tip">'
+          + '<span class="peg-tip__name">' + gearKey + ' · ' + name + '</span>'
+          + (desc ? '<span class="peg-tip__desc">' + desc + '</span>' : '')
+          + '<span class="peg-tip__status">' + sport.status + '</span>'
+          + '</span></div>';
       }
 
       var html = '';
@@ -57,7 +70,7 @@
       // 顺带把所有键（含未被数据引用的）也列出来，避免"画了但没人用"
       art.gearKeys().forEach(function (key) {
         var used = repo.getOnBoard().some(function (s) { return s.gear.indexOf(key) >= 0; });
-        if (!used) html += cell(key, { id: 'unused', status: 'reserved', names: { zh: '（未被数据引用）' } });
+        if (!used) html += cell(key, { id: 'unused-' + key, status: 'reserved', names: { zh: '（未被数据引用）' } });
       });
       host.innerHTML = html;
     }());

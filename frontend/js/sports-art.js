@@ -51,14 +51,43 @@
       '<ellipse class="art__line" cx="32" cy="33" rx="14" ry="6" fill="none"/>' +
       '<path class="art__gleam" d="M12 28a23 9 0 0 1 24-6"/>',
 
-    /** 登山包：包体 + 顶盖 + 前袋 + 顶扣带 + 压条 */
+    /** 登山包：按产品方提供的实物参考图（90L，黑包体 + 红面 + 灰网）重画。
+     *  部件自上而下：顶盖（红，带黑织带与白标）→ 主包体（黑）→
+     *  正面红面 + 两侧灰网 + 中央黑织带（三个金属扣）→ 侧袋 → 底仓（带印刷标）。
+     *  ⚠️ 包体上的印字（90L 等）**不写成文字**：这个尺寸下字会糊成一团，
+     *     用一道白条表示"这里有印刷"，不假装能读出内容。 */
     backpack:
-      '<rect class="art__body" x="13" y="15" width="38" height="44" rx="9"/>' +
-      '<path class="art__accent" d="M13 25a10 10 0 0 1 10-10h18a10 10 0 0 1 10 10v3H13z"/>' +
-      '<rect class="art__accent" x="21" y="37" width="22" height="15" rx="5"/>' +
-      '<rect class="art__metal" x="29" y="17" width="6" height="16" rx="2"/>' +
-      '<path class="art__line" d="M27 44h10M18 53h28" fill="none"/>' +
-      '<path class="art__gleam" d="M18 22v32"/>',
+      // 顶盖 + 织带 + 白标
+      '<path class="art__accent" d="M13 13a8 8 0 0 1 8-8h22a8 8 0 0 1 8 8v5H13z"/>' +
+      '<rect class="art__body" x="15" y="7" width="34" height="4" rx="2"/>' +
+      '<path class="art__mark" d="M27 12l4-5 3 4 2-2 4 3z"/>' +
+      // 主包体
+      '<path class="art__body" d="M15 17h34v31a6 6 0 0 1-6 6H21a6 6 0 0 1-6-6z"/>' +
+      // 正面红面 + 两侧灰网
+      '<rect class="art__accent" x="22" y="20" width="20" height="26"/>' +
+      '<rect class="art__metal" x="17" y="26" width="4" height="20"/>' +
+      '<rect class="art__metal" x="43" y="26" width="4" height="20"/>' +
+      // 中央黑织带 + 三个金属扣
+      '<rect class="art__body" x="29" y="20" width="6" height="26" rx="2"/>' +
+      '<rect class="art__metal" x="30" y="24" width="4" height="4" rx="1.5"/>' +
+      '<rect class="art__metal" x="30" y="31" width="4" height="4" rx="1.5"/>' +
+      '<rect class="art__metal" x="30" y="38" width="4" height="4" rx="1.5"/>' +
+      // 左右侧袋（黑 + 红边 + 扣）
+      '<rect class="art__body" x="9" y="25" width="6" height="19" rx="2"/>' +
+      '<rect class="art__accent" x="9" y="25" width="6" height="3" rx="1"/>' +
+      '<rect class="art__metal" x="10" y="33" width="4" height="3" rx="1"/>' +
+      '<rect class="art__body" x="49" y="25" width="6" height="19" rx="2"/>' +
+      '<rect class="art__accent" x="49" y="25" width="6" height="3" rx="1"/>' +
+      '<rect class="art__metal" x="50" y="33" width="4" height="3" rx="1"/>' +
+      // 底仓 + 印刷标
+      '<path class="art__body" d="M19 48h26v6a5 5 0 0 1-5 5H24a5 5 0 0 1-5-5z"/>' +
+      '<rect class="art__accent" x="24" y="51" width="16" height="5" rx="2"/>' +
+      '<rect class="art__mark" x="28" y="53" width="8" height="1.6" rx="0.8"/>' +
+      // 两侧露出的肩带
+      '<path class="art__body" d="M13 23l-4 7 3 1.6 4-7z"/>' +
+      '<path class="art__body" d="M51 23l4 7-3 1.6-4-7z"/>' +
+      // 左上高光
+      '<path class="art__gleam" d="M19 15v34"/>',
   };
 
   window.SportsArt = {

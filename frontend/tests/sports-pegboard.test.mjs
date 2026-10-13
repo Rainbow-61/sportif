@@ -172,3 +172,22 @@ test('⑥ 页面装配：CSS/脚本齐备且图形库先于页面脚本', () => 
     'nav-component.js 里 sports 要排在动作教学库之后');
   assert.match(NAV, /href: 'sports\.html', key: 'nav_sports'/);
 });
+
+test('⑦ 器材尺寸是一处可调的倍率（登山包按产品要求 4 倍）', () => {
+  const body = stripComments(PEG_CSS);
+
+  // 尺寸 = --art-base × --art-scale：改一个数就能调某件器材，不用碰 SVG
+  assert.match(body, /\.art\s*\{[^}]*--art-size:\s*calc\(var\(--art-base[^)]*\)\s*\*\s*var\(--art-scale/s,
+    '尺寸要用 base × scale 表达（否则"某件器材要更大"就得逐个写死宽高）');
+
+  const scale = /\.art--backpack\s*\{[^}]*--art-scale:\s*([\d.]+)/s.exec(body);
+  assert.ok(scale, '登山包要有自己的倍率（产品要求体积是跑鞋的 4 倍）');
+  assert.ok(Number(scale[1]) >= 1.5,
+    `登山包倍率 ${scale[1]} 太小，看不出"比跑鞋大很多"（面积 4 倍 → 线性 2）`);
+
+  // 包体上的印刷标不能写成文字（这个尺寸下字会糊）
+  assert.match(body, /\.art__mark\s*\{/, '印刷/品牌标要有 art__mark 类（只用白条，不写文字）');
+  const art = read('js/sports-art.js');
+  assert.match(art, /class="art__mark"/, '登山包要用 art__mark 画印刷标');
+  assert.doesNotMatch(art, /<text|font-family/, '图形里不写文字（缩放后会糊，也不便于换语言）');
+});
