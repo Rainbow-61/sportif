@@ -225,6 +225,54 @@ const BLOCK_COLORS = [
   '--success', '--brand-yellow', '--brand-blue', '--brand-green',
 ];
 
+/** 间距里仍"离档位"的值：多为逐处细调（14px / 10px / 2px…）。
+ *  只减不增 —— 新增间距请用 --space-*（4px 基：4/8/12/16/24/32/48/64）。 */
+const SPACE_LITERAL_BUDGET = 62;
+
+test('字号必须走 --text-* 档（只允许 clamp() 这类流体值）', () => {
+  const offenders = [];
+  for (const rule of allRules(CSS)) {
+    for (const d of rule.body.split(';')) {
+      const i = d.indexOf(':');
+      if (i === -1 || d.slice(0, i).trim() !== 'font-size') continue;
+      const value = d.slice(i + 1).trim();
+      // 允许：token、clamp()（流体标题：字号随视口插值，没法归到固定档）
+      if (/^var\(--text-[\w]+\)$/.test(value) || /^clamp\(/.test(value)) continue;
+      offenders.push(`${rule.selector.replace(/\s+/g, ' ')} { font-size: ${value} }`);
+    }
+  }
+  assert.deepEqual(offenders, [],
+    `字号应走 --text-2xs/xs/sm/base/lg/xl/2xl/3xl/4xl/5xl：\n  ${offenders.join('\n  ')}`);
+});
+
+test('间距走 --space-*（离档位的值只减不增）', () => {
+  const FREE = /^(0|auto|inherit|none|100%|50%)$/;
+  const leftover = [];
+  for (const rule of allRules(CSS)) {
+    for (const d of rule.body.split(';')) {
+      const i = d.indexOf(':');
+      if (i === -1) continue;
+      const prop = d.slice(0, i).trim();
+      if (!/^(padding|margin|gap|row-gap|column-gap)(-(top|right|bottom|left))?$/.test(prop)) continue;
+      const value = d.slice(i + 1).trim();
+      const free = value.split(/\s+/).filter((p) => p && !p.startsWith('var(') && !FREE.test(p));
+      if (free.length) leftover.push(`${rule.selector.replace(/\s+/g, ' ')} { ${prop}: ${value} }`);
+    }
+  }
+  assert.ok(leftover.length <= SPACE_LITERAL_BUDGET,
+    `间距离档位的值 ${leftover.length} 处，超过预算 ${SPACE_LITERAL_BUDGET}。`
+    + `\n新增间距请用 --space-1..8（4/8/12/16/24/32/48/64px）：\n  ${leftover.slice(0, 10).join('\n  ')}`);
+});
+
+test('字号与间距档位 token 必须齐备（尺度被删了要立刻发现）', () => {
+  for (const name of ['--text-2xs', '--text-xs', '--text-sm', '--text-base', '--text-lg',
+    '--text-xl', '--text-2xl', '--text-3xl', '--text-4xl', '--text-5xl',
+    '--space-1', '--space-2', '--space-3', '--space-4', '--space-5', '--space-6', '--space-7', '--space-8',
+    '--radius-sm', '--radius-md', '--radius-lg', '--radius-xl']) {
+    assert.ok(TOKENS.has(name), `缺少尺度 token ${name}`);
+  }
+});
+
 test('块面色不得用作文字色（必须走 -text 文字档）', () => {
   const offenders = [];
   for (const rule of allRules(CSS)) {
