@@ -18,7 +18,7 @@
             background: var(--panel);
             border: 1px solid var(--border);
             border-radius: 8px;
-            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+            box-shadow: 0 4px 12px var(--overlay-weak);
             z-index: 100;
             max-height: 400px;
             overflow-y: auto;
@@ -65,28 +65,28 @@
         }
 
         .plan-status-badge.active {
-            background: #4CAF50;
-            color: white;
+            background: var(--success);
+            color: var(--text-on-block);
         }
 
         .plan-status-badge.completed {
-            background: #e0e0e0;
-            color: #666;
+            background: var(--surface-strong);
+            color: var(--text-muted);
         }
 
         .plan-status-badge.paused {
-            background: #fff3cd;
-            color: #856404;
+            background: var(--accent-dim);
+            color: var(--accent-text);
         }
 
         .plan-status-badge.cancelled {
-            background: #f8d7da;
-            color: #721c24;
+            background: var(--danger-tint);
+            color: var(--danger-text);
         }
 
         .plan-status-badge.pending {
-            background: #2196F3;
-            color: white;
+            background: var(--accent-2);
+            color: var(--text-on-block);
         }
 
         .plan-dropdown-item-meta {
@@ -111,7 +111,7 @@
 
         .switch-plan-btn {
             background: var(--accent);
-            color: white;
+            color: var(--text-on-accent);
             border: none;
             border-radius: 4px;
             cursor: pointer;
@@ -144,7 +144,7 @@
             left: 0;
             width: 100%;
             height: 100%;
-            background: rgba(0, 0, 0, 0.5);
+            background: var(--overlay-scrim);
             backdrop-filter: blur(4px);
         }
 
@@ -152,7 +152,7 @@
             position: relative;
             background: var(--panel);
             border-radius: 12px;
-            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.2);
+            box-shadow: 0 8px 32px var(--overlay-strong);
             max-height: 90vh;
             overflow-y: auto;
             width: 90%;
@@ -271,7 +271,7 @@
         .rationale-title {
             margin: 0 0 0.35rem 0;
             font-size: 1.1rem;
-            color: #667eea;
+            color: var(--accent-2-text);
         }
 
         .rationale-fine-tune {
@@ -294,9 +294,9 @@
             cursor: pointer;
         }
 
-        .rationale-toggle:hover { color: var(--text); border-color: #667eea; }
+        .rationale-toggle:hover { color: var(--text); border-color: var(--accent-2-text); }
 
-        .rationale-toggle:focus-visible { outline: 2px solid #667eea; outline-offset: 2px; }
+        .rationale-toggle:focus-visible { outline: 2px solid var(--accent-2-text); outline-offset: 2px; }
 
         /* 只转属性、不加 transition 之外的重绘：一个 10px 的箭头，代价可忽略 */
         .rationale-toggle-chevron {
@@ -430,7 +430,7 @@
             <!-- 当前计划为何是这样：基因优化 + 练后反馈微调（统一数据源 /plans/<id>/optimization）
                  可折叠：头部（标题 + 最后微调一行 + 参数）始终可见，其余（来源/信号/变化/安全/依据/操作）
                  收进 #rationaleBody。折叠状态记在 localStorage，刷新后保持。 -->
-            <div id="planRationaleCard" class="panel reveal rationale-card" style="display: none; margin: 2rem 0; border-left: 4px solid #667eea;">
+            <div id="planRationaleCard" class="panel reveal rationale-card" style="display: none; margin: 2rem 0; border-left: 4px solid var(--accent-2);">
                 <div class="rationale-head">
                     <span class="rationale-icon" aria-hidden="true">🧬</span>
                     <div class="rationale-heading">
@@ -450,12 +450,12 @@
                     <div class="rationale-param">
                         <span aria-hidden="true">🏃</span>
                         <span class="rationale-param-label" data-i18n="plan_param_aerobic">有氧</span>
-                        <strong id="aerobicValue" style="color: #4ade80;">—</strong>
+                        <strong id="aerobicValue" style="color: var(--success-text);">—</strong>
                     </div>
                     <div class="rationale-param">
                         <span aria-hidden="true">💪</span>
                         <span class="rationale-param-label" data-i18n="plan_param_strength">力量</span>
-                        <strong id="strengthValue" style="color: #f87171;">—</strong>
+                        <strong id="strengthValue" style="color: var(--danger-text);">—</strong>
                     </div>
                     <div class="rationale-param">
                         <span aria-hidden="true">⚡</span>
@@ -500,7 +500,7 @@
                         <span id="feedbackAdjustmentStatus" style="font-size: 0.8rem; color: var(--muted);"></span>
                     </div>
 
-                    <a id="rationaleScienceLink" href="genes.html#training-advice" style="display: inline-flex; align-items: center; gap: 0.5rem; color: #667eea; text-decoration: none; font-size: 0.9rem; font-weight: 500;">
+                    <a id="rationaleScienceLink" href="genes.html#training-advice" style="display: inline-flex; align-items: center; gap: 0.5rem; color: var(--accent-2-text); text-decoration: none; font-size: 0.9rem; font-weight: 500;">
                         <span data-i18n="plan_science_link">查看完整优化原因与科学依据</span>
                         <span>→</span>
                     </a>
