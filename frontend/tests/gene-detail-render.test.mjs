@@ -1,4 +1,4 @@
-﻿/**
+/**
  * 基因详情页（gene-detail.html + gene-detail-app.js）渲染回归。
  *
  * 这曾经是"假数据重灾区"：页面内嵌 6 个位点的 GENE_METADATA、伪造东亚基因型频率、
@@ -9,6 +9,15 @@
  *   3. 没有 report 参数（= 刷新/分享链接）也能渲染；
  *   4. 报告内容按不可信文本转义；
  *   5. 缺参数/位点不存在时给出错误态。
+ *
+ * 2026-10 结构收敛（"一页只回答三个问题"，详见 gene-detail-app.js 文件头）后又加了：
+ *   6. 结果区先给结论，基因型直接出示（不再解释"参考/变异等位基因"）；
+ *   7. 面板静态 recommendations 不再渲染 —— 训练影响一律来自规则引擎；
+ *   8. 只列**本位点命中**的 safety/bias/recovery 规则，练后反馈不得出现在本页；
+ *   9. 面板定义的其他基因型整节删除（页面只讲你自己）；
+ *  10. GQ/DP/FILTER/质量分/判定枚举/坐标降级进默认折叠的"技术细节"；
+ *  11. 科学依据**只出示文献**，不展示"证据强度"分档；面板没有文献时必须明说；
+ *  12. 只有真正的 PMID 才生成 PubMed 链接（期刊引用不得被链到某个年份）。
  *
  * 运行：cd frontend && node --test tests/
  */
@@ -37,7 +46,13 @@ const PANEL = {
     phenotype: '快肌纤维功能',
     description: 'ACTN3 基因编码α-辅肌动蛋白-3。',
     evidence_strength: '中等',
-    references: ['PMID: 12879365', 'PMID: 18043716'],
+    references: [
+      // 已是标准引用（fetch_pubmed_citations.py 的产物形态）
+      'Pimenta E M, Coelho D B, Valente A, et al. ACTN3 R577X and sprint performance'
+        + '[J]. Journal of sports sciences, 2010;30(4):355-363. PMID: 12879365',
+      // 面板里尚未补元数据的裸 PMID
+      'PMID: 18043716',
+    ],
     alt_requires_homozygous: false,
     population_frequency_east_asian: { C: 0.78, T: 0.22 },
     genotype_effects: {
@@ -64,6 +79,50 @@ const PANEL = {
     genotype_effects: {
       TT: { interpretation: '无明确代谢优势' },
       CT: { interpretation: '中间状态' },
+    },
+    panel_name: 'Sportif 运动基因面板 v3.0',
+    panel_version: '3.0.0',
+    reference_genome: 'GRCh38/hg38',
+  },
+  /** 期刊引用但**没有** PMID（rs679620 的真实面板引用就是这样）。 */
+  rs679620: {
+    rsid: 'rs679620',
+    gene: 'MMP3',
+    chromosome: '11',
+    position_grch38: 102842889,
+    category: 'injury_risk',
+    phenotype: '软组织损伤（肌腱/韧带）',
+    description: '与肌腱/韧带损伤风险相关。',
+    evidence_strength: '中等',
+    references: ['J Sci Med Sport 2025;28(9)（无PMID）'],
+    evidence_note: '来源标注：万因（所属体系/人群频率来源；总表未提供对应文献）',
+    source_label: '万因',
+    alt_requires_homozygous: false,
+    population_frequency_east_asian: {},
+    genotype_effects: {
+      CC: { interpretation: '软组织损伤风险无额外升高' },
+    },
+    panel_name: 'Sportif 运动基因面板 v3.0',
+    panel_version: '3.0.0',
+    reference_genome: 'GRCh38/hg38',
+  },
+  /** 面板未提供任何文献的位点（真实：NAT2 rs1208）。 */
+  rs1208: {
+    rsid: 'rs1208',
+    gene: 'NAT2',
+    chromosome: '8',
+    position_grch38: 18400806,
+    category: 'power',
+    phenotype: '无氧效率',
+    description: '与无氧效率较高相关。',
+    evidence_strength: '中等',
+    references: [],
+    evidence_note: '来源标注：万因（所属体系/人群频率来源；总表未提供对应文献）',
+    source_label: '万因',
+    alt_requires_homozygous: false,
+    population_frequency_east_asian: {},
+    genotype_effects: {
+      GG: { interpretation: '无氧效率处于常规水平' },
     },
     panel_name: 'Sportif 运动基因面板 v3.0',
     panel_version: '3.0.0',
@@ -155,8 +214,41 @@ function apiStub(url, options, calls) {
   return jsonResponse({ success: false }, 404);
 }
 
-async function render(search) {
-  const env = createEnvironment({ search, fetchImpl: apiStub });
+/** 计划里"为什么长这样"：三条规则，只有第一条属于本位点且属于训练依据层。 */
+const OPTIMIZATION = {
+  rules_version: '1.0.0',
+  science: [
+    {
+      rule_id: 'bias_001', rule_name: '爆发力倾向训练占比', layer: 'bias',
+      layer_label: '基因倾向', rsid: 'rs1815739', gene: 'ACTN3',
+      your_genotype: 'CC', genotype_matched: true,
+      effects: [{ effect: '力量训练占比上调 10%', reason: 'ACTN3 快肌倾向' }],
+    },
+    {
+      rule_id: 'feedback_003', rule_name: '疲劳累积降量', layer: 'feedback',
+      layer_label: '练后反馈', rsid: null, effects: [{ effect: '训练量 -10%' }],
+    },
+    {
+      rule_id: 'bias_999', rule_name: '其他位点规则', layer: 'bias',
+      layer_label: '基因倾向', rsid: 'rs4880', gene: 'SOD2',
+      effects: [{ effect: '恢复日 +1' }],
+    },
+  ],
+};
+
+/** 带训练计划与优化说明的桩。 */
+function apiStubWithPlan(url, options, calls) {
+  if (url.endsWith('/training/plans')) {
+    return jsonResponse({ success: true, data: [{ id: 'p1', status: 'active' }] });
+  }
+  if (url.includes('/training/plans/p1/optimization')) {
+    return jsonResponse({ success: true, data: OPTIMIZATION });
+  }
+  return apiStub(url, options, calls);
+}
+
+async function render(search, fetchImpl = apiStub) {
+  const env = createEnvironment({ search, fetchImpl });
   loadScripts(env.sandbox, SCRIPTS);
   await settle();
   return { html: htmlOf(env.nodes), calls: env.calls, env };
@@ -173,15 +265,109 @@ test('带 report 参数：渲染真实报告 + 面板数据', async () => {
   assert.match(html, /pubmed\.ncbi\.nlm\.nih\.gov\/12879365/, '应给出 PMID 链接');
   assert.match(html, /3\.0\.0/, '应显示面板版本');
 
-  for (const genotype of ['CC', 'CT', 'TT']) {
-    assert.match(html, new RegExp(`>${genotype}<`), `应列出面板定义的全部基因型 ${genotype}`);
-  }
-
   assert.ok(
     calls.some((call) => call.url.includes('/genetic/panel/rs1815739')),
     `应调用面板接口，实际请求：${calls.map((call) => call.url).join(', ')}`,
   );
 });
+
+test('① 结果区先给结论，基因型直接出示（不再解释参考/变异等位基因）', async () => {
+  const { html } = await render('?rsid=rs1815739&report=r1');
+
+  assert.match(html, /result-conclusion">快肌纤维优势，爆发力倾向</, '一句话结论要出现在结果区');
+  assert.match(html, /confidence-level--high">高</, '可信度要分级展示，不是裸百分比');
+  assert.match(html, /已直接检出/, '要说明这是直接检出还是推定');
+  assert.ok(!html.includes('两个参考等位基因'), '等位基因构成解释已删除，直接看基因型即可');
+  assert.ok(!html.includes('变异等位基因'), 'REF/ALT 解释行已删除');
+});
+
+test('② 只讲你的基因型；面板静态"训练建议"清单已删除', async () => {
+  const { html } = await render('?rsid=rs1815739&report=r1');
+
+  assert.match(html, /正常 ACTN3 表达/, '应给出解读');
+  assert.match(html, /适合短跑、举重等爆发力项目/, '应给出训练影响');
+  assert.match(html, /ACTN3 基因编码α-辅肌动蛋白-3。/, '应给出基因功能');
+  assert.ok(
+    !html.includes('力量训练'),
+    '面板 genotype_effects.recommendations 不是建议、没有消费者，不得再渲染',
+  );
+});
+
+test('③ 训练影响只列本位点命中的基因层规则，不含练后反馈', async () => {
+  const { html } = await render('?rsid=rs1815739&report=r1', apiStubWithPlan);
+
+  assert.match(html, /爆发力倾向训练占比/, '应列出本位点命中的规则');
+  assert.match(html, /力量训练占比上调 10%/, '应给出这条规则对训练的具体影响');
+  assert.ok(!html.includes('疲劳累积降量'), '练后反馈（feedback 层）不属于基因详情页');
+  assert.ok(!html.includes('其他位点规则'), '别的 rsid 的规则不得混进来');
+  assert.match(html, /练后反馈带来的调整不在这里/, '必须说明练后反馈去哪里看');
+});
+
+test('③ 没有计划时不空转：给出明确提示', async () => {
+  const { html } = await render('?rsid=rs1815739&report=r1');
+
+  assert.match(html, /还没有可读取的训练计划/, '无计划要有说明，而不是空白或编造建议');
+});
+
+test('④ 科学依据只出示文献，不展示证据强度；没有文献要说清楚', async () => {
+  const { html } = await render('?rsid=rs1815739&report=r1');
+
+  assert.match(html, /PubMed: 12879365/, 'PMID 要以 PubMed 链接出示');
+  assert.match(html, /PubMed: 18043716/, '裸 PMID 条目同样要出链接');
+  assert.match(
+    html,
+    /Pimenta E M, Coelho D B, Valente A, et al\. ACTN3 R577X and sprint performance\[J\]\./,
+    '标准引用的正文必须渲染出来，不能只剩一个 PubMed 链接',
+  );
+  assert.ok(!html.includes('证据强度'), '证据强度分档已按要求移除');
+  assert.ok(!html.includes('中等'), '面板的"中等"枚举不得出现在页面上');
+
+  const withoutReference = await render('?rsid=rs1208&report=r1');
+  assert.match(
+    withoutReference.html,
+    /该位点面板未提供文献/,
+    '面板没有文献时必须明说，否则会被当成漏了',
+  );
+  assert.match(withoutReference.html, /万因/, '来源体系仍要标出');
+  assert.match(
+    withoutReference.html,
+    /数据来源体系名，不是文献/,
+    '来源体系必须标注它不是文献',
+  );
+});
+
+test('④ 只有真正的 PMID 才生成链接（期刊引用不得被链到某个年份）', async () => {
+  // rs679620 的引用是 `J Sci Med Sport 2025;28(9)（无PMID）`：旧实现用 /(\d+)/ 抓第一个数字，
+  // 会把 2025 当成 PMID 链到 pubmed/2025 —— 一个不存在的条目。
+  const { html } = await render('?rsid=rs679620&report=r1');
+
+  assert.match(html, /J Sci Med Sport 2025;28\(9\)/, '期刊引用应原样出示');
+  assert.ok(!html.includes('pubmed'), '非 PMID 引用不得生成 PubMed 链接');
+});
+
+test('⑤ 其他基因型整节已删除（页面只讲你自己）', async () => {
+  const { html } = await render('?rsid=rs1815739&report=r1');
+
+  assert.ok(!html.includes('面板定义的其他基因型'), '该区块已删除');
+  for (const genotype of ['CT', 'TT']) {
+    assert.ok(!html.includes(`>${genotype}<`), `不得再列出别人的基因型 ${genotype}`);
+  }
+});
+
+test('⑥ 技术细节默认折叠：GQ/DP/FILTER 不在结论之前出现', async () => {
+  const { html } = await render('?rsid=rs1815739&report=r1');
+
+  assert.match(html, /<details class="gene-detail-fold">/, '技术细节应是折叠块');
+  assert.ok(!/<details[^>]*\sopen/.test(html), '折叠块默认必须是收起的');
+
+  const beforeTechnical = html.split('🔎 技术细节')[0];
+  for (const hidden of ['GQ', '深度 DP', 'FILTER', '质量分']) {
+    assert.ok(!beforeTechnical.includes(hidden), `${hidden} 属于分析过程量，不应出现在技术细节之前`);
+  }
+  assert.match(html, /GRCh38 11:66560624/, '坐标属于技术细节');
+  assert.match(html, /纯合参考：两个等位基因都是参考型/, '判定枚举要转成人话，不能直接显示 HOM_REF');
+});
+
 
 test('不带 report 参数（刷新/分享链接）：回退到最新报告', async () => {
   const { html, calls } = await render('?rsid=rs1815739');
@@ -205,6 +391,7 @@ test('面板没有人群频率时：显示说明，不伪造频率条', async ()
   assert.match(html, /面板未提供东亚人群频率数据/, '应显示后端给出的说明');
   assert.ok(!html.includes('freq-bar-fill'), '不应渲染任何人群频率条');
   assert.match(html, /效应小且人群差异大/, 'evidence.relevant_studies 为字符串时也要显示');
+  assert.ok(!/样本数\s*</.test(html), 'sample_count 为 null 时不得留下"样本数"空尾巴');
 });
 
 test('报告文本按不可信内容转义（XSS）', async () => {

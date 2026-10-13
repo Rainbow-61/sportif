@@ -3,10 +3,32 @@
  *
  * 数据来源（全部来自后端，页面内不再保存任何位点数据副本）：
  *   - GET /api/v1/genetic/reports[/<report_id>]  -> 用户自己的位点结论
- *   - GET /api/v1/genetic/panel/<rsid>           -> 面板参考数据（基因型定义/证据/人群频率）
+ *   - GET /api/v1/genetic/panel/<rsid>           -> 面板参考数据（基因型定义、文献、证据说明、人群频率）
+ *   - GET /api/v1/training/plans[/<id>/optimization] -> 本位点实际触发的规则（与计划页同源）
  *
  * URL: gene-detail.html?rsid=<rsid>[&report=<report_id>]
  * 缺少 report 参数时回退到"最新一份报告"，因此直接分享链接或刷新页面都能正常渲染。
+ *
+ * ── 页面结构（一页只回答三个问题，别再按"报告字段"平铺） ──────────────────
+ *   ① 你的结果      —— 我的基因型是什么、可不可信
+ *   ② 这说明什么    —— 只讲**你这一种**基因型的解读与训练影响
+ *   ③ 对你的训练    —— **本位点命中**的规则（只取 safety/bias/recovery），与计划页同源
+ *   ④ 科学依据      —— 文献、证据说明、来源体系、人群频率
+ *   ⑤ 技术细节      —— 折叠；GQ/DP/FILTER/质量分/判定枚举/坐标
+ *
+ * ⚠️ 不要把这些"降级"回去：GQ/DP/FILTER 是分析过程中的质检量，不是给用户的结论；
+ *    判定枚举（HOM_REF…）与 genotype_source 是内部标识，展示必须走映射表；
+ *    面板静态 recommendations（"力量训练/短距离冲刺"）**不是建议**、没有任何消费者，
+ *    已删除 —— 训练影响一律来自规则引擎，练后反馈不属于本页。
+ * ⚠️ 已按产品决定删除的还有：**证据强度分档**（面板自定的文献支持程度标注，不是临床分级、
+ *    也不代表效应大小；直接出示文献即可）、**「面板定义的其他基因型」整节**、
+ *    **等位基因构成解释**（"一个参考等位基因 G + 一个变异等位基因 A" → 直接看基因型字符串即可）。
+ *    等位基因构成删掉后，面板 API 的 `ref_allele`/`alt_allele` 已无消费者并随之回滚 ——
+ *    不要再加回来，除非同时想清楚"哪个是变异型"这句话要在哪展示。
+ * ⚠️ ②「这说明什么」**目前保留**：`解读` 这一行暂时与 ① 的一句话结论（`phenotype_conclusion`）
+ *    高度重叠（如 COL12A1 GG 两者一字不差）。产品决定先不删，等给每个基因补上"机制"文案后
+ *    在这里展示。补机制时应把机制写进面板（新增字段）而不是就地改写 `interpretation`，
+ *    否则规则引擎的说明文本会跟着漂移。
  */
 
 (function () {
@@ -48,12 +70,44 @@
     error: ['gene_detail_status_error', '无法解读']
   };
 
+  /**
+   * 基因型判定（后端枚举）→ 人话。
+   *
+   * 常量的权威定义在 `backend/genotype_classifier.py`；这里只做展示映射，
+   * 认不出的取值原样显示（不猜）。
+   */
+  const GENOTYPE_CLASS_LABELS = {
+    HOM_REF: ['gene_detail_class_hom_ref', '纯合参考：两个等位基因都是参考型'],
+    HET: ['gene_detail_class_het', '杂合：一个参考型 + 一个变异型'],
+    HOM_ALT: ['gene_detail_class_hom_alt', '纯合变异：两个等位基因都是变异型'],
+    HAPLOID: ['gene_detail_class_haploid', '单倍体：该位点只判读到一条等位基因'],
+    PARTIAL_MISSING: ['gene_detail_class_partial_missing', '部分缺失：等位基因未完全判读'],
+    MISSING: ['gene_detail_class_missing', '缺失：该位点没有可判读的基因型']
+  };
+
+  /**
+   * 结果可信度分级。
+   *
+   * 0.6 这一档不是随手定的：`training_recommendation/config.py` 的
+   * `MIN_CONFIDENCE_FOR_RULES = 0.6` 就是"低于此值不得影响训练计划"的门槛，
+   * 因此"低"对用户有确切含义 —— 它不足以驱动计划调整。
+   */
+  const CONFIDENCE_LEVELS = [
+    { min: 0.8, tone: 'high', key: ['gene_detail_confidence_high', '高'] },
+    { min: 0.6, tone: 'medium', key: ['gene_detail_confidence_medium', '中'] },
+    { min: 0, tone: 'low', key: ['gene_detail_confidence_low', '低'] }
+  ];
+
+  /** 只有这三层属于"基因依据"；feedback 层是练后反馈，不属于本页（见文件头注释）。 */
+  const LOCUS_LAYERS = ['safety', 'bias', 'recovery'];
+
   const state = {
     rsid: null,
     reportId: null,
     report: null,
     finding: null,
-    locus: null
+    locus: null,
+    optimization: null
   };
 
   // ------------------------------------------------------------------ helpers
@@ -67,6 +121,14 @@
       .replace(/>/g, '&gt;')
       .replace(/"/g, '&quot;')
       .replace(/'/g, '&#39;');
+  }
+
+  /** 数组兜底：后端 JSON 列可能是字符串/对象/缺失（历史数据）。 */
+  function toArray(value) {
+    if (!value) return [];
+    if (Array.isArray(value)) return value;
+    if (typeof value === 'string') return [value];
+    return [value];
   }
 
   /** 后端 JSON 列在历史数据中存在被双重编码的情况，这里做一次兜底解析。 */
@@ -104,6 +166,18 @@
     return entry ? t(entry[0], entry[1]) : esc(status || '');
   }
 
+  function genotypeClassLabel(genotypeClass) {
+    const entry = GENOTYPE_CLASS_LABELS[genotypeClass];
+    return entry ? t(entry[0], entry[1]) : esc(genotypeClass || '');
+  }
+
+  function confidenceLevel(score) {
+    const level = CONFIDENCE_LEVELS.find((item) => score >= item.min);
+    return level
+      ? { tone: level.tone, label: t(level.key[0], level.key[1]) }
+      : null;
+  }
+
   /** evidence.relevant_studies 可能是数组，也可能是说明文字。 */
   function studiesOf(evidence) {
     const studies = evidence && evidence.relevant_studies;
@@ -117,23 +191,59 @@
     return { pmids: [], note: String(studies) };
   }
 
-  function pmidLink(entry) {
-    const match = String(entry).match(/(\d+)/);
-    if (!match) return esc(entry);
-    return `<a href="https://pubmed.ncbi.nlm.nih.gov/${match[1]}/" target="_blank" rel="noopener" class="pmid-link">PMID: ${match[1]}</a>`;
+  /**
+   * 文献条目：引用文本 + PubMed 链接。
+   *
+   * 面板里的引用有两种形态，都要支持：
+   *   · 裸 `PMID: 12345`（尚未补元数据）→ 只出 PubMed 链接；
+   *   · 标准引用 `作者. 标题[J]. 期刊, 年;卷(期):页. PMID: 12345` → 引用文本 + 链接。
+   *
+   * ⚠️ **只有 `PMID:` 字段（且位于末尾）才生成链接**。旧实现用 `/(\d+)/` 抓第一个数字，
+   *    把 `J Sci Med Sport 2025;28(9)（无PMID）` 里的 `2025` 链到了 `pubmed/2025` —— 一个不存在的条目。
+   *    认不出就按纯文本输出（fail closed），宁可没有链接也不给错链接。
+   */
+  function referenceItem(entry) {
+    const text = String(entry === null || entry === undefined ? '' : entry).trim();
+    const match = text.match(/PMID:\s*(\d+)\s*$/i);
+    if (!match) {
+      return `<span class="reference-entry"><span class="reference-text">${esc(text)}</span></span>`;
+    }
+
+    const pmid = match[1];
+    const link = `<a href="https://pubmed.ncbi.nlm.nih.gov/${pmid}/" target="_blank" rel="noopener" class="pmid-link">PubMed: ${pmid}</a>`;
+    const label = text.slice(0, match.index).trim();
+    if (!label) return `<span class="reference-entry">${link}</span>`;
+
+    const punctuated = /[.。]$/.test(label) ? label : `${label}.`;
+    return `<span class="reference-entry"><span class="reference-text">${esc(punctuated)}</span>${link}</span>`;
   }
 
-  function stars(score) {
-    const value = Number(score) || 0;
-    const full = Math.round(value * 5);
-    return '⭐'.repeat(Math.max(0, Math.min(5, full))) + '☆'.repeat(Math.max(0, 5 - full));
+  /** 后端的频率来源是 `panel:population_frequency_east_asian` 这种技术标识。 */
+  function databaseLabel(database) {
+    const value = String(database || '');
+    if (value.startsWith('panel:population_frequency_')) {
+      return t('gene_detail_frequency_panel_east_asian', '东亚人群频率（面板数据）');
+    }
+    return esc(value || t('gene_detail_panel_frequency', '面板人群频率'));
   }
 
-  function list(items) {
-    if (!Array.isArray(items) || items.length === 0) return '';
-    return `<ul class="recommendations-list">${items
-      .map((item) => `<li>${esc(item)}</li>`)
-      .join('')}</ul>`;
+  /** 质量分是 0-1 的小数，展示成两位小数（否则 1.0 会显示成一个孤零零的 "1"）。 */
+  function formatQualityScore(value) {
+    if (value === null || value === undefined || value === '') return '';
+    const number = Number(value);
+    return Number.isFinite(number) ? number.toFixed(2) : esc(value);
+  }
+
+  /**
+   * 样本数：只有真正的正数才展示。
+   *
+   * ⚠️ 这里曾经用 `Number.isFinite(Number(sample_count))` 判空，而 `Number(null) === 0`
+   * 是有限数 —— 于是 sample_count 为 null 时照样拼出"· 样本数 "这个空尾巴。
+   */
+  function formatSampleCount(value) {
+    if (value === null || value === undefined || value === '') return null;
+    const number = Number(value);
+    return Number.isFinite(number) && number > 0 ? String(number) : null;
   }
 
   // ------------------------------------------------------------- data loading
@@ -171,6 +281,33 @@
     return payload && payload.success ? payload.data : null;
   }
 
+  /**
+   * 加载"本位点触发了哪些计划调整"。
+   *
+   * 与训练计划页/基因档案页共用 `GET /plans/<id>/optimization`，因此三页不会各说一套。
+   * 失败、没有计划、或没有该端点时一律降级成提示语 —— 本页的核心（位点解读）不依赖它。
+   */
+  async function loadOptimization() {
+    state.optimization = null;
+    if (!window.apiClient || typeof window.apiClient.getTrainingPlans !== 'function') return;
+
+    try {
+      const plansResponse = await window.apiClient.getTrainingPlans();
+      const plans = (plansResponse && plansResponse.data) || plansResponse || [];
+      if (!Array.isArray(plans) || plans.length === 0) return;
+
+      const plan = plans.find((item) => item.status === 'active') || plans[0];
+      if (!plan || !plan.id) return;
+
+      const response = await window.apiClient.getPlanOptimization(plan.id);
+      const optimization = (response && response.data) || response;
+      if (optimization) state.optimization = optimization;
+    } catch (error) {
+      console.warn('加载计划优化说明失败（"对你的训练意味着什么"将回退为提示）:', error);
+      state.optimization = null;
+    }
+  }
+
   // ------------------------------------------------------------------ render
 
   function renderLoading() {
@@ -185,8 +322,7 @@
     const gene = finding.gene || locus.gene || state.rsid;
     const chromosome = finding.chromosome || locus.chromosome || '';
     const category = finding.category || locus.category;
-    const genotype = finding.display_genotype || finding.user_genotype || t('gene_detail_not_called', '未检出');
-    const applies = finding.effect_applies !== false;
+    const hasFinding = Boolean(state.finding);
 
     document.getElementById('gene-detail-main').innerHTML = `
       <div class="gene-detail-header">
@@ -195,16 +331,15 @@
         <div class="gene-detail-meta">
           <span>${esc(state.rsid)}</span>
           ${chromosome ? `<span>•</span><span>${esc(t('gene_detail_chromosome', '{chromosome} 号染色体', { chromosome }))}</span>` : ''}
-          ${finding.position ? `<span>•</span><span>GRCh38:${esc(finding.position)}</span>` : ''}
         </div>
       </div>
 
       <div class="gene-detail-body">
-        ${renderResult(finding, genotype, applies)}
-        ${renderInterpretation(finding, applies)}
-        ${renderPopulation(finding)}
-        ${renderQuality(finding)}
-        ${renderPanelReference(locus, finding)}
+        ${hasFinding ? renderResult(finding) : renderNoFinding(locus)}
+        ${hasFinding ? renderMeaning(finding, locus, finding.effect_applies !== false) : ''}
+        ${renderTrainingEffect()}
+        ${renderScience(finding, locus)}
+        ${hasFinding ? renderTechnical(finding, locus) : ''}
         ${renderDisclaimer()}
       </div>
 
@@ -214,94 +349,236 @@
     `;
   }
 
-  function renderResult(finding, genotype, applies) {
-    const confidence = Number(finding.confidence_score);
-    const hasConfidence = !Number.isNaN(confidence);
+  /** ① 你的结果：基因型 + 一句话结论 + 检测方式 + 可信度。 */
+  function renderResult(finding) {
+    const genotype = finding.display_genotype || finding.user_genotype ||
+      t('gene_detail_not_called', '未检出');
     const status = finding.status || 'detected';
+    const confidence = Number(finding.confidence_score);
+    const hasConfidence = finding.confidence_score !== null &&
+      finding.confidence_score !== undefined && !Number.isNaN(confidence);
+    const level = hasConfidence ? confidenceLevel(confidence) : null;
 
     return `
       <section class="gene-section result-section">
         <h2>${t('gene_detail_your_result', '📊 你的结果')}</h2>
+
+        <div class="result-headline">
+          <span class="result-genotype">${esc(genotype)}</span>
+          <p class="result-conclusion">${esc(finding.phenotype_conclusion || '')}</p>
+          ${finding.injury_alert ? `<p class="injury-alert">${t('gene_detail_injury_alert', '⚠️ 该位点带有损伤风险提示')}</p>` : ''}
+        </div>
+
         <div class="result-box">
           <div class="result-item">
-            <span class="result-label">${t('gene_detail_label_genotype', '基因型')}</span>
-            <span class="result-value genotype">${esc(genotype)}</span>
+            <span class="result-label">${t('gene_detail_label_detection', '检测方式')}</span>
+            <span class="result-value">${statusLabel(status)}</span>
           </div>
+          ${level ? `
           <div class="result-item">
-            <span class="result-label">${t('gene_detail_label_determination', '判定')}</span>
-            <span class="result-value">${esc(finding.genotype_class || '-')}</span>
-          </div>
-          <div class="result-item">
-            <span class="result-label">${t('gene_detail_label_source', '来源')}</span>
+            <span class="result-label">${t('gene_detail_label_confidence', '结果可信度')}</span>
             <span class="result-value">
-              ${statusLabel(status)}
-              ${finding.genotype_source ? `<span class="confidence-percent">(${esc(finding.genotype_source)})</span>` : ''}
-            </span>
-          </div>
-          ${hasConfidence ? `
-          <div class="result-item">
-            <span class="result-label">${t('gene_detail_label_confidence', '置信度')}</span>
-            <span class="result-value">
-              ${stars(confidence)}
-              <span class="confidence-percent">(${(confidence * 100).toFixed(0)}%)</span>
+              <span class="confidence-level confidence-level--${level.tone}">${level.label}</span>
             </span>
           </div>` : ''}
         </div>
+
         ${status === 'inferred_hom_ref' ? `
           <p class="snp-status">${t('gene_detail_inferred_note', '该位点未在文件中出现，按变异型 call set 的规则推定为纯合参考（非直接观测）。')}</p>
         ` : ''}
-        ${finding.alt_requires_homozygous && !applies ? `
+        ${finding.alt_requires_homozygous && finding.effect_applies === false ? `
           <p class="snp-status">${t('gene_detail_alt_heterozygous_note', '该位点的 ALT 影响仅在纯合时体现；你是杂合携带者，因此不套用该表型。')}</p>
         ` : ''}
       </section>
     `;
   }
 
-  function renderInterpretation(finding, applies) {
-    const actions = list(finding.recommended_actions);
-    const hasContent = finding.interpretation || finding.phenotype_conclusion ||
-      finding.training_impact || actions;
-
-    if (!hasContent) {
-      return `
-        <section class="gene-section">
-          <h2>${t('gene_detail_what_it_means', '💡 这意味着什么？')}</h2>
-          <div class="explanation-box"><p>${t('gene_detail_no_conclusion', '该位点当前没有可解读的结论。')}</p></div>
-        </section>
-      `;
-    }
-
+  /** 报告里没有这个位点、但面板里有（老报告 / 手工链接）时的兜底。 */
+  function renderNoFinding(locus) {
     return `
-      <section class="gene-section">
-        <h2>${t('gene_detail_what_it_means', '💡 这意味着什么？')}</h2>
+      <section class="gene-section result-section">
+        <h2>${t('gene_detail_your_result', '📊 你的结果')}</h2>
         <div class="explanation-box">
-          ${finding.injury_alert ? `<p class="injury-alert">${t('gene_detail_injury_alert', '⚠️ 该位点带有损伤风险提示')}</p>` : ''}
-          ${finding.interpretation ? `<p><strong>${t('gene_detail_interpretation', '解读：')}</strong>${esc(finding.interpretation)}</p>` : ''}
-          ${finding.phenotype_conclusion ? `<p><strong>${t('gene_detail_phenotype', '表型：')}</strong>${esc(finding.phenotype_conclusion)}</p>` : ''}
-          ${finding.training_impact ? `<p class="training-impact"><strong>${t('gene_detail_training_impact', '训练影响：')}</strong>${esc(finding.training_impact)}</p>` : ''}
-          ${!applies ? `<p class="snp-status">${t('gene_detail_carrier_note', '注意：该位点的遗传影响当前不适用于你的基因型，以上为携带信息。')}</p>` : ''}
+          <p>${t('gene_detail_no_finding', '这份报告里没有 {rsid} 的判定结果；下面是该位点的面板参考资料。', { rsid: esc(state.rsid || '') })}</p>
         </div>
-        ${actions ? `<h3>${t('gene_detail_training_advice', '🎯 训练建议')}</h3>${actions}` : ''}
+        ${locus.phenotype ? `<p class="snp-status">${t('gene_detail_locus_phenotype', '该位点的表型：{phenotype}', { phenotype: esc(locus.phenotype) })}</p>` : ''}
       </section>
     `;
   }
 
+  /** ② 这说明什么：只讲你这一种基因型的解读与训练影响（不再重复面板全员文本）。 */
+  function renderMeaning(finding, locus, applies) {
+    const rows = [];
+    if (finding.interpretation) {
+      rows.push(`
+        <div class="meaning-item">
+          <span class="meaning-label">${t('gene_detail_interpretation', '解读')}</span>
+          <p class="meaning-text">${esc(finding.interpretation)}</p>
+        </div>
+      `);
+    }
+    if (finding.training_impact) {
+      rows.push(`
+        <div class="meaning-item meaning-item--impact">
+          <span class="meaning-label">${t('gene_detail_training_impact', '训练影响')}</span>
+          <p class="meaning-text">${esc(finding.training_impact)}</p>
+        </div>
+      `);
+    }
+    if (locus.description) {
+      rows.push(`
+        <div class="meaning-item">
+          <span class="meaning-label">${t('gene_detail_gene_function', '基因功能')}</span>
+          <p class="meaning-text">${esc(locus.description)}</p>
+        </div>
+      `);
+    }
+
+    return `
+      <section class="gene-section">
+        <h2>${t('gene_detail_what_it_means', '💡 这说明什么？')}</h2>
+        ${rows.length ? `<div class="meaning-grid">${rows.join('')}</div>`
+          : `<div class="explanation-box"><p>${t('gene_detail_no_conclusion', '该位点当前没有可解读的结论。')}</p></div>`}
+        ${!applies ? `<p class="snp-status">${t('gene_detail_carrier_note', '注意：该位点的遗传影响当前不适用于你的基因型，以上为携带信息。')}</p>` : ''}
+      </section>
+    `;
+  }
+
+  /** ③ 对你的训练意味着什么：**本位点命中**的规则（与计划页同源）。 */
+  function renderTrainingEffect() {
+    const optimization = state.optimization;
+    const matched = optimization
+      ? toArray(optimization.science).filter(
+          (item) => item && item.rsid === state.rsid && LOCUS_LAYERS.indexOf(item.layer) >= 0
+        )
+      : [];
+
+    let body;
+    if (!optimization) {
+      body = `<p class="snp-status">${t('gene_detail_advice_no_plan', '还没有可读取的训练计划；建立计划后，这里会列出本位点实际触发的调整规则。')}</p>`;
+    } else if (matched.length === 0) {
+      body = `<p class="snp-status">${t('gene_detail_advice_not_triggered', '当前计划中没有由本位点触发的调整规则 —— 也就是说，你的训练计划没有因为这一个位点被修改。')}</p>`;
+    } else {
+      body = `<div class="advice-rules">${matched.map(renderAdviceRule).join('')}</div>`;
+    }
+
+    return `
+      <section class="gene-section" id="gene-training-effect">
+        <h2>${t('gene_detail_training_effect', '🎯 对你的训练意味着什么')}</h2>
+        ${body}
+        <p class="snp-status">${t('gene_detail_advice_footer', '以上规则会直接改变训练计划的参数或动作；练后反馈带来的调整不在这里，见训练计划页。')}</p>
+      </section>
+    `;
+  }
+
+  function renderAdviceRule(item) {
+    const effects = toArray(item.effects).map((effect) => {
+      const text = typeof effect === 'string' ? effect : effect.effect;
+      const reason = typeof effect === 'string' ? '' : effect.reason;
+      return `
+        <li>
+          ${esc(text)}
+          ${reason ? `<span class="advice-reason">${t('gene_detail_advice_effect_reason', '—— {reason}', { reason: esc(reason) })}</span>` : ''}
+        </li>
+      `;
+    }).join('');
+
+    const genotype = item.your_genotype
+      ? t('gene_detail_advice_genotype', '你的基因型 {genotype}', { genotype: esc(item.your_genotype) })
+      : '';
+    const matched = item.genotype_matched
+      ? t('gene_detail_advice_genotype_matched', '（命中）')
+      : '';
+
+    return `
+      <div class="advice-rule advice-rule--${esc(item.layer || 'other')}">
+        <div class="advice-rule-head">
+          <strong>${esc(item.rule_name || item.rule_id)}</strong>
+          <span class="advice-rule-meta">
+            ${esc(item.layer_label || item.layer || '')}
+            ${genotype ? ` · ${genotype}${matched}` : ''}
+          </span>
+        </div>
+        ${effects ? `<ul class="advice-effects">${effects}</ul>` : ''}
+      </div>
+    `;
+  }
+
+  /**
+   * ④ 科学依据：文献 + 证据说明 + 来源体系 + 人群频率。
+   *
+   * ⚠️ **不展示"证据强度"**（面板的 强/中等/较弱）。那个三档分值是面板自定的文献支持程度标注，
+   * 既不是临床分级、也不代表效应大小，展示出来只会被当成置信度读数；直接出示文献即可。
+   * 面板里没有文献的位点必须**明说没有**，否则读者会以为漏了。
+   */
+  function renderScience(finding, locus) {
+    const evidence = finding.evidence || {};
+    const { pmids, note } = studiesOf(evidence);
+    // 面板的 references 已经归一化（PMID 与期刊引用混排），优先用它；
+    // 回退到 finding.evidence 时才可能丢条目（引擎侧只挑了 PMID）。
+    const panelRefs = toArray(locus.references);
+    const references = panelRefs.length ? panelRefs : pmids;
+    const evidenceNote = note || locus.evidence_note || '';
+    const sourceLabel = locus.source_label || '';
+
+    return `
+      <section class="gene-section">
+        <h2>${t('gene_detail_science', '📚 科学依据')}</h2>
+
+        <div class="evidence-box">
+          ${references.length ? `
+          <div class="evidence-item evidence-item--references">
+            <span class="evidence-label">${t('gene_detail_references', '参考文献')}</span>
+            <div class="pmid-links">
+              ${references.map((entry) => referenceItem(entry)).join('')}
+            </div>
+          </div>` : `
+          <div class="evidence-item">
+            <span class="evidence-label">${t('gene_detail_references', '参考文献')}</span>
+            <span class="evidence-value">${t('gene_detail_no_reference', '该位点面板未提供文献')}</span>
+          </div>`}
+          ${evidenceNote ? `
+          <div class="evidence-item">
+            <span class="evidence-label">${t('gene_detail_evidence_note', '证据说明')}</span>
+            <span class="evidence-value">${esc(evidenceNote)}</span>
+          </div>` : ''}
+          ${sourceLabel ? `
+          <div class="evidence-item">
+            <span class="evidence-label">${t('gene_detail_source_label_field', '来源体系')}</span>
+            <span class="evidence-value">${esc(sourceLabel)}${t('gene_detail_source_label_note', '（数据来源体系名，不是文献）')}</span>
+          </div>` : ''}
+        </div>
+
+        ${renderPopulation(finding)}
+
+        ${locus.panel_name || locus.panel_version ? `
+        <p class="snp-status">
+          ${t('gene_detail_panel_line', '面板：{panel} {version} · 参考基因组 {genome}', {
+            panel: esc(locus.panel_name || ''),
+            version: esc(locus.panel_version || ''),
+            genome: esc(locus.reference_genome || 'GRCh38/hg38')
+          })}
+        </p>` : ''}
+      </section>
+    `;
+  }
+
+  /** 人群频率是"背景资料"，不再是独立一节（曾经与"你的结果"抢层级）。 */
   function renderPopulation(finding) {
     const reference = finding.population_reference || {};
     const frequencies = reference.allele_frequency;
 
     if (!frequencies || Object.keys(frequencies).length === 0) {
       return `
-        <section class="gene-section">
-          <h2>${t('gene_detail_population', '📈 人群分布')}</h2>
-          <div class="explanation-box">
-            <p>${esc(reference.note || t('gene_detail_no_frequency', '该位点暂无东亚人群频率数据（面板未提供），因此不做人群对比。'))}</p>
-          </div>
-        </section>
+        <div class="population-block">
+          <h3>${t('gene_detail_population_full', '📈 人群分布（等位基因频率）')}</h3>
+          <p class="snp-status">${esc(reference.note || t('gene_detail_no_frequency', '该位点暂无东亚人群频率数据（面板未提供），因此不做人群对比。'))}</p>
+        </div>
       `;
     }
 
     const userAlleles = normalizeGenotype(finding.user_genotype);
+    const sampleCount = formatSampleCount(reference.sample_count);
     const rows = Object.entries(frequencies).map(([allele, freq]) => {
       const percent = (Number(freq) * 100).toFixed(1);
       const isYours = userAlleles.includes(String(allele).toUpperCase());
@@ -318,108 +595,80 @@
     }).join('');
 
     return `
-      <section class="gene-section">
-        <h2>${t('gene_detail_population_full', '📈 人群分布（等位基因频率）')}</h2>
+      <div class="population-block">
+        <h3>${t('gene_detail_population_full', '📈 人群分布（等位基因频率）')}</h3>
         <div class="frequency-chart">${rows}</div>
         <p class="snp-status">
-          ${t('gene_detail_data_source', '数据来源：{source}', {
-            source: esc(reference.database || t('gene_detail_panel_frequency', '面板人群频率'))
-          })}
+          ${t('gene_detail_data_source', '数据来源：{source}', { source: databaseLabel(reference.database) })}
           ${reference.is_estimated ? t('gene_detail_estimated', '（估计值）') : ''}
-          ${Number.isFinite(Number(reference.sample_count)) ? t('gene_detail_sample_count', '· 样本数 {count}', { count: esc(reference.sample_count) }) : ''}
+          ${sampleCount ? t('gene_detail_sample_count', '· 样本数 {count}', { count: esc(sampleCount) }) : ''}
         </p>
-      </section>
+      </div>
     `;
   }
 
-  function renderQuality(finding) {
+  /**
+   * ⑤ 技术细节（默认折叠）。
+   *
+   * GQ/DP/FILTER 是分析过程中的质检量，不该和结论抢位置；但它们是"我能不能复核这个结果"
+   * 的唯一依据，所以**降级而不是删除**。
+   */
+  function renderTechnical(finding, locus) {
     const quality = finding.data_quality || {};
-    const notes = Array.isArray(finding.notes) ? finding.notes : [];
-    const rows = [
-      [t('gene_detail_quality_score', '质量分'), quality.quality_score],
+    const notes = toArray(finding.notes).filter(Boolean);
+    const qualityRows = [
+      [t('gene_detail_quality_score', '质量分'), formatQualityScore(quality.quality_score)],
       ['GQ', quality.genotype_quality],
       [t('gene_detail_quality_dp', '深度 DP'), quality.depth],
       ['FILTER', quality.filter_status]
     ].filter(([, value]) => value !== null && value !== undefined && value !== '');
 
-    if (rows.length === 0 && notes.length === 0) return '';
+    const confidence = Number(finding.confidence_score);
+    const hasConfidence = finding.confidence_score !== null &&
+      finding.confidence_score !== undefined && !Number.isNaN(confidence);
+    const genotypeClass = genotypeClassLabel(finding.genotype_class);
+    const position = finding.position || locus.position_grch38;
+    const chromosome = finding.chromosome || locus.chromosome;
+
+    const hasAny = qualityRows.length || notes.length || hasConfidence ||
+      genotypeClass || finding.genotype_source || position;
+    if (!hasAny) return '';
 
     return `
       <section class="gene-section">
-        <h2>${t('gene_detail_quality_title', '🔎 数据质量')}</h2>
-        <div class="evidence-box">
-          ${rows.map(([label, value]) => `
+        <details class="gene-detail-fold">
+          <summary>${t('gene_detail_technical', '🔎 技术细节（数据质量与判定来源）')}</summary>
+
+          <div class="evidence-box">
+            ${hasConfidence ? `
+            <div class="evidence-item">
+              <span class="evidence-label">${t('gene_detail_label_confidence', '结果可信度')}</span>
+              <span class="evidence-value">${(confidence * 100).toFixed(0)}%</span>
+            </div>` : ''}
+            ${genotypeClass ? `
+            <div class="evidence-item">
+              <span class="evidence-label">${t('gene_detail_label_determination', '判定')}</span>
+              <span class="evidence-value">${genotypeClass}</span>
+            </div>` : ''}
+            ${finding.genotype_source ? `
+            <div class="evidence-item">
+              <span class="evidence-label">${t('gene_detail_label_source', '判定来源')}</span>
+              <span class="evidence-value">${esc(finding.genotype_source)}</span>
+            </div>` : ''}
+            ${position ? `
+            <div class="evidence-item">
+              <span class="evidence-label">${t('gene_detail_label_position', '位置')}</span>
+              <span class="evidence-value">GRCh38 ${esc(chromosome || '')}:${esc(position)}</span>
+            </div>` : ''}
+            ${qualityRows.map(([label, value]) => `
             <div class="evidence-item">
               <span class="evidence-label">${esc(label)}</span>
               <span class="evidence-value">${esc(value)}</span>
-            </div>
-          `).join('')}
-        </div>
-        ${notes.length ? `<div class="explanation-box">${notes.map((note) => `<p>${esc(note)}</p>`).join('')}</div>` : ''}
-      </section>
-    `;
-  }
-
-  function renderPanelReference(locus, finding) {
-    if (!locus || Object.keys(locus).length === 0) return '';
-
-    const effects = locus.genotype_effects || {};
-    const userGenotype = normalizeGenotype(finding.user_genotype);
-    const effectsHTML = Object.entries(effects).map(([genotype, effect]) => {
-      const isYours = userGenotype && normalizeGenotype(genotype) === userGenotype;
-      return `
-        <div class="genotype-card ${isYours ? 'is-yours' : ''}">
-          <div class="genotype-name">${esc(genotype)}</div>
-          <div class="genotype-desc">${esc(effect.interpretation || effect.phenotype || '')}</div>
-          ${isYours ? `<div class="yours-badge">${t('gene_detail_your_genotype', '你的基因型')}</div>` : ''}
-        </div>
-      `;
-    }).join('');
-
-    const evidence = finding.evidence || {};
-    const { pmids, note } = studiesOf(evidence);
-    const panelRefs = Array.isArray(locus.references) ? locus.references : [];
-
-    return `
-      ${locus.description ? `
-      <section class="gene-section">
-        <h2>${t('gene_detail_gene_function', '🔬 基因功能')}</h2>
-        <div class="function-box"><p>${esc(locus.description)}</p></div>
-      </section>` : ''}
-
-      ${effectsHTML ? `
-      <section class="gene-section">
-        <h2>${t('gene_detail_all_genotypes', '📋 所有可能的基因型（面板定义）')}</h2>
-        <div class="genotypes-grid">${effectsHTML}</div>
-      </section>` : ''}
-
-      <section class="gene-section">
-        <h2>${t('gene_detail_science', '📚 科学依据')}</h2>
-        <div class="evidence-box">
-          <div class="evidence-item">
-            <span class="evidence-label">${t('gene_detail_evidence_strength', '证据强度')}</span>
-            <span class="evidence-value">${esc(evidence.strength || locus.evidence_strength || t('gene_detail_evidence_missing', '未标注'))}</span>
+            </div>`).join('')}
           </div>
-          ${pmids.length || panelRefs.length ? `
-          <div class="evidence-item">
-            <span class="evidence-label">${t('gene_detail_references', '参考文献')}</span>
-            <div class="pmid-links">
-              ${(pmids.length ? pmids : panelRefs).map((entry) => pmidLink(entry)).join('')}
-            </div>
-          </div>` : ''}
-          ${note ? `
-          <div class="evidence-item">
-            <span class="evidence-label">${t('gene_detail_evidence_note', '证据说明')}</span>
-            <span class="evidence-value">${esc(note)}</span>
-          </div>` : ''}
-        </div>
-        <p class="snp-status">
-          ${t('gene_detail_panel_line', '面板：{panel} {version} · 参考基因组 {genome}', {
-            panel: esc(locus.panel_name || ''),
-            version: esc(locus.panel_version || ''),
-            genome: esc(locus.reference_genome || 'GRCh38/hg38')
-          })}
-        </p>
+
+          ${notes.length ? `<div class="explanation-box">${notes.map((item) => `<p>${esc(item)}</p>`).join('')}</div>` : ''}
+        </details>
       </section>
     `;
   }
@@ -485,6 +734,7 @@
         return;
       }
 
+      await loadOptimization();
       render();
     } catch (error) {
       console.error('Failed to render gene detail:', error);

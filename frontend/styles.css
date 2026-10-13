@@ -1,36 +1,123 @@
+/* ============================================================================
+   设计 token（Phase 1 收敛版）
+   ----------------------------------------------------------------------------
+   四层结构，**越靠下越不该写字面量**：
+     ① 品牌原色    —— 唯一允许出现颜色字面量的地方（连同 ② 里的状态色）
+     ② 语义正名    —— 写样式一律用这一层；每个角色只有一个名字
+     ③ 旧名别名    —— 只为准入历史代码保留，值必须是 var(②)，不得写字面量
+     ④ 尺度 / 字体 / 动效 / 图形
+   ⚠️ 规矩：
+     · 新增颜色先问"它是哪个角色"，能在 ② 里复用就不要在 ④ 之后写字面量；
+     · 别名块里写死值 = 又变成两个真相来源（这正是本次收敛要消灭的问题），
+       `plan-tokens.test.mjs` 会直接判失败；
+     · 0 与 50% 不设 token：前者是"没有圆角"，后者是"正圆"，语义自明。
+   已知待收敛（Phase 3 处理，本次**不改值**）：
+     · 红有 4 个（--danger / --danger-line / --danger-text / --danger-text-strong）、
+       绿有 2 个，改版时再决定并档；
+     · --surface-strong(#f4f2ee) 与 --surface-warm(#f0eeea) 只差一点点，
+       现状是两处不同来源，视觉上几乎分辨不出；
+     · box-shadow 14 条互不复用；26 条 transition 用 `ease`（其余用 --ease-out）。
+   ============================================================================ */
 :root {
   color-scheme: light;
+
+  /* ── ① 品牌原色 ─────────────────────────────────────────────── */
   --gulf-orange: #f46c0b;
+  --gulf-orange-strong: #e05c00;      /* 悬停加深（原 .login-btn:hover 的字面量） */
   --gulf-blue: #5bbce4;
   --gulf-navy: #1d5d8e;
   --gulf-paper: #f0eeea;
   --gulf-paper-warm: #e8e6e1;
+  --white: #fff;
+
+  /* ── ② 语义正名 ─────────────────────────────────────────────── */
+  /* 表面 */
   --bg: var(--gulf-paper);
   --bg-elevated: var(--gulf-paper-warm);
-  --panel: #fafaf8;
-  --panel-strong: #f4f2ee;
+  --surface: #fafaf8;                        /* 卡片 / 面板底（旧 --panel / --paper） */
+  --surface-strong: #f4f2ee;                 /* 旧 --panel-strong */
+  --surface-warm: var(--gulf-paper);         /* 旧 --paper-warm */
+  --surface-input: var(--white);             /* 输入框底（旧 .login-input 里的 #fff） */
+  --surface-placeholder: #f5f5f5;            /* 无图占位块（旧 .exercise-card-image） */
+  --surface-translucent: rgba(250, 250, 248, 0.96);
+  --surface-warm-translucent: rgba(240, 238, 234, 0.95);
+  --surface-warm-translucent-strong: rgba(240, 238, 234, 0.98);
+  --overlay-light: rgba(255, 255, 255, 0.58);
+
+  /* 文字 */
   --text: var(--gulf-navy);
-  --muted: #5a7a94;
-  --muted-dim: #8aa0b4;
+  --text-muted: #5a7a94;
+  --text-faint: #8aa0b4;
+  --text-inverse: var(--white);              /* 深底 / 强调底上的文字 */
+
+  /* 强调色 */
   --accent: var(--gulf-orange);
+  --accent-hover: var(--gulf-orange-strong);
+  --accent-2: var(--gulf-blue);
   --accent-dim: rgba(244, 108, 11, 0.14);
   --accent-glow: rgba(244, 108, 11, 0.3);
-  --accent-2: var(--gulf-blue);
   --accent-3: rgba(91, 188, 228, 0.14);
+
+  /* 描边 */
   --border: rgba(29, 93, 142, 0.14);
   --border-strong: rgba(244, 108, 11, 0.32);
+  --line: rgba(29, 93, 142, 0.2);
+  --line-light: rgba(29, 93, 142, 0.1);
+
+  /* 状态色（现状每档多值，见文件头"已知待收敛"） */
+  --success: #22c55e;
+  --success-text: #15803d;
+  --success-soft: rgba(34, 197, 94, 0.14);
+  --success-tint: rgba(34, 197, 94, 0.08);
+  --danger: #ef4444;
+  --danger-text: #b23c3c;
+  --danger-text-strong: #dc2626;
+  --danger-line: var(--danger-line);
+  --danger-soft: rgba(224, 82, 82, 0.12);
+  --danger-soft-2: rgba(248, 113, 113, 0.1);
+  --danger-tint: rgba(224, 82, 82, 0.08);
+  --danger-tint-weak: rgba(224, 82, 82, 0.06);
+  --danger-border-2: rgba(248, 113, 113, 0.3);
+  --warning: #f0b429;
+
+  /* 中性覆盖层（阴影 / 遮罩） */
+  --overlay-weak: rgba(0, 0, 0, 0.1);
+  --overlay-strong: rgba(0, 0, 0, 0.15);
+
+  /* ── ③ 旧名别名（值必须是 var(②)，不许写字面量）───────────────── */
+  --panel: var(--surface);
+  --panel-strong: var(--surface-strong);
+  --paper: var(--surface);
+  --paper-warm: var(--surface-warm);
+  --ink: var(--text);
+  --ink-muted: var(--text-muted);
+  --ink-faint: var(--text-faint);
+  --muted: var(--text-muted);
+  --muted-dim: var(--text-faint);
+  --accent-ink: var(--accent);
+
+  /* ── ④ 尺度 / 字体 / 动效 / 图形 ─────────────────────────────── */
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 20px;
+  --radius-pill: 999px;
+  --radius-top-lg: 8px 8px 0 0;
+  --radius-bottom: 0 0 4px 4px;
+
+  --duration-fast: 160ms;
+  --duration-base: 200ms;
+  --duration-slow: 300ms;
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+
   --font-display: "Space Grotesk", system-ui, sans-serif;
   --font-mono: "IBM Plex Mono", monospace;
   --font-serif: "Noto Serif SC", Georgia, "Times New Roman", serif;
-  --ink: var(--gulf-navy);
-  --ink-muted: #5a7a94;
-  --ink-faint: #8aa0b4;
-  --paper: #fafaf8;
-  --paper-warm: var(--gulf-paper);
-  --line: rgba(29, 93, 142, 0.2);
-  --line-light: rgba(29, 93, 142, 0.1);
-  --accent-ink: var(--gulf-orange);
+
+  /* 旋转钩子：此前只以 fallback 形式存在（var(--paper-rotate, 0deg)），
+     等于永远取 0deg；显式定义后行为不变，但不再"幽灵 token"。 */
+  --paper-rotate: 0deg;
+
   --gulf-stripe: repeating-linear-gradient(
     -45deg,
     var(--gulf-navy) 0,
@@ -39,8 +126,8 @@
     var(--gulf-orange) 12px,
     var(--gulf-blue) 12px,
     var(--gulf-blue) 18px,
-    #fafaf8 18px,
-    #fafaf8 24px
+    var(--surface) 18px,
+    var(--surface) 24px
   );
 }
 
@@ -70,7 +157,7 @@ body.splash-active {
   padding: 24px;
   background:
     radial-gradient(circle at 50% 42%, rgba(91, 188, 228, 0.18), transparent 34%),
-    linear-gradient(180deg, rgba(250, 250, 248, 0.96) 0%, rgba(240, 238, 234, 0.98) 100%);
+    linear-gradient(180deg, var(--surface-translucent) 0%, var(--surface-warm-translucent-strong) 100%);
   transition:
     opacity 700ms var(--ease-out),
     visibility 700ms var(--ease-out);
@@ -170,7 +257,7 @@ body.splash-active {
 .splash-screen.is-visible .splash-screen__eyebrow {
   opacity: 1;
   transform: translateY(0);
-  transition-delay: 160ms;
+  transition-delay: var(--duration-fast);
 }
 
 .splash-screen.is-visible .splash-screen__sport {
@@ -255,20 +342,20 @@ textarea {
 .brand-mark {
   width: 46px;
   height: 46px;
-  border-radius: 8px;
+  border-radius: var(--radius-lg);
   display: grid;
   place-items: center;
   background: var(--gulf-orange);
   border: none;
-  color: #fff;
+  color: var(--text-inverse);
   font-size: 1.2rem;
   font-weight: 800;
   box-shadow: 0 0 16px var(--accent-glow);
-  transition: transform 300ms var(--ease-out), box-shadow 300ms var(--ease-out);
+  transition: transform var(--duration-slow) var(--ease-out), box-shadow var(--duration-slow) var(--ease-out);
 }
 
 .sketch-mark {
-  border-radius: 8px;
+  border-radius: var(--radius-lg);
 }
 
 .brand-mark:hover {
@@ -307,7 +394,7 @@ textarea {
   font-weight: 600;
   font-size: 0.82rem;
   font-family: var(--font-mono);
-  transition: all 160ms ease;
+  transition: all var(--duration-fast) ease;
 }
 
 .lang-btn:hover {
@@ -331,7 +418,7 @@ textarea {
   border-radius: 0;
   cursor: pointer;
   text-decoration: none;
-  transition: border-color 200ms var(--ease-out), background 200ms var(--ease-out);
+  transition: border-color var(--duration-base) var(--ease-out), background var(--duration-base) var(--ease-out);
 }
 
 .profile-pill:hover {
@@ -346,7 +433,7 @@ textarea {
   place-items: center;
   border-radius: 50%;
   background: var(--accent);
-  color: #fff;
+  color: var(--text-inverse);
   font-weight: 700;
   font-size: 0.85rem;
 }
@@ -363,7 +450,7 @@ textarea {
   border-radius: 0;
   padding: 22px;
   box-shadow: 0 16px 40px rgba(29, 93, 142, 0.1);
-  transition: border-color 300ms var(--ease-out);
+  transition: border-color var(--duration-slow) var(--ease-out);
   position: relative;
 }
 
@@ -466,7 +553,7 @@ textarea {
   background: var(--paper-warm);
   cursor: pointer;
   min-height: 90px;
-  transition: border-color 200ms var(--ease-out), background 200ms var(--ease-out);
+  transition: border-color var(--duration-base) var(--ease-out), background var(--duration-base) var(--ease-out);
 }
 
 .upload-zone:hover {
@@ -490,7 +577,7 @@ textarea {
   letter-spacing: 0.04em;
   border-bottom: 1px solid var(--line);
   padding-bottom: 2px;
-  transition: color 200ms var(--ease-out), border-color 200ms var(--ease-out);
+  transition: color var(--duration-base) var(--ease-out), border-color var(--duration-base) var(--ease-out);
 }.back-link:hover {
   color: var(--accent-ink);
   border-color: var(--accent-ink);
@@ -531,7 +618,7 @@ textarea {
   gap: 4px;
   background: var(--panel);
   border: 1px solid var(--border);
-  border-radius: 6px;
+  border-radius: var(--radius-md);
   padding: 3px;
 }
 
@@ -541,13 +628,13 @@ textarea {
   background: transparent;
   color: var(--muted);
   padding: 6px 14px;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   font-family: var(--font-mono);
   font-size: 0.72rem;
   letter-spacing: 0.08em;
   text-transform: uppercase;
   cursor: pointer;
-  transition: all 200ms var(--ease-out);
+  transition: all var(--duration-base) var(--ease-out);
 }
 
 .mode-btn.active,
@@ -555,7 +642,7 @@ textarea {
 .view-btn.active,
 .view-btn:hover {
   background: var(--accent);
-  color: #fff;
+  color: var(--text-inverse);
 }
 
 /* Muscle popup card */
@@ -597,7 +684,7 @@ textarea {
   font-size: 1.4rem;
   line-height: 1;
   cursor: pointer;
-  transition: color 200ms;
+  transition: color var(--duration-base);
 }
 
 .muscle-card-close:hover {
@@ -632,10 +719,10 @@ textarea {
   max-width: 500px;
   padding: 3rem 2rem;
   border: 2px dashed var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius-lg);
   text-align: center;
   background: var(--panel);
-  transition: all 300ms var(--ease-out);
+  transition: all var(--duration-slow) var(--ease-out);
 }
 
 .upload-zone.drag-over {
@@ -665,7 +752,7 @@ textarea {
   margin: 3rem 0;
   padding: 2rem;
   background: var(--panel);
-  border-radius: 8px;
+  border-radius: var(--radius-lg);
 }
 
 .info-section h3 {
@@ -686,7 +773,7 @@ textarea {
   padding: 1rem 1.5rem;
   background: rgba(91, 188, 228, 0.1);
   border-left: 3px solid var(--accent-2);
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
 }
 
 .privacy-notice p {
@@ -705,7 +792,7 @@ textarea {
   width: 100%;
   height: 8px;
   background: var(--panel-strong);
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   overflow: hidden;
   margin-bottom: 1rem;
 }
@@ -713,8 +800,8 @@ textarea {
 .progress-fill {
   height: 100%;
   background: linear-gradient(90deg, var(--accent-2), var(--accent));
-  border-radius: 4px;
-  transition: width 300ms var(--ease-out);
+  border-radius: var(--radius-sm);
+  transition: width var(--duration-slow) var(--ease-out);
 }
 
 .progress-fill.uploading {
@@ -760,7 +847,7 @@ textarea {
   gap: 0.5rem;
   padding: 1rem;
   background: var(--panel);
-  border-radius: 8px;
+  border-radius: var(--radius-lg);
   border: 1px solid var(--border);
 }
 
@@ -783,7 +870,7 @@ textarea {
   margin: 2rem 0;
   padding: 2rem;
   background: var(--panel);
-  border-radius: 8px;
+  border-radius: var(--radius-lg);
   border: 1px solid var(--border);
 }
 
@@ -820,7 +907,7 @@ textarea {
 }
 
 .quality-value.confidence-高 {
-  color: #22c55e;
+  color: var(--success);
 }
 
 .quality-value.confidence-中 {
@@ -828,7 +915,7 @@ textarea {
 }
 
 .quality-value.confidence-低 {
-  color: #ef4444;
+  color: var(--danger);
 }
 
 .consent-form {
@@ -840,7 +927,7 @@ textarea {
   margin-bottom: 2rem;
   padding: 1.5rem;
   background: var(--panel);
-  border-radius: 8px;
+  border-radius: var(--radius-lg);
   border-left: 3px solid var(--accent-2);
 }
 
@@ -861,7 +948,7 @@ textarea {
   margin: 1rem 0;
   padding: 1rem;
   background: var(--panel);
-  border-radius: 6px;
+  border-radius: var(--radius-md);
   border: 1px solid var(--border);
 }
 
@@ -888,7 +975,7 @@ textarea {
   margin: 2rem 0;
   padding: 2rem;
   background: var(--panel);
-  border-radius: 8px;
+  border-radius: var(--radius-lg);
   border: 1px solid var(--border);
 }
 
@@ -914,7 +1001,7 @@ textarea {
   padding: 1.25rem 1.5rem;
   background: var(--paper);
   border: 1px solid var(--line-light);
-  border-radius: 8px;
+  border-radius: var(--radius-lg);
 }
 
 .radar-figure {
@@ -1052,13 +1139,13 @@ textarea {
   gap: 1rem;
   padding: 0.9rem 1rem;
   background: var(--paper);
-  border-radius: 6px;
+  border-radius: var(--radius-md);
   border: 1px solid var(--line-light);
 }
 
 .category-bar-track {
   height: 8px;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: var(--line-light);
   overflow: hidden;
 }
@@ -1067,7 +1154,7 @@ textarea {
   display: block;
   height: 100%;
   background: var(--accent);
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
 }
 
 .category-count {
@@ -1105,7 +1192,7 @@ textarea {
 
 .snp-card {
   cursor: pointer;
-  transition: all 200ms var(--ease-out);
+  transition: all var(--duration-base) var(--ease-out);
 }
 
 .snp-card:hover {
@@ -1136,7 +1223,7 @@ textarea {
   display: inline-block;
   padding: 4px 12px;
   background: var(--accent-dim);
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   font-family: var(--font-mono);
   font-size: 0.875rem;
   font-weight: 600;
@@ -1159,7 +1246,7 @@ textarea {
   font-weight: 500;
   cursor: pointer;
   padding: 0;
-  transition: color 200ms;
+  transition: color var(--duration-base);
 }
 
 .btn-link:hover {
@@ -1184,7 +1271,7 @@ textarea {
 .rec-box {
   padding: 1.5rem;
   background: var(--panel);
-  border-radius: 8px;
+  border-radius: var(--radius-lg);
   border-left: 3px solid var(--accent-2);
 }
 
@@ -1211,7 +1298,7 @@ textarea {
 }
 
 .severity-高 {
-  color: #ef4444;
+  color: var(--danger);
   font-weight: 600;
 }
 
@@ -1227,7 +1314,7 @@ textarea {
   padding: 1.5rem;
   background: rgba(244, 108, 11, 0.1);
   border-left: 3px solid var(--accent);
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
 }
 
 .warning-box p {
@@ -1294,7 +1381,7 @@ textarea {
 .gene-section {
   padding: 2rem;
   background: var(--panel);
-  border-radius: 8px;
+  border-radius: var(--radius-lg);
   border: 1px solid var(--border);
 }
 
@@ -1320,7 +1407,7 @@ textarea {
   align-items: center;
   padding: 1rem;
   background: var(--paper);
-  border-radius: 6px;
+  border-radius: var(--radius-md);
 }
 
 .result-label {
@@ -1360,7 +1447,7 @@ textarea {
 .training-impact {
   padding: 1rem;
   background: var(--accent-dim);
-  border-radius: 6px;
+  border-radius: var(--radius-md);
   border-left: 3px solid var(--accent);
 }
 
@@ -1398,14 +1485,14 @@ textarea {
 .freq-bar-bg {
   height: 24px;
   background: var(--panel-strong);
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   overflow: hidden;
 }
 
 .freq-bar-fill {
   height: 100%;
   background: linear-gradient(90deg, var(--accent-2), var(--accent));
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   transition: width 500ms var(--ease-out);
 }
 
@@ -1427,52 +1514,6 @@ textarea {
   color: var(--text);
 }
 
-.genotypes-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-  gap: 1rem;
-}
-
-.genotype-card {
-  padding: 1.5rem;
-  background: var(--paper);
-  border-radius: 6px;
-  border: 1px solid var(--line-light);
-  transition: all 200ms var(--ease-out);
-}
-
-.genotype-card.is-yours {
-  border-color: var(--accent);
-  background: var(--accent-dim);
-}
-
-.genotype-name {
-  font-family: var(--font-mono);
-  font-size: 1.25rem;
-  font-weight: 700;
-  color: var(--text);
-  margin-bottom: 0.75rem;
-}
-
-.genotype-desc {
-  font-size: 0.875rem;
-  color: var(--muted);
-  line-height: 1.6;
-}
-
-.yours-badge {
-  margin-top: 1rem;
-  padding: 4px 12px;
-  background: var(--accent);
-  color: white;
-  font-size: 0.75rem;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  border-radius: 4px;
-  display: inline-block;
-}
-
 .evidence-box {
   display: flex;
   flex-direction: column;
@@ -1485,7 +1526,7 @@ textarea {
   align-items: center;
   padding: 1rem;
   background: var(--paper);
-  border-radius: 6px;
+  border-radius: var(--radius-md);
 }
 
 .evidence-label {
@@ -1499,16 +1540,10 @@ textarea {
   font-weight: 600;
 }
 
-.evidence-value.evidence-强 {
-  color: #22c55e;
-}
-
-.evidence-value.evidence-中等 {
-  color: var(--accent);
-}
-
-.evidence-value.evidence-弱 {
-  color: var(--muted);
+/* 证据强度分档：三档 chip 里把面板标注的那一档点亮（原来是 .evidence-value.evidence-强
+   这类死规则 —— 前端从没输出过该 class，且面板取值是"较弱"不是"弱"）。 */
+.evidence-chip.is-current {
+  color: var(--success);
 }
 
 .pmid-links {
@@ -1523,11 +1558,11 @@ textarea {
   background: var(--accent-dim);
   color: var(--accent);
   text-decoration: none;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   font-family: var(--font-mono);
   font-size: 0.75rem;
   font-weight: 500;
-  transition: all 200ms;
+  transition: all var(--duration-base);
 }
 
 .pmid-link:hover {
@@ -1551,6 +1586,220 @@ textarea {
   margin-bottom: 0.5rem;
 }
 
+/* ── 基因详情页：结论文案 / 折叠区 / 规则块（结构见 gene-detail-app.js 文件头）───── */
+
+/* 一句话结论 + 基因型：先给答案，再给判定细节 */
+.result-headline {
+  margin-bottom: 1.5rem;
+}
+
+.result-genotype {
+  display: block;
+  font-family: var(--font-mono);
+  font-size: 2.25rem;
+  font-weight: 700;
+  color: var(--accent);
+  line-height: 1.2;
+}
+
+.result-conclusion {
+  margin: 0.5rem 0 0;
+  font-family: var(--font-serif);
+  font-size: 1.25rem;
+  line-height: 1.6;
+  color: var(--text);
+}
+
+.injury-alert {
+  margin: 0.75rem 0 0;
+  padding: 0.5rem 0.75rem;
+  border-left: 3px solid var(--danger-line);
+  background: var(--danger-tint);
+  color: var(--text);
+  font-size: 0.875rem;
+}
+
+/* 可信度分级（低档 = 低于 MIN_CONFIDENCE_FOR_RULES，不足以影响计划） */
+.confidence-level {
+  display: inline-block;
+  padding: 2px 12px;
+  border-radius: var(--radius-pill);
+  font-size: 0.875rem;
+  font-weight: 600;
+  background: var(--accent-3);
+  color: var(--accent-2);
+}
+
+.confidence-level--high {
+  background: var(--success-soft);
+  color: var(--success-text);
+}
+
+.confidence-level--medium {
+  background: var(--accent-dim);
+  color: var(--accent);
+}
+
+.confidence-level--low {
+  background: var(--danger-soft);
+  color: var(--danger-text);
+}
+
+/* ② 这说明什么 */
+.meaning-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.meaning-item {
+  padding: 1rem;
+  background: var(--paper);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--line-light);
+}
+
+.meaning-item--impact {
+  background: var(--accent-dim);
+  border-left: 3px solid var(--accent);
+}
+
+.meaning-label {
+  display: block;
+  margin-bottom: 0.35rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.meaning-text {
+  margin: 0;
+  line-height: 1.8;
+  color: var(--text);
+}
+
+/* ③ 本位点命中的规则 */
+.advice-rules {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.advice-rule {
+  padding: 1rem;
+  background: var(--paper);
+  border-radius: var(--radius-md);
+  border-left: 3px solid var(--muted);
+}
+
+.advice-rule--safety {
+  border-left-color: var(--danger-line);
+  background: var(--danger-tint-weak);
+}
+
+.advice-rule--bias {
+  border-left-color: var(--accent-2);
+}
+
+.advice-rule--recovery {
+  border-left-color: var(--warning);
+}
+
+.advice-rule-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.5rem;
+}
+
+.advice-rule-meta {
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.advice-effects {
+  margin: 0.5rem 0 0;
+  padding-left: 1.25rem;
+  font-size: 0.9rem;
+  line-height: 1.7;
+  color: var(--text);
+}
+
+.advice-reason {
+  color: var(--muted);
+}
+
+/* ④ 科学依据：文献现在是这一节的主体内容，标签与文献列表纵向排（列表会换行） */
+.evidence-item--references {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.75rem;
+}
+
+.reference-text {
+  color: var(--muted);
+  font-size: 0.875rem;
+  line-height: 1.6;
+}
+
+/* 一条文献 = 引用文本 + PubMed 链接，同一行、允许折行（引用可能很长） */
+.reference-entry {
+  flex: 1 1 100%;
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.5rem;
+}
+
+/* ④ 人群分布（并入科学依据的区块，不再单独占一节） */
+.population-block {
+  margin-top: 1.5rem;
+}
+
+.population-block h3 {
+  margin: 0 0 1rem;
+  font-size: 0.95rem;
+  color: var(--text);
+}
+
+/* ⑤ 折叠区（默认收起；技术细节都在这里） */
+.gene-detail-fold summary {
+  cursor: pointer;
+  font-size: 1.05rem;
+  font-weight: 600;
+  color: var(--text);
+  list-style: none;
+}
+
+.gene-detail-fold summary::-webkit-details-marker {
+  display: none;
+}
+
+.gene-detail-fold summary::before {
+  content: '▸';
+  display: inline-block;
+  width: 1.2rem;
+  color: var(--accent);
+}
+
+.gene-detail-fold[open] summary::before {
+  content: '▾';
+}
+
+.gene-detail-fold[open] summary {
+  margin-bottom: 1.25rem;
+}
+
+/* 说明性小字（推定、携带、无频率数据、无文献、依据来源等） */
+.snp-status {
+  margin: 1rem 0 0;
+  font-size: 0.8rem;
+  line-height: 1.7;
+  color: var(--muted);
+}
+
 .gene-detail-footer {
   margin: 3rem 0;
   text-align: center;
@@ -1561,7 +1810,7 @@ textarea {
   text-decoration: none;
   font-size: 0.9375rem;
   font-weight: 500;
-  transition: color 200ms;
+  transition: color var(--duration-base);
 }
 
 .back-link:hover {
@@ -1600,9 +1849,9 @@ textarea {
   width: 100%;
   padding: 0.75rem 1rem;
   border: 1px solid var(--border);
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   font-size: 1rem;
-  transition: border-color 0.2s;
+  transition: border-color var(--duration-base);
 }
 
 .form-group input:focus {
@@ -1662,7 +1911,7 @@ textarea {
   border-radius: 0;
   padding: 16px 14px;
   cursor: pointer;
-  transition: transform 200ms ease, box-shadow 200ms ease, border-color 200ms ease;
+  transition: transform var(--duration-base) ease, box-shadow var(--duration-base) ease, border-color var(--duration-base) ease;
   text-align: left;
   color: var(--ink);
   display: flex;
@@ -1725,12 +1974,12 @@ textarea {
   font-size: 0.78rem;
   letter-spacing: 0.06em;
   cursor: pointer;
-  transition: background 160ms ease, transform 160ms ease;
+  transition: background var(--duration-fast) ease, transform var(--duration-fast) ease;
 }
 
 .sketch-btn:hover:not(:disabled) {
   background: var(--gulf-navy);
-  color: #fff;
+  color: var(--text-inverse);
 }
 
 .sketch-btn:disabled {
@@ -1741,14 +1990,14 @@ textarea {
 .sketch-btn-solid {
   border: 1px solid var(--accent-ink);
   background: var(--accent-ink);
-  color: #fff;
+  color: var(--text-inverse);
   padding: 14px 36px;
   font-family: var(--font-mono);
   font-size: 0.82rem;
   letter-spacing: 0.1em;
   text-transform: uppercase;
   cursor: pointer;
-  transition: transform 160ms var(--ease-out), box-shadow 160ms var(--ease-out);
+  transition: transform var(--duration-fast) var(--ease-out), box-shadow var(--duration-fast) var(--ease-out);
 }
 
 .sketch-btn-solid:hover {
@@ -1767,7 +2016,7 @@ textarea {
 
 /* Gene Modal — stacked archive papers */
 .profile-page .gene-modal {
-  background: rgba(240, 238, 234, 0.95);
+  background: var(--surface-warm-translucent);
   backdrop-filter: blur(12px);
 }
 
@@ -1810,7 +2059,7 @@ textarea {
   overflow-y: auto;
   padding: 20px;
   backdrop-filter: blur(4px);
-  animation: fadeIn 200ms ease;
+  animation: fadeIn var(--duration-base) ease;
 }
 
 .gene-modal.active {
@@ -1935,7 +2184,7 @@ html, body { max-width: 100%; overflow-x: clip; }.dashboard-grid > * { min-width
 .home-shell .product-nav--rail .product-nav__link:hover,
 .home-shell .product-nav--rail .product-nav__link.active {
   border-left-color: var(--gulf-orange);
-  background: rgba(255, 255, 255, .58);
+  background: var(--overlay-light);
 }
 .home-shell > .archive-desk {
   grid-column: 2;
@@ -2048,15 +2297,15 @@ html, body { max-width: 100%; overflow-x: clip; }.dashboard-grid > * { min-width
 
 .exercise-card:hover {
     transform: translateY(-4px);
-    box-shadow: 0 8px 16px rgba(0, 0, 0, 0.15);
+    box-shadow: 0 8px 16px var(--overlay-strong);
     border-color: var(--accent);
 }
 
 .exercise-card-image {
     width: 100%;
     height: 200px;
-    background: #f5f5f5;
-    border-radius: 8px 8px 0 0;
+    background: var(--surface-placeholder);
+    border-radius: var(--radius-top-lg);
     overflow: hidden;
     display: flex;
     align-items: center;
@@ -2096,7 +2345,7 @@ html, body { max-width: 100%; overflow-x: clip; }.dashboard-grid > * { min-width
     padding: 0.25rem 0.5rem;
     background: var(--gulf-blue);
     color: white;
-    border-radius: 4px;
+    border-radius: var(--radius-sm);
     font-size: 0.75rem;
     font-weight: 500;
 }
@@ -2112,13 +2361,13 @@ html, body { max-width: 100%; overflow-x: clip; }.dashboard-grid > * { min-width
 .filter-chip {
     padding: 0.5rem 1rem;
     border: 1px solid var(--border);
-    border-radius: 20px;
+    border-radius: var(--radius-xl);
     background: var(--paper);
     color: var(--text);
     font-size: 0.875rem;
     font-weight: 500;
     cursor: pointer;
-    transition: all 0.2s;
+    transition: all var(--duration-base);
 }
 
 .filter-chip:hover {
@@ -2150,14 +2399,14 @@ html, body { max-width: 100%; overflow-x: clip; }.dashboard-grid > * { min-width
 .year-month-selector {
     padding: 0.5rem 0.75rem;
     border: 1px solid var(--border);
-    border-radius: 4px;
+    border-radius: var(--radius-sm);
     background: var(--paper);
     font-family: 'Space Grotesk', sans-serif;
     font-size: 1.25rem;
     font-weight: 600;
     color: var(--text);
     cursor: pointer;
-    transition: all 0.2s;
+    transition: all var(--duration-base);
 }
 
 .year-month-selector:hover {
@@ -2176,10 +2425,10 @@ html, body { max-width: 100%; overflow-x: clip; }.dashboard-grid > * { min-width
     min-height: 80px;
     padding: 0.5rem;
     border: 1px solid var(--border);
-    border-radius: 4px;
+    border-radius: var(--radius-sm);
     background: var(--paper);
     cursor: pointer;
-    transition: all 0.2s;
+    transition: all var(--duration-base);
     display: flex;
     flex-direction: column;
     gap: 0.5rem;
@@ -2188,7 +2437,7 @@ html, body { max-width: 100%; overflow-x: clip; }.dashboard-grid > * { min-width
 .calendar-day:hover {
     border-color: var(--accent);
     transform: translateY(-2px);
-    box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+    box-shadow: 0 4px 8px var(--overlay-weak);
 }
 
 .calendar-day.has-session {
@@ -2197,8 +2446,8 @@ html, body { max-width: 100%; overflow-x: clip; }.dashboard-grid > * { min-width
 }
 
 .calendar-day.completed {
-    border-color: var(--success, #22c55e);
-    background: rgba(34, 197, 94, 0.08);
+    border-color: var(--success);
+    background: var(--success-tint);
 }
 
 .calendar-day.today {
@@ -2223,7 +2472,7 @@ html, body { max-width: 100%; overflow-x: clip; }.dashboard-grid > * { min-width
     gap: 0.375rem;
     padding: 0.25rem 0.5rem;
     background: var(--gulf-blue);
-    border-radius: 4px;
+    border-radius: var(--radius-sm);
     font-size: 0.75rem;
     color: white;
     font-weight: 500;
@@ -2231,7 +2480,7 @@ html, body { max-width: 100%; overflow-x: clip; }.dashboard-grid > * { min-width
 }
 
 .calendar-day.completed .calendar-session-badge {
-    background: var(--success, #22c55e);
+    background: var(--success);
 }
 
 .session-icon {
@@ -2266,7 +2515,7 @@ html, body { max-width: 100%; overflow-x: clip; }.dashboard-grid > * { min-width
 .membership-badge {
     display: inline-block;
     padding: 0.25rem 0.75rem;
-    border-radius: 4px;
+    border-radius: var(--radius-sm);
     font-size: 0.875rem;
     font-weight: 500;
 }
@@ -2309,12 +2558,12 @@ html, body { max-width: 100%; overflow-x: clip; }.dashboard-grid > * { min-width
 .membership-card {
     position: relative;
     padding: 1.5rem;
-    transition: transform 0.2s ease, box-shadow 0.2s ease;
+    transition: transform var(--duration-base) ease, box-shadow var(--duration-base) ease;
 }
 
 .membership-card:hover {
     transform: translateY(-2px);
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+    box-shadow: 0 4px 12px var(--overlay-weak);
 }
 
 .membership-header {
@@ -2331,7 +2580,7 @@ html, body { max-width: 100%; overflow-x: clip; }.dashboard-grid > * { min-width
     background: var(--accent);
     color: white;
     padding: 0.25rem 0.75rem;
-    border-radius: 0 0 4px 4px;
+    border-radius: var(--radius-bottom);
     font-size: 0.75rem;
     font-weight: 500;
 }
@@ -2352,11 +2601,11 @@ html, body { max-width: 100%; overflow-x: clip; }.dashboard-grid > * { min-width
     width: 100%;
     padding: 0.75rem;
     border: 1px solid var(--border);
-    border-radius: 4px;
+    border-radius: var(--radius-sm);
     background: var(--panel);
     color: var(--text);
     font-size: 1rem;
-    transition: border-color 0.2s ease;
+    transition: border-color var(--duration-base) ease;
 }
 
 .sketch-input:focus {
@@ -2417,7 +2666,7 @@ html, body { max-width: 100%; overflow-x: clip; }.dashboard-grid > * { min-width
 .login-card {
   background: var(--panel);
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius-lg);
   padding: 2.5rem;
   box-shadow: 0 2px 8px rgba(29, 93, 142, 0.08);
 }
@@ -2484,12 +2733,12 @@ html, body { max-width: 100%; overflow-x: clip; }.dashboard-grid > * { min-width
 .form-group input {
   padding: 0.75rem 1rem;
   border: 1px solid var(--border);
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   font-size: 1rem;
   font-family: inherit;
-  background: #fff;
+  background: var(--surface-input);
   color: var(--text);
-  transition: border-color 0.2s var(--ease-out);
+  transition: border-color var(--duration-base) var(--ease-out);
 }
 
 .form-group input:focus {
@@ -2499,29 +2748,29 @@ html, body { max-width: 100%; overflow-x: clip; }.dashboard-grid > * { min-width
 
 .error-message {
   padding: 0.75rem 1rem;
-  background: rgba(248, 113, 113, 0.1);
-  border: 1px solid rgba(248, 113, 113, 0.3);
-  border-radius: 4px;
-  color: #dc2626;
+  background: var(--danger-soft-2);
+  border: 1px solid var(--danger-border-2);
+  border-radius: var(--radius-sm);
+  color: var(--danger-text-strong);
   font-size: 0.875rem;
 }
 
 .login-btn {
   padding: 0.875rem 1.5rem;
   background: var(--accent);
-  color: #fff;
+  color: var(--text-inverse);
   border: none;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   font-size: 1rem;
   font-weight: 500;
   font-family: inherit;
   cursor: pointer;
-  transition: all 0.2s var(--ease-out);
+  transition: all var(--duration-base) var(--ease-out);
   margin-top: 0.5rem;
 }
 
 .login-btn:hover {
-  background: #e05c00;
+  background: var(--accent-hover);
   transform: translateY(-1px);
 }
 
@@ -2551,5 +2800,36 @@ html, body { max-width: 100%; overflow-x: clip; }.dashboard-grid > * { min-width
 @media (max-width: 480px) {
   .login-card {
     padding: 2rem 1.5rem;
+  }
+}
+
+/* ========================================
+   训练计划页：四项统计一行展示
+   ========================================
+   基础 .dashboard-grid 是两列（2×2），这里改成一行四项。
+   ⚠️ 选择器必须带 `.home-shell` 前缀：training-plan.html 的外层容器是
+   `.page-shell.profile-shell.home-shell`，而本文件里有一条
+   `.home-shell .dashboard-grid { grid-template-columns: minmax(0,1.7fr) minmax(260px,.72fr) }`
+   （特异性 0,2,0）。只写 `.dashboard-grid--stats`（0,1,0）会被它压住 ——
+   特异性优先于源码顺序，放在文件末尾也无效（这就是"改完页面没变"的原因）。
+   窄屏仍要能读：920px 以下退两列，520px 以下退一列。 */
+.home-shell .dashboard-grid--stats {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.home-shell .dashboard-grid--stats .stat-card {
+  padding: 1.25rem 1rem;
+}
+
+@media (max-width: 920px) {
+  .home-shell .dashboard-grid--stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 520px) {
+  .home-shell .dashboard-grid--stats {
+    grid-template-columns: minmax(0, 1fr);
   }
 }

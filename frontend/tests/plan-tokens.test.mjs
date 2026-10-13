@@ -1,0 +1,119 @@
+/**
+ * 设计 token 守门（Phase 1 收敛的产物）。
+ *
+ * 背景：`styles.css` 曾经有两代语义别名并存（`--panel/--text/--muted/--accent/--border`
+ * 与 `--paper/--ink/--line/--accent-ink`），语义完全重叠、值只是各写一遍 —— 写样式的人
+ * 随手挑一个，风格自然分裂；另有 20 个十六进制色、26 条 `0.2s` 与 200ms 混写、
+ * 9 种 `border-radius` 取值散在文件里。收敛后：
+ *
+ *   ① 品牌原色 + 状态色  —— 只允许在 `:root` 出现颜色字面量
+ *   ② 语义正名           —— 写样式只用这一层（每个角色一个名字）
+ *   ③ 旧名别名           —— 值必须是 `var(正名)`，不许写字面量（否则又变成两个真相来源）
+ *   ④ 尺度               —— 圆角 / 时长都有 token，正文不许回退成字面量
+ *
+ * 本测试守住上面四条，并给"尚未收敛的颜色"设一个只减不增的预算。
+ * 运行：cd frontend && node --test "tests/*.test.mjs"
+ */
+
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+
+import { FRONTEND_DIR } from './helpers/dom-stub.mjs';
+
+const CSS = fs.readFileSync(path.join(FRONTEND_DIR, 'styles.css'), 'utf8');
+
+/** 取出 `:root { ... }` 块（含花括号配平）。 */
+function rootBlock(css) {
+  const at = css.indexOf(':root');
+  assert.notEqual(at, -1, '找不到 :root');
+  const open = css.indexOf('{', at);
+  let depth = 0;
+  for (let i = open; i < css.length; i += 1) {
+    if (css[i] === '{') depth += 1;
+    else if (css[i] === '}') {
+      depth -= 1;
+      if (depth === 0) return { start: open, end: i, text: css.slice(open + 1, i) };
+    }
+  }
+  throw new Error(':root 花括号不配平');
+}
+
+const ROOT = rootBlock(CSS);
+/** `:root` 之外的正文（去注释，避免注释里的示例值干扰统计）。 */
+const BODY = (CSS.slice(0, ROOT.start) + CSS.slice(ROOT.end + 1)).replace(/\/\*[\s\S]*?\*\//g, '');
+/** `:root` 里所有 token 的值（同样去注释）。 */
+const ROOT_TEXT = ROOT.text.replace(/\/\*[\s\S]*?\*\//g, '');
+
+function tokenDefs(text) {
+  const map = new Map();
+  // 按 `;` 切声明而不是按行：`--gulf-stripe` 这类值是跨行的渐变
+  for (const m of text.matchAll(/(--[\w-]+)\s*:\s*([^;]+);/g)) {
+    map.set(m[1], m[2].replace(/\s+/g, ' ').trim());
+  }
+  return map;
+}
+
+const TOKENS = tokenDefs(ROOT_TEXT);
+
+/** 旧名别名：值必须是 var(正名)。 */
+const ALIASES = [
+  '--panel', '--panel-strong', '--paper', '--paper-warm',
+  '--ink', '--ink-muted', '--ink-faint',
+  '--muted', '--muted-dim', '--accent-ink',
+];
+
+/** 仍留在正文里的颜色（品牌色透明度阶梯 + 阴影 tint），Phase 3 重做配色时一并处理。
+ *  只减不增：预算调低是好事，调高必须先想清楚为什么。 */
+const RGBA_BUDGET = 26;
+
+test('token 收录：每个 var(--x) 都能在 :root 解析到，或自带 fallback', () => {
+  const all = (ROOT_TEXT + BODY).replace(/\s+/g, ' ');
+  const missing = [];
+  const re = /var\(\s*(--[\w-]+)\s*([,)])/g;
+  let m;
+  while ((m = re.exec(all)) !== null) {
+    const [, name, next] = m;
+    if (TOKENS.has(name)) continue;
+    // 允许 var(--x, fallback) 这种"可选覆盖钩子"，但必须真的给了 fallback
+    if (next === ',') continue;
+    if (!missing.includes(name)) missing.push(name);
+  }
+  assert.deepEqual(missing, [], `以下 token 被引用但 :root 未定义、也没有 fallback：${missing.join(', ')}`);
+});
+
+test('旧名别名只能是 var(正名)，不许再写字面量', () => {
+  const bad = [];
+  for (const name of ALIASES) {
+    assert.ok(TOKENS.has(name), `别名 ${name} 丢了 —— 正文里还有大量引用指向它`);
+    const value = TOKENS.get(name);
+    if (!/^var\(\s*--[\w-]+\s*\)$/.test(value)) bad.push(`${name}: ${value}`);
+  }
+  assert.deepEqual(bad, [], `别名块里出现字面量（会重新分裂成两个真相来源）：\n  ${bad.join('\n  ')}`);
+});
+
+test('颜色只能发生在 :root：正文里不得再出现十六进制色', () => {
+  const hexes = [...BODY.matchAll(/#[0-9a-fA-F]{3,8}\b/g)].map((m) => m[0]);
+  assert.deepEqual(hexes, [], `正文里出现十六进制色字面量：${[...new Set(hexes)].join(', ')}`);
+});
+
+test('正文 rgba 字面量只减不增（当前是待收敛的品牌色阶梯）', () => {
+  const literals = [...BODY.matchAll(/rgba?\([^)]*\)/g)].map((m) => m[0]);
+  assert.ok(
+    literals.length <= RGBA_BUDGET,
+    `正文 rgba 字面量 ${literals.length} 个，超过预算 ${RGBA_BUDGET}。`
+    + `\n新增颜色请先问"它是哪个角色"，能从 token 复用就不要写字面量：\n  ${[...new Set(literals)].join('\n  ')}`,
+  );
+});
+
+test('圆角与时长不得回退成字面量（正文里必须走 token）', () => {
+  const badRadius = [...BODY.matchAll(/border-radius:\s*(\d+px(?: \d+px)*|999px)/g)].map((m) => m[1]);
+  assert.deepEqual(badRadius, [], `正文里还有裸圆角值：${[...new Set(badRadius)].join(', ')}`);
+
+  const badDuration = [...BODY.matchAll(/(^|[^\w.])(0?\.\d+s|\d+(?:\.\d+)?ms)\b/g)].map((m) => m[2]);
+  // 动画时长（reveal / splash 等一次性动效）尚未收敛到尺度，允许存在；
+  // 但 transition 里的 160/200/300ms 与 0.2s 必须走 --duration-*。
+  const banned = badDuration.filter((d) => ['0.2s', '.2s', '160ms', '200ms', '300ms'].includes(d));
+  assert.deepEqual(banned, [], `transition 时长应走 --duration-*：${[...new Set(banned)].join(', ')}`);
+});
