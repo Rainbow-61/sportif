@@ -16,6 +16,7 @@
     { href: 'index.html', key: 'nav_home', page: 'index.html' },
     { href: 'training-plan.html', key: 'nav_plan', page: 'training-plan.html' },
     { href: 'exercise-library.html', key: 'nav_exercises', page: 'exercise-library.html' },
+    { href: 'sports.html', key: 'nav_sports', page: 'sports.html' },
     { href: 'physique.html', key: 'nav_physique', page: 'physique.html' },
     { href: 'genes.html', key: 'nav_genes', page: 'genes.html' },
     { href: 'my.html', key: 'nav_me', page: 'my.html' }

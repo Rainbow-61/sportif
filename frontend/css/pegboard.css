@@ -1,0 +1,214 @@
+/* ============================================================================
+   洞洞板（运动库 sports.html）
+   ----------------------------------------------------------------------------
+   结构（见 js/sports.js）：
+     <div class="pegboard skeu-paper">                  ← 木板（冲孔平铺成背景）
+       <div class="peg-grid">
+         <article class="peg-sport" data-sport="fitness" data-status="active">
+           <div class="peg-rack">                        ← 挂件架：一件器材一个挂钩
+             <div class="peg-unit"><svg class="art art--hook">…</svg><svg class="art art--dumbbell">…</svg></div>
+           </div>
+           <a class="peg-label" href="training-plan.html">…</a>   ← 纸标签（可点）
+         </article>
+         … reserved 的卡片：没有 <a>，标签是 <span aria-disabled="true">
+
+   ⚠️ 材质纪律（与 css/folder.css、variables-skeu.css 同一套，改前先读那份说明）：
+     · 孔 = **两层 radial-gradient 平铺**（孔洞暗 + 下沿高光）——零 DOM 成本，
+       一个孔一个 div 的做法会让 200 个孔吃掉整页性能；
+     · 投影走硬投影 token，描边实色，**禁止 blur / saturate / backdrop-filter**；
+     · 悬停只改 `transform` 与 `box-shadow`：**不给 SVG 加 filter，不做描边动画**
+       （body-map 的教训：复杂 SVG 逐帧重栅格化会卡）。
+   ============================================================================ */
+
+.pegboard {
+  position: relative;
+  padding: var(--space-6) var(--space-5) var(--space-7);
+  border: var(--skeu-line-width) solid var(--brand-wood-dark);
+  border-radius: var(--skeu-radius-paper);
+  /* ① 孔洞（暗） ② 孔下沿高光 → 有这两层才像"钻进去"而不是画了个点
+     ③ 木纹：极低对比的竖纹，让板面不是一块纯色 */
+  background-color: var(--brand-wood);
+  background-image:
+    radial-gradient(circle at 50% 44%, rgba(43, 26, 16, 0.55) 0 3px, transparent 3.4px),
+    radial-gradient(circle at 50% 64%, rgba(255, 253, 247, 0.38) 0 2.1px, transparent 2.5px),
+    repeating-linear-gradient(92deg, rgba(78, 49, 30, 0.07) 0 2px, transparent 2px 11px);
+  background-size: 28px 28px, 28px 28px, auto;
+  box-shadow: var(--skeu-shadow-2), inset 0 1px 0 rgba(255, 253, 247, 0.35);
+}
+
+/* 网格：一件运动一格，窄屏自动折行 */
+.peg-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: var(--space-6) var(--space-5);
+  align-items: start;
+}
+
+.peg-sport {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+/* 挂件架：若干"挂钩 + 器材"并排挂着 */
+.peg-rack {
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  gap: var(--space-3);
+  /* 以顶部中点为轴轻微摆动，像挂在钩子上（只动 transform，代价极低） */
+  transform-origin: top center;
+  transition: transform var(--duration-base) var(--ease-out);
+}
+
+.peg-unit {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin-top: -8px;          /* 挂钩"插进"板面里 */
+}
+
+/* ── 图形（js/sports-art.js 画形状，颜色在这里给）──────────────────
+   颜色全部走 CSS：图形里不写死颜色，换色不用动 SVG。 */
+.art {
+  display: block;
+  width: 46px;
+  height: 46px;
+}
+
+.art [class^="art__"] {
+  stroke: var(--skeu-line);
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+
+.art__metal { fill: var(--metal); }
+.art__body { fill: var(--art-body, var(--accent-2)); }
+.art__accent { fill: var(--art-accent, var(--danger)); }
+.art .art__hole { fill: var(--brand-wood-dark); stroke: none; }
+.art .art__gleam {
+  fill: none;
+  stroke: var(--white);
+  stroke-width: 2;
+  stroke-linecap: round;
+  opacity: 0.5;
+}
+.art .art__line {
+  fill: none;
+  stroke: var(--skeu-line);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  opacity: 0.45;
+}
+
+/* 挂钩比器材小一档，挂在器材上方 */
+.art--hook {
+  width: 34px;
+  height: 34px;
+  margin-bottom: -12px;
+}
+
+/* 每项运动的器材配色：蓝 / 红 主导（按产品要求提高蓝红占比），黄只做小点缀 */
+.peg-sport[data-sport="fitness"] { --art-body: var(--accent-2); --art-accent: var(--danger); }
+.peg-sport[data-sport="running"] { --art-body: var(--danger); --art-accent: var(--accent-2); }
+.peg-sport[data-sport="cycling"] { --art-body: var(--accent-2); --art-accent: var(--brand-yellow); }
+
+/* ── 纸标签（可点的那一层）──────────────────────────────────────── */
+.peg-label {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: var(--space-2) var(--space-4);
+  border: var(--skeu-line-width) solid var(--skeu-line);
+  border-radius: var(--skeu-radius-paper);
+  background: var(--surface);
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  text-align: center;
+  text-decoration: none;
+  /* 硬投影：标签是"挂"在板上的纸片 */
+  box-shadow: var(--skeu-shadow-1);
+  transform: rotate(-1.2deg);
+  transition:
+    transform var(--duration-fast) var(--ease-out),
+    box-shadow var(--duration-fast) var(--ease-out);
+}
+
+.peg-sport:nth-child(2n) .peg-label { transform: rotate(1.1deg); }
+
+.peg-label__status {
+  font-size: var(--text-2xs);
+  color: var(--text-muted);
+}
+
+/* 已上线：可点，悬停时整架抬起、标签浮起 */
+a.peg-label {
+  cursor: pointer;
+}
+
+.peg-sport:has(a.peg-label):hover .peg-rack {
+  transform: translateY(-4px) rotate(1.2deg);
+}
+
+a.peg-label:hover {
+  transform: rotate(0deg) translateY(-2px);
+  box-shadow: var(--skeu-shadow-2);
+}
+
+a.peg-label:active {
+  transform: rotate(0deg) translateY(1px);
+  box-shadow: var(--skeu-shadow-press);
+}
+
+a.peg-label:focus-visible {
+  outline: 2px solid var(--accent-2-text);
+  outline-offset: 3px;
+}
+
+/* 待上线：锁定态。用牛皮纸色 + 淡字，且**不是链接**（不可点、不进 Tab 序列） */
+.peg-label--locked {
+  background: var(--brand-kraft-warm);
+  color: var(--text-muted);
+  cursor: default;
+}
+
+.peg-label--locked .peg-label__status {
+  color: var(--danger-text);
+}
+
+/* 锁定态整体压低一点，暗示"还没上架" */
+.peg-sport[data-status="reserved"] .art {
+  opacity: 0.82;
+}
+
+@media (max-width: 640px) {
+  .pegboard {
+    padding: var(--space-5) var(--space-3) var(--space-6);
+    background-size: 24px 24px, 24px 24px, auto;
+  }
+
+  .peg-grid {
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: var(--space-5) var(--space-3);
+  }
+
+  .art {
+    width: 38px;
+    height: 38px;
+  }
+
+  .art--hook {
+    width: 28px;
+    height: 28px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .peg-rack,
+  .peg-label {
+    transition: none;
+  }
+}

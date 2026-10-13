@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>洞洞板图形对照表（开发预览）</title>
+  <!--
+    这是**开发预览**，不是前端构建物：
+      · 放在 design-refs/ 下（不在 frontend/ 里），不参与 page-integrity 的门禁、不会上线；
+      · 直接双击用浏览器打开即可（file:// 也能跑，没有网络请求）；
+      · 用的是**真实的** styles.css + variables-skeu.css + pegboard.css + sports-art.js，
+        所以这里看到的就是 sports.html 上的样子，改了图形刷新即见。
+    用途：逐个核对器材形状是否认得出来（SVG 是按坐标画的，肉眼这一关只能人来看）。
+  -->
+  <link rel="stylesheet" href="../frontend/styles.css" />
+  <link rel="stylesheet" href="../frontend/css/variables-skeu.css" />
+  <link rel="stylesheet" href="../frontend/css/pegboard.css" />
+  <style>
+    body { padding: var(--space-6, 32px); }
+    h1 { margin: 0 0 var(--space-2, 8px); }
+    .sheet-note { color: var(--text-muted); margin: 0 0 var(--space-6, 32px); font-size: var(--text-sm, 14px); }
+    .sheet-key { font-family: var(--font-mono); font-size: var(--text-2xs, 11px); color: var(--text-muted); }
+    .peg-sport__sportname { font-weight: 600; }
+  </style>
+</head>
+<body>
+  <h1>洞洞板图形对照表</h1>
+  <p class="sheet-note">
+    每格 = 一件器材：上面是挂钩、下面是图形，下面标出 gear 键与所属运动。
+    这是开发预览（design-refs/），不属于前端构建物。
+  </p>
+
+  <div class="pegboard skeu-paper">
+    <div class="peg-grid" id="sheet"></div>
+  </div>
+
+  <script src="../frontend/data/sport-repository.js"></script>
+  <script src="../frontend/js/sports-art.js"></script>
+  <script>
+    (function () {
+      var art = window.SportsArt;
+      var repo = window.SportRepository;
+      var host = document.getElementById('sheet');
+
+      function cell(gearKey, sport) {
+        return '<article class="peg-sport" data-sport="' + sport.id + '" data-status="' + sport.status + '">'
+          + '<div class="peg-rack"><div class="peg-unit">' + art.hook() + art.gear(gearKey) + '</div></div>'
+          + '<div class="peg-label"><span class="peg-label__name">' + gearKey + '</span>'
+          + '<span class="peg-label__status">' + sport.names.zh + ' · ' + sport.status + '</span></div>'
+          + '</article>';
+      }
+
+      var html = '';
+      repo.getOnBoard().forEach(function (sport) {
+        sport.gear.forEach(function (key) { html += cell(key, sport); });
+      });
+      // 顺带把所有键（含未被数据引用的）也列出来，避免"画了但没人用"
+      art.gearKeys().forEach(function (key) {
+        var used = repo.getOnBoard().some(function (s) { return s.gear.indexOf(key) >= 0; });
+        if (!used) html += cell(key, { id: 'unused', status: 'reserved', names: { zh: '（未被数据引用）' } });
+      });
+      host.innerHTML = html;
+    }());
+  </script>
+</body>
+</html>

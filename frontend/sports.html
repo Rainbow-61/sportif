@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title data-i18n="sports_page_title">sportif | 运动库</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&family=Noto+Serif+SC:wght@400;600&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="styles.css" />
+    <!-- 拟物层：变量（光影/纹理/冲孔）→ 洞洞板组件。
+         两个文件只补 styles.css 没有的东西，颜色仍以 styles.css 的 :root 为准。 -->
+    <link rel="stylesheet" href="css/variables-skeu.css" />
+    <link rel="stylesheet" href="css/pegboard.css" />
+</head>
+<body class="profile-page sports-page">
+    <div class="splash-screen" id="splashScreen" aria-hidden="true">
+        <div class="splash-screen__inner">
+            <p class="splash-screen__eyebrow">gene-guided athletic insight</p>
+            <h1 class="splash-screen__wordmark" aria-label="sportif">
+                <span class="splash-screen__sport">sport</span><span class="splash-screen__if">if</span>
+            </h1>
+        </div>
+    </div>
+    <div class="lando-grain" aria-hidden="true"></div>
+    <div class="sketch-bg" aria-hidden="true"></div>
+
+    <div class="page-shell profile-shell home-shell">
+        <header class="topbar profile-topbar">
+            <div class="brand-block">
+                <div class="brand-mark sketch-mark">S</div>
+                <div>
+                    <p class="brand-name">sportif</p>
+                    <p class="brand-subtitle" data-i18n="brand_tagline">gene-guided athletic insight</p>
+                </div>
+            </div>
+            <div class="header-controls">
+                <div class="language-selector">
+                    <button class="lang-btn" data-lang="en" title="English">EN</button>
+                    <button class="lang-btn" data-lang="zh" title="中文">中</button>
+                </div>
+                <a class="profile-pill" href="my.html">
+                    <span class="avatar">A</span>
+                    <span>Alex</span>
+                </a>
+            </div>
+        </header>
+
+        <nav class="product-nav product-nav--rail" aria-label="Primary navigation">
+            <!-- 导航由 nav-component.js 自动生成 -->
+        </nav>
+
+        <main class="archive-desk archive-desk--wide">
+            <p class="archive-eyebrow" data-i18n="sports_eyebrow">运动</p>
+            <h1 class="archive-title" data-i18n="sports_title">运动库</h1>
+            <p class="archive-desc" data-i18n="sports_desc">每个运动项目的器材都挂在洞洞板上；已上线的可以直接进入训练计划</p>
+
+            <!-- 洞洞板：孔由 CSS 平铺画出（零 DOM），挂件由 js/sports.js 渲染 -->
+            <div class="pegboard skeu-paper">
+                <div class="peg-grid" id="pegboardGrid"></div>
+            </div>
+        </main>
+    </div>
+
+    <script src="i18n/sports.js"></script>
+    <script src="script.js"></script>
+    <script src="nav-component.js"></script>
+    <script src="data/sport-repository.js"></script>
+    <script src="js/sports-art.js"></script>
+    <script src="js/sports.js"></script>
+</body>
+</html>

@@ -177,6 +177,7 @@ test('导航统一由 nav-component.js 生成，且各页位置/顺序一致', (
       'index.html',
       'training-plan.html',
       'exercise-library.html',
+      'sports.html',
       'physique.html',
       'genes.html',
       'my.html',
