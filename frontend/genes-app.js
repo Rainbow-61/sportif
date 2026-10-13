@@ -851,13 +851,11 @@
    *
    * · 标签用 `<h2><button>`：既保留标题语义（页面大纲 / 屏幕阅读器），
    *   又能点击与聚焦（真按钮，回车/空格可用）；
-   * · 夹子 SVG 的渐变 id **按层唯一**（`folder-clip-<layer>`）——
-   *   三层各内嵌一份同款 SVG，若共用 id 会出现重复 id（HTML 硬错误）。
-   *   观感上不会差，但校验器会报，且将来改一处渐变会以为"只改了一层"。
-   * · `sectionId` 用于保留 `#training-advice` 锚点（训练计划页链过来）。
+   * · `sectionId` 用于保留 `#training-advice` 锚点（训练计划页链过来）；
+   * · 夹子是**平涂 + 深色描边**（不用 SVG 渐变、不带模糊）：着色全在 folder.css 里，
+   *   与纸的冲孔同一套语言 —— 早期版本用渐变 + drop-shadow，观感偏"玻璃/塑料"。
    */
   function folderLayer({ layer, layerClass = '', sectionId = '', tabLabel, bodyId, body }) {
-    const clipId = `folder-clip-${layer}`;
     return `
       <section class="folder ${layerClass}" data-layer="${layer}"${sectionId ? ` id="${sectionId}"` : ''}>
         <h2 class="folder__heading">
@@ -866,19 +864,11 @@
             <span class="folder__tab-label">${tabLabel}</span>
           </button>
         </h2>
-        <svg class="folder__clip" viewBox="0 0 42 52" aria-hidden="true" focusable="false">
-          <defs>
-            <linearGradient id="${clipId}" x1="0" y1="0" x2="1" y2="1">
-              <stop offset="0" stop-color="#f2f7f9"/>
-              <stop offset="0.35" stop-color="#8ba8b5"/>
-              <stop offset="0.62" stop-color="#5f7d8b"/>
-              <stop offset="1" stop-color="#cddce2"/>
-            </linearGradient>
-          </defs>
-          <path d="M12 5h18a5 5 0 0 1 5 5v32a5 5 0 0 1-5 5H12a5 5 0 0 1-5-5V10a5 5 0 0 1 5-5z"
-                fill="url(#${clipId})" stroke="rgba(43,26,16,.35)"/>
-          <path d="M9 17h24" stroke="rgba(255,253,247,.6)" stroke-width="1.6"/>
-          <circle cx="21" cy="31" r="3.6" fill="rgba(43,26,16,.28)"/>
+        <svg class="folder__clip" viewBox="0 0 34 44" aria-hidden="true" focusable="false">
+          <path class="clip__body" d="M9 3h16a4 4 0 0 1 4 4v30a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4V7a4 4 0 0 1 4-4z"/>
+          <path class="clip__groove" d="M7 14h20"/>
+          <path class="clip__gleam" d="M10 7h6"/>
+          <circle class="clip__hole" cx="17" cy="27" r="3.1"/>
         </svg>
         <div class="folder__body-wrap" id="${bodyId}">
           <div class="folder__body skeu-paper">${body}</div>

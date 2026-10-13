@@ -1,57 +1,73 @@
 /* ============================================================================
-   拟物层共享变量（光影 / 纹理 / 拟物尺度）
+   拟物层共享变量（纸 / 板 / 冲孔）
    ----------------------------------------------------------------------------
-   ⚠️ 这里**不放颜色**。色板唯一来源是 styles.css 的 :root（含"块面色不能当文字"
-     等硬规则）；本文件只负责 styles.css 里没有的那一层：光从哪来、纸有多糙、
-     抬起多少像素。改配色请去 styles.css，别在这里另起一套。
-   ⚠️ 光源统一**左上**：所有"抬起"的投影都偏右下，所有"凹进去"的内阴影都偏左上。
-     新增组件若反着写，视觉上会立刻显得"贴在纸上"。
-   用法：这两个文件只在需要的页面加载（genes.html 现在；洞洞板页面之后）——
-        它们不覆盖 styles.css，只是补充变量与组件。
+   ⚠️ 这里**不放颜色**。色板唯一来源是 styles.css 的 :root；本文件只管
+     "光怎么打、纸多厚、边多硬"这一层。
+
+   🧱 材质语言（改之前先读，走偏一次就变成"玻璃感"）：
+     × 不要用**带模糊的投影**做主投影 —— 模糊一上来就是塑料/亚克力/玻璃；
+       纸叠纸的观感来自 **位移 + 实色**（`4px 4px 0`）。模糊只留给"页面级浮层"。
+     × 不要用**半透明描边**（rgba 低透明）—— 玻璃边缘的特征；
+       纸的边是**实色细线**（参考站 --color-border: #424242 就是实色）。
+     × 不要在状态切换上用 `filter: saturate/brightness/drop-shadow` ——
+       那是镜头/玻璃的语言，而且每帧重绘很贵。压暗就用实色。
+     √ 冲孔（--color-hole-border 那种语言）：孔壁实色 + 孔内是"透出去的底色" +
+       下沿一道高光，三样凑齐才像"纸被冲了个洞"，缺一样就像画了个圆。
    ============================================================================ */
 
 :root {
-  /* ── 光源方向（只用于表述，不直接消费）────────────────────────────
-     左上 → 投影偏右下、内阴影/孔洞偏左上。改方向就改这两个值并在下面同步。 */
-  --skeu-light-x: -1;      /* -1 = 来自左侧 */
-  --skeu-light-y: -1;      /* -1 = 来自上方 */
+  /* ── 光源（只用于表述；改方向记得同步下面所有阴影的偏移符号）──────── */
+  --skeu-light-x: -1;   /* -1 = 来自左侧 */
+  --skeu-light-y: -1;   /* -1 = 来自上方 */
 
-  /* ── 外投影（纸张离板面的距离，三档）───────────────────────────
-     全部用暖调深墨（43, 26, 16）而不是纯黑 —— 纯黑投影会让暖米白底显脏。 */
-  --skeu-shadow-1: 1px 2px 3px rgba(43, 26, 16, 0.16);
-  --skeu-shadow-2: 3px 5px 10px rgba(43, 26, 16, 0.20);
-  --skeu-shadow-3: 8px 14px 26px rgba(43, 26, 16, 0.24);
-  /* 抬起状态：投影变长、并往右下多挪一点（配合 transform: translate） */
-  --skeu-shadow-lift: 6px 10px 20px rgba(43, 26, 16, 0.26);
-  /* 按下状态：几乎是贴住 */
-  --skeu-shadow-press: 1px 1px 2px rgba(43, 26, 16, 0.20);
+  /* ── 实色描边（纸的边）──────────────────────────────────────── */
+  --skeu-line: var(--brand-brown);              /* 实色，不用 alpha 灰 */
+  --skeu-line-soft: rgba(78, 49, 30, 0.55);     /* 次要分隔线 */
+  --skeu-line-width: 1px;
 
-  /* ── 内阴影（凹槽 / 孔洞 / 压印）────────────────────────────── */
-  --skeu-inset: inset 1px 2px 3px rgba(43, 26, 16, 0.20),
-                inset -1px -1px 0 rgba(255, 253, 247, 0.55);
+  /* ── 投影：硬投影（0 模糊）为主 ─────────────────────────────────
+     --skeu-shadow-ink 是"硬投影的实色"：低透明但仍为实心（不是模糊的灰雾）。 */
+  --skeu-shadow-ink: rgba(43, 26, 16, 0.28);
+  --skeu-shadow-1: 2px 2px 0 var(--skeu-shadow-ink);
+  --skeu-shadow-2: 4px 4px 0 var(--skeu-shadow-ink);
+  --skeu-shadow-3: 7px 7px 0 var(--skeu-shadow-ink);
+  --skeu-shadow-lift: 9px 9px 0 var(--skeu-shadow-ink);
+  --skeu-shadow-press: 1px 1px 0 var(--skeu-shadow-ink);
+  /* 只有页面级浮层（模态/下拉）才用轻微模糊，否则看起来像悬空 */
+  --skeu-shadow-float: 0 12px 24px rgba(43, 26, 16, 0.20);
+
+  /* ── 内阴影 / 压印（凹槽、孔洞内壁）─────────────────────────── */
+  --skeu-inset: inset 2px 2px 0 rgba(43, 26, 16, 0.13);
   --skeu-highlight-edge: inset 1px 1px 0 rgba(255, 253, 247, 0.85);
-  --skeu-emboss: var(--skeu-highlight-edge),
-                 inset -1px -1px 0 rgba(43, 26, 16, 0.07);
+  --skeu-emboss: var(--skeu-highlight-edge), inset -1px -1px 0 rgba(43, 26, 16, 0.10);
 
-  /* ── 纸/木纹理（SVG 噪点，data-URI，无外部资源）──────────────────
-     两层：粗粒（fractalNoise）+ 细纤维（横向拉伸的 turbulence）。
-     强度由 --skeu-texture-strength 统一控制，方便"调淡一点"。 */
+  /* ── 冲孔 ────────────────────────────────────────────────────
+     一个孔 = 实色孔壁(--skeu-line) + 孔内透出的底色 + 下沿高光。 */
+  --skeu-hole-size: 13px;
+  --skeu-hole-ring: 2px;
+  --skeu-hole-fill: var(--bg);                  /* 孔里透出的是页面底色 */
+  --skeu-hole-inset: inset 0 2px 2px rgba(43, 26, 16, 0.28),
+                     inset 0 -1px 0 rgba(255, 253, 247, 0.50);
+
+  /* ── 纸/板纹理（SVG 噪点，data-URI，无外部资源）────────────────── */
   --skeu-noise: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='4' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
   --skeu-fiber: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='40'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.02 0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='200' height='40' filter='url(%23f)'/%3E%3C/svg%3E");
-  --skeu-texture-strength: 0.10;
-  --skeu-fiber-strength: 0.05;
+  --skeu-texture-strength: 0.12;
+  --skeu-fiber-strength: 0.06;
 
-  /* ── 拟物尺度 ──────────────────────────────────────────────── */
-  --skeu-radius-paper: 6px;              /* 纸张内层圆角（比卡片小一档） */
-  --skeu-radius-tab: 10px 10px 0 0;      /* 文件夹凸出标签 */
-  --skeu-tab-height: 30px;
-  --skeu-layer-offset: 14px;             /* 层叠错位：下层露出的边缘高度 */
-  --skeu-lift: -3px;                     /* hover 抬起 */
-  --skeu-press: 1px;                     /* active 下压 */
-  --skeu-duration: var(--duration-slow); /* 300ms，与产品要求一致 */
+  /* ── 拟物尺度：拟物件用**极小圆角**（参考站 --radius-2/-4 = 2/4px）──
+     页面级的圆角尺度仍在 styles.css（--radius-sm/md/lg…）；这里只描述
+     "纸、标签、冲孔板"这类拟物件，两者不冲突。 */
+  --skeu-radius-paper: 3px;
+  --skeu-radius-tab: 4px 4px 0 0;
+  --skeu-tab-height: 28px;
+  --skeu-layer-offset: 12px;      /* 层叠错位：下层露出的边缘量 */
+  --skeu-lift: -3px;
+  --skeu-press: 1px;
+  --skeu-duration: var(--duration-slow);   /* 300ms */
 }
 
-/* 一处开关：把纸纹铺在任何拟物表面上（用伪元素，不吃 pointer 事件、不挡内容） */
+/* 纸纹开关：铺在任何"纸"表面上（伪元素，不吃 pointer、不挡内容） */
 .skeu-paper {
   position: relative;
 }
@@ -65,7 +81,19 @@
   background-image: var(--skeu-noise), var(--skeu-fiber);
   background-size: 160px 160px, 200px 40px;
   opacity: var(--skeu-texture-strength);
-  mix-blend-mode: multiply;   /* 只在明面上压暗，不改变色相 */
+  /* 纸纹用 multiply 是正确的（纸纤维就是乘性），玻璃感不是它造成的 ——
+     真正的元凶是带模糊的投影与半透明描边。 */
+  mix-blend-mode: multiply;
+}
+
+/* 冲孔：给任意容器加一个"被冲出来的洞"（孔里透出页面底色） */
+.skeu-hole {
+  width: var(--skeu-hole-size);
+  height: var(--skeu-hole-size);
+  border-radius: 50%;
+  background: var(--skeu-hole-fill);
+  border: var(--skeu-hole-ring) solid var(--skeu-line);
+  box-shadow: var(--skeu-hole-inset);
 }
 
 @media (prefers-reduced-motion: reduce) {

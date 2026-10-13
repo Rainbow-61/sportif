@@ -1,22 +1,25 @@
 /* ============================================================================
-   档案文件夹（三层）
+   档案文件夹（三层）—— 纸 / 板 / 冲孔的语言
    ----------------------------------------------------------------------------
    结构（见 genes-app.js 的 renderReportView 与 js/genes-folder.js）：
      <section class="folder folder--overview">        ← 第 1 层：运动基因概览
        <h2 class="folder__heading"><button class="folder__tab" aria-expanded>
+       <svg class="folder__clip">                      ← 金属夹子（穿过冲孔）
        <div class="folder__body-wrap"><div class="folder__body skeu-paper">
      <section class="folder folder--loci">            ← 第 2 层：基因位点详情（列表）
      <section class="folder folder--advice">          ← 第 3 层：训练建议
    一次只展开一层：点标签切换，其余收起（300ms）。
 
+   ⚠️ 材质三条（走偏就变玻璃感，改之前先读 variables-skeu.css 的说明）：
+     ① 主投影用**硬投影**（`4px 4px 0`，0 模糊），不要 blur；
+     ② 描边用**实色**（--skeu-line），不要 rgba 低透明；
+     ③ 状态切换压暗用**实色**，不要 filter/saturate/drop-shadow。
    配色取舍（踩过对比度的坑，别改回去）：
      · **标签用实色块**：概览=黄、位点=蓝、建议=红 —— 一眼分辨层级。
        块面文字按面选色：黄/蓝 → 深墨（--text-on-block），红 → 纸白（--text-inverse）；
        **不要**给黄/蓝标签配纸白字（1.63 / 2.77:1）。
-     · **层身用同色淡底，不用实色块**：建议那一层是长篇正文 + 文献引用，
-       纸白字压砖红只有 6.57:1 且大面积读起来很累；淡底 + 深棕字（7:1+）
-       既保住"颜色分级"又保住可读性。
-     · 光源左上：投影偏右下、层与层之间用 --skeu-shadow-* 表达"压在下面"。
+     · **层身用同色淡底，不用实色块**：建议那层是长篇正文 + 文献，
+       纸白字压砖红读长文很累；淡底 + 深棕字（7:1+）保住可读性。
    ============================================================================ */
 
 .folder-stack {
@@ -32,20 +35,15 @@
   transition: transform var(--skeu-duration) var(--ease-out);
 }
 
-/* 层叠错位：往下每层往右挪一点，露出"下面的档案"边缘 */
-.folder + .folder {
-  margin-top: -4px;
-}
-
-.folder--loci { margin-left: 10px; }
+.folder + .folder { margin-top: -3px; }   /* 轻微压边，像一叠纸 */
+.folder--loci { margin-left: 10px; }      /* 层叠错位：往下每层右移 */
 .folder--advice { margin-left: 20px; }
 
-/* 展开的那层浮起来；收起的只是"压在下面的一张"。
-   ⚠️ 这些"收起态"全部挂在 `.folder-stack.is-enhanced` 下：JS 未加载时
-      不启用折叠，三层内容**全部可见**（否则脚本一旦失败，页面只剩三个标签）。 */
+/* 展开的那层浮起来（硬投影加大）；收起的只是压在下面的一张。
+   ⚠️ 收起态全部挂在 .is-enhanced 下：JS 未加载时不折叠，三层内容都看得见。 */
 .folder-stack.is-enhanced .folder.is-open {
   z-index: 3;
-  transform: translateY(calc(var(--skeu-lift) * -0.5));
+  transform: translate(-1px, -1px);
 }
 
 .folder-stack.is-enhanced .folder:not(.is-open) {
@@ -56,7 +54,7 @@
   transform: translateY(-2px);
 }
 
-/* ── 标签（凸出的小舌）────────────────────────────────────────── */
+/* ── 标签（凸出的小舌）：实色块 + 实色描边 + 硬投影 ──────────────── */
 .folder__heading {
   margin: 0;
   font-size: inherit;      /* h2 只是语义容器，视觉交给 button */
@@ -66,26 +64,24 @@
 .folder__tab {
   position: absolute;
   top: 0;
-  left: 16px;
+  left: 14px;
   display: inline-flex;
   align-items: center;
   gap: 8px;
   height: var(--skeu-tab-height);
-  padding: 0 18px;
-  border: 1px solid rgba(43, 26, 16, 0.18);
-  border-bottom: none;
+  padding: 0 16px;
+  border: var(--skeu-line-width) solid var(--skeu-line);
+  border-bottom: none;                       /* 与下面的纸连成一体 */
   border-radius: var(--skeu-radius-tab);
   background: var(--folder-tab-bg, var(--surface));
   color: var(--folder-tab-fg, var(--text));
   font-family: var(--font-mono);
-  font-size: 0.8rem;
+  font-size: 0.78rem;
   letter-spacing: 0.04em;
   cursor: pointer;
-  /* 标签"贴着"下面的纸：左上高光 + 底部轻微内阴影 */
+  /* 标签比纸面低半格：只留左上高光，不要外投影（否则像悬空的按钮） */
   box-shadow: var(--skeu-highlight-edge);
-  transition:
-    transform var(--skeu-duration) var(--ease-out),
-    filter var(--skeu-duration) var(--ease-out);
+  transition: transform var(--skeu-duration) var(--ease-out);
 }
 
 .folder__tab:hover { transform: translateY(-2px); }
@@ -94,9 +90,10 @@
   outline-offset: 2px;
 }
 
-/* 收起的层：标签"压暗"一点，暗示它在后面（同样只在 enhanced 下生效） */
+/* 收起的层：标签压暗 —— 用**实色内覆盖**（inset 巨大 spread），不用 filter。
+   滤镜既是玻璃语言，又会每帧重绘。 */
 .folder-stack.is-enhanced .folder:not(.is-open) .folder__tab {
-  filter: saturate(0.55) brightness(0.94);
+  box-shadow: inset 0 0 0 999px rgba(43, 26, 16, 0.26), var(--skeu-highlight-edge);
 }
 
 /* 层级配色：标签实色 + 层身淡底 */
@@ -116,23 +113,22 @@
   --folder-body-bg: var(--accent-dim);
 }
 
-/* 标签上的小圆点（用标签的前景色，不额外引色） */
+/* 标签上的小方点：与冲孔同language（方形小孔，像打了孔的索引片） */
 .folder__tab-dot {
   width: 7px;
   height: 7px;
   border-radius: 50%;
   background: currentColor;
-  opacity: 0.75;
+  opacity: 0.8;
   flex: none;
 }
 
-/* 标签右侧的计数（位点数量）：等宽数字，与"数值位置用等宽"一致 */
 .folder__tab-count {
   font-variant-numeric: tabular-nums;
-  opacity: 0.85;
+  opacity: 0.9;
 }
 
-/* ── 层身（纸张）─────────────────────────────────────────────── */
+/* ── 层身（纸）───────────────────────────────────────────────── */
 .folder__body-wrap {
   display: grid;
   /* 默认 1fr = 全部展开（JS 未加载时内容不会消失）；
@@ -152,44 +148,95 @@
 }
 
 .folder__body {
-  overflow: hidden;         /* 配合上面的 0fr 收起；内边距给足，避免裁掉子元素投影 */
+  position: relative;
+  overflow: hidden;
   min-height: 0;
-  margin-top: 0;
-  padding: 0 26px;
-  border: 1px solid rgba(43, 26, 16, 0.16);
+  padding: 0 24px;
+  border: var(--skeu-line-width) solid var(--skeu-line);
   border-radius: var(--skeu-radius-paper);
   background: var(--folder-body-bg);
-  box-shadow: var(--skeu-shadow-2);
-  /* 层身与标签的交界：标签在 z 轴上层，这里给一点左上高光让"纸"有厚度 */
+  box-shadow: var(--skeu-shadow-2);      /* 硬投影，不是模糊雾 */
   transition:
     box-shadow var(--skeu-duration) var(--ease-out),
     padding var(--skeu-duration) var(--ease-out);
 }
 
 .folder.is-open .folder__body {
-  padding: 26px;
+  padding: 24px;
   box-shadow: var(--skeu-shadow-3);
 }
 
-/* 层身里的第一/最后一个元素不要留下多余空隙（原来各区块自带 margin） */
+/* 冲孔：两个孔在纸的上沿，右侧那个正好被金属夹子穿过（像真的装订过）。
+   孔 = 实色孔壁 + 透出的页面底色 + 下沿高光，三样齐全。 */
+.folder__body::before,
+.folder__body::after {
+  content: "";
+  position: absolute;
+  top: 9px;
+  width: var(--skeu-hole-size);
+  height: var(--skeu-hole-size);
+  border-radius: 50%;
+  background: var(--skeu-hole-fill);
+  border: var(--skeu-hole-ring) solid var(--skeu-line);
+  box-shadow: var(--skeu-hole-inset);
+  pointer-events: none;
+}
+
+.folder__body::before { left: 22px; }
+.folder__body::after { right: 34px; }     /* 给夹子留出穿过的位置 */
+
+/* 层身里的第一/最后一个元素不要留多余空隙（原区块自带 margin） */
 .folder__body > *:first-child { margin-top: 0; }
 .folder__body > *:last-child { margin-bottom: 0; }
 
-/* ── 金属夹子（SVG 由 JS 内嵌，这里只管尺寸与"左上光"的投影）──────
-   ⚠️ 用静态 drop-shadow，**不要**给夹子加动画（滤镜每帧重绘很贵）。 */
+/* 展开时才显示冲孔（收起时纸只露出边缘，画两个孔反而乱） */
+.folder-stack.is-enhanced .folder:not(.is-open) .folder__body::before,
+.folder-stack.is-enhanced .folder:not(.is-open) .folder__body::after {
+  opacity: 0;
+}
+
+/* ── 金属夹子 ──────────────────────────────────────────────────
+   平涂两色 + 深色描边（参考站的语言），投影交给 CSS 的**硬投影**；
+   SVG 自身不再带 blur / drop-shadow 滤镜。 */
 .folder__clip {
   position: absolute;
-  top: calc(var(--skeu-tab-height) - 12px);
-  right: 22px;
-  width: 42px;
-  height: 52px;
+  top: calc(var(--skeu-tab-height) - 4px);
+  right: 26px;
+  width: 34px;
+  height: 44px;
   pointer-events: none;
-  filter: drop-shadow(2px 4px 3px rgba(43, 26, 16, 0.35));
+  /* 硬投影（用 filter 的 drop-shadow 只为了让阴影跟随夹子轮廓，
+     模糊半径写 0 —— 这样仍是硬边，不产生玻璃感） */
+  filter: drop-shadow(2px 2px 0 rgba(43, 26, 16, 0.30));
   z-index: 4;
 }
 
-/* 收起的层不显示夹子（夹子属于"当前摊开的那一份"） */
-.folder:not(.is-open) .folder__clip { display: none; }
+.folder-stack.is-enhanced .folder:not(.is-open) .folder__clip { display: none; }
+
+/* 夹子的着色全部放这里（不用 SVG 渐变、不用滤镜）：
+   平涂金属色 + 深色描边 + 一道高光 + 自己的冲孔 —— 与纸的冲孔同一套语言。 */
+.folder__clip .clip__body {
+  fill: var(--metal);
+  stroke: var(--skeu-line);
+  stroke-width: 1.6;
+}
+.folder__clip .clip__groove {
+  stroke: var(--skeu-line);
+  stroke-width: 1.4;
+  stroke-linecap: round;
+  opacity: 0.5;
+}
+.folder__clip .clip__gleam {
+  stroke: var(--white);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  opacity: 0.9;
+}
+.folder__clip .clip__hole {
+  fill: var(--skeu-hole-fill);
+  stroke: var(--skeu-line);
+  stroke-width: 1.4;
+}
 
 /* ── 窄屏：横向错位会挤压内容，改为不挪位、标签缩短 ───────────── */
 @media (max-width: 640px) {
@@ -200,8 +247,8 @@
 
   .folder__tab {
     left: 8px;
-    padding: 0 12px;
-    font-size: 0.74rem;
+    padding: 0 11px;
+    font-size: 0.72rem;
   }
 
   .folder__body,
@@ -209,10 +256,13 @@
     padding: 18px 14px;
   }
 
+  .folder__body::before { left: 14px; }
+  .folder__body::after { right: 26px; }
+
   .folder__clip {
-    right: 10px;
-    width: 34px;
-    height: 42px;
+    right: 18px;
+    width: 28px;
+    height: 36px;
   }
 }
 
