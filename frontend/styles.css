@@ -1,5 +1,5 @@
 /* ============================================================================
-   设计 token（Phase 1 收敛版）
+   设计 token（复古印刷拟物版 · Ya Yaa 色板）
    ----------------------------------------------------------------------------
    四层结构，**越靠下越不该写字面量**：
      ① 品牌原色    —— 唯一允许出现颜色字面量的地方（连同 ② 里的状态色）
@@ -8,81 +8,123 @@
      ④ 尺度 / 字体 / 动效 / 图形
    ⚠️ 规矩：
      · 新增颜色先问"它是哪个角色"，能在 ② 里复用就不要在 ④ 之后写字面量；
-     · 别名块里写死值 = 又变成两个真相来源（这正是本次收敛要消灭的问题），
-       `plan-tokens.test.mjs` 会直接判失败；
+     · 别名块里写死值 = 又变成两个真相来源，`plan-tokens.test.mjs` 会直接判失败；
+     · **不许自引用 / 成环**（`--x: var(--x)` 会让该 token 整体失效）。这条真的发生过：
+       `#e05252` 曾以裸字符串被全局替换，把 `:root` 里的定义行一起换掉，
+       于是 `--danger-line: var(--danger-line)` —— 定义还在、值永远取不到。
+       现在由 `plan-tokens.test.mjs` 的成环检测守住（等价性比对看不见它，
+       因为当时它是"新增 token"，HEAD 里没有对应声明可比）；
      · 0 与 50% 不设 token：前者是"没有圆角"，后者是"正圆"，语义自明。
-   已知待收敛（Phase 3 处理，本次**不改值**）：
-     · 红有 4 个（--danger / --danger-line / --danger-text / --danger-text-strong）、
-       绿有 2 个，改版时再决定并档；
-     · --surface-strong(#f4f2ee) 与 --surface-warm(#f0eeea) 只差一点点，
-       现状是两处不同来源，视觉上几乎分辨不出；
-     · box-shadow 14 条互不复用；26 条 transition 用 `ease`（其余用 --ease-out）。
+
+   🎨 文字 × 底色的硬规则（换配色前必须重算，别靠目测）：
+     · 底色是**浅牛皮纸 #ebdfc0**：--text 8.89:1 / --text-muted 5.98:1 /
+       --text-faint 4.35:1 —— 三档全部达标，`--text-muted`、`--text-faint`
+       可以正常用在页面底色上（⚠️ 曾用过 #bfa079 的深 kraft 底色，那时
+       muted 3.96 / faint 2.88 都不可用，只能缩在纸白卡片里；底色一改，
+       那条绕行规则就撤掉了 —— 别把它当成"曾经必须"的规矩复活）。
+     · 五个主色是**块面色，不是线色**：蓝 2.26:1 / 绿 2.57:1 / 黄 1.33:1 直接画在
+       底色上仍然太弱（黄几乎隐形）。它们必须以**实色块**出现（导航选中、统计卡顶栏、
+       标签），或落在纸白卡片上 —— 这正是参考图的用法（蓝吊牌、黄卡片都是块面）。
+     · 块面上的字按面选色：
+         黄块 / 蓝块 / 绿块 → --text-on-block（深墨：9.50 / 5.57 / 4.90）
+         红块 / 棕块        → --text-inverse（纸白：8.07 / 10.92）
+       **不要**在黄块上写纸白字（1.63:1），也不要在蓝/绿块上写纸白字（2.77 / 3.15）。
+     · 标题用 --title（红 #8c261e）：on 底色 6.57:1 ✓（深底时代只有 3.53，仅大字）。
+     · --metal 是金属件专用：不承载文字，且必须有深墨描边。
+     · ⚠️ **--surface(#fcf6e5) 对 --bg(#ebdfc0) 只有 1.23:1** —— 纸白卡片与浅底
+       几乎同色（深浅 kraft 时代的 2.28:1 已不复存在）。**卡片的边界必须靠
+       投影 + 描边**（.panel 有 1px border 与 box-shadow），不能指望底色差。
+       这是浅底方案的主要代价，Step 1 的拟物投影体系正好是解药。
+
+   已知待收敛（Step 1 拟物层处理，本次不动）：
+     · box-shadow 14 条互不复用；正文仍有 26 处 rgba 阶梯（已随换皮平移色相，
+       但透明度还没按"左上光源"重排）——等 `variables-skeu.css` 的投影体系落地后统一替换；
+     · 26 条 transition 用 `ease`（其余用 --ease-out）。
    ============================================================================ */
 :root {
   color-scheme: light;
 
-  /* ── ① 品牌原色 ─────────────────────────────────────────────── */
-  --gulf-orange: #f46c0b;
-  --gulf-orange-strong: #e05c00;      /* 悬停加深（原 .login-btn:hover 的字面量） */
-  --gulf-blue: #5bbce4;
-  --gulf-navy: #1d5d8e;
-  --gulf-paper: #f0eeea;
-  --gulf-paper-warm: #e8e6e1;
-  --white: #fff;
+  /* ── ① 品牌原色（从参考图取样，两张图共用同一套）──────────────────
+     取样脚本：design-refs/ 里两张图的量化主色（图 1 叠碗 / 图 2 海报）
+       蓝 #5c9eb5（图1 蓝杯 = 图2 蓝吊牌 #5d9eb4）
+       黄 #ebbd59（图1 黄碗 = 图2 黄卡）
+       红 #8c261e（图1 红碗 / 图2 标题红 #86251c）
+       绿 #719560（图1 绿盘）
+       棕 #4e311e（图1 棕碗 = 图2 深棕卡）
+     底色原取样是**深牛皮纸 #bfa079**，现按产品要求改成浅牛皮纸 **#ebdfc0**
+     （"浅底 + 纸白卡片 + 实色块"，文字三档都够用；代价见下方硬规则里的卡片边界一条）。 */
+  --brand-kraft: #ebdfc0;             /* 底色：浅牛皮纸 */
+  --brand-kraft-warm: #dccaa0;        /* 浅牛皮纸加深一档（bg-elevated） */
+  --brand-paper: #fcf6e5;             /* 海报里的浅色卡：纸白 */
+  --brand-blue: #5c9eb5;
+  --brand-yellow: #ebbd59;
+  --brand-red: #8c261e;
+  --brand-green: #719560;
+  --brand-brown: #4e311e;
+  --brand-ink: #2b1a10;               /* 深墨：色块上的字 / 投影 */
+  --brand-metal: #8ba8b5;             /* 金属件（不承载文字） */
+  --white: #fffdf7;                   /* 高光点 */
 
   /* ── ② 语义正名 ─────────────────────────────────────────────── */
   /* 表面 */
-  --bg: var(--gulf-paper);
-  --bg-elevated: var(--gulf-paper-warm);
-  --surface: #fafaf8;                        /* 卡片 / 面板底（旧 --panel / --paper） */
-  --surface-strong: #f4f2ee;                 /* 旧 --panel-strong */
-  --surface-warm: var(--gulf-paper);         /* 旧 --paper-warm */
-  --surface-input: var(--white);             /* 输入框底（旧 .login-input 里的 #fff） */
-  --surface-placeholder: #f5f5f5;            /* 无图占位块（旧 .exercise-card-image） */
-  --surface-translucent: rgba(250, 250, 248, 0.96);
-  --surface-warm-translucent: rgba(240, 238, 234, 0.95);
-  --surface-warm-translucent-strong: rgba(240, 238, 234, 0.98);
-  --overlay-light: rgba(255, 255, 255, 0.58);
+  --bg: var(--brand-kraft);
+  --bg-elevated: var(--brand-kraft-warm);
+  --surface: var(--brand-paper);
+  --surface-strong: #f3e9d2;                 /* 纸白加深一档 */
+  --surface-warm: var(--brand-kraft);
+  --surface-input: #fffdf4;
+  --surface-placeholder: #d9c7a6;
+  --surface-inverse: var(--brand-brown);
+  --surface-translucent: rgba(252, 246, 229, 0.96);
+  --surface-warm-translucent: rgba(235, 223, 192, 0.95);
+  --surface-warm-translucent-strong: rgba(235, 223, 192, 0.98);
+  --overlay-light: rgba(255, 253, 247, 0.55);
 
-  /* 文字 */
-  --text: var(--gulf-navy);
-  --text-muted: #5a7a94;
-  --text-faint: #8aa0b4;
-  --text-inverse: var(--white);              /* 深底 / 强调底上的文字 */
+  /* 金属件 */
+  --metal: var(--brand-metal);
 
-  /* 强调色 */
-  --accent: var(--gulf-orange);
-  --accent-hover: var(--gulf-orange-strong);
-  --accent-2: var(--gulf-blue);
-  --accent-dim: rgba(244, 108, 11, 0.14);
-  --accent-glow: rgba(244, 108, 11, 0.3);
-  --accent-3: rgba(91, 188, 228, 0.14);
+  /* 文字（按面选色，值来自实测对比度） */
+  --text: var(--brand-brown);                /* 底色 8.89 / 纸白 10.92 */
+  --text-muted: #6b4a33;                     /* 底色 5.98 / 纸白 7.33 */
+  --text-faint: #7d6049;                     /* 底色 4.35 / 纸白 5.34（辅助小字） */
+  --text-inverse: var(--brand-paper);        /* 红 8.07 / 棕块 10.92 */
+  --text-on-accent: var(--brand-ink);        /* 黄块 9.50 */
+  --text-on-block: var(--brand-ink);         /* 蓝块 5.57 / 绿块 4.90 */
+  --title: var(--brand-red);                 /* 标题：海报里的红字（on kraft 3.53，大字成立） */
+
+  /* 强调色（五个主色各有岗位，别再挤在黄色上） */
+  --accent: var(--brand-yellow);             /* 主强调：主按钮 / 标签 */
+  --accent-hover: #dfae45;
+  --accent-2: var(--brand-blue);             /* 次强调：导航选中 / 链接块 / 次级按钮 */
+  --accent-dim: rgba(235, 189, 89, 0.22);
+  --accent-glow: rgba(235, 189, 89, 0.40);
+  --accent-3: rgba(92, 158, 181, 0.16);
 
   /* 描边 */
-  --border: rgba(29, 93, 142, 0.14);
-  --border-strong: rgba(244, 108, 11, 0.32);
-  --line: rgba(29, 93, 142, 0.2);
-  --line-light: rgba(29, 93, 142, 0.1);
+  --border: rgba(78, 49, 30, 0.22);
+  --border-strong: rgba(140, 38, 30, 0.40);
+  --line: rgba(78, 49, 30, 0.28);
+  --line-light: rgba(78, 49, 30, 0.14);
 
-  /* 状态色（现状每档多值，见文件头"已知待收敛"） */
-  --success: #22c55e;
-  --success-text: #15803d;
-  --success-soft: rgba(34, 197, 94, 0.14);
-  --success-tint: rgba(34, 197, 94, 0.08);
-  --danger: #ef4444;
-  --danger-text: #b23c3c;
-  --danger-text-strong: #dc2626;
-  --danger-line: var(--danger-line);
-  --danger-soft: rgba(224, 82, 82, 0.12);
-  --danger-soft-2: rgba(248, 113, 113, 0.1);
-  --danger-tint: rgba(224, 82, 82, 0.08);
-  --danger-tint-weak: rgba(224, 82, 82, 0.06);
-  --danger-border-2: rgba(248, 113, 113, 0.3);
-  --warning: #f0b429;
+  /* 状态色 */
+  --success: var(--brand-green);
+  --success-text: #4f6b43;
+  --success-soft: rgba(113, 149, 96, 0.20);
+  --success-tint: rgba(113, 149, 96, 0.12);
+  --danger: var(--brand-red);
+  --danger-text: #7a211a;
+  --danger-text-strong: #8c261e;
+  --danger-line: var(--brand-red);
+  --danger-soft: rgba(140, 38, 30, 0.14);
+  --danger-soft-2: rgba(140, 38, 30, 0.10);
+  --danger-tint: rgba(140, 38, 30, 0.08);
+  --danger-tint-weak: rgba(140, 38, 30, 0.06);
+  --danger-border-2: rgba(140, 38, 30, 0.32);
+  --warning: #b4791f;
 
-  /* 中性覆盖层（阴影 / 遮罩） */
-  --overlay-weak: rgba(0, 0, 0, 0.1);
-  --overlay-strong: rgba(0, 0, 0, 0.15);
+  /* 中性覆盖层（阴影 / 遮罩）：暖调深墨 */
+  --overlay-weak: rgba(43, 26, 16, 0.14);
+  --overlay-strong: rgba(43, 26, 16, 0.20);
 
   /* ── ③ 旧名别名（值必须是 var(②)，不许写字面量）───────────────── */
   --panel: var(--surface);
@@ -97,13 +139,13 @@
   --accent-ink: var(--accent);
 
   /* ── ④ 尺度 / 字体 / 动效 / 图形 ─────────────────────────────── */
-  --radius-sm: 4px;
-  --radius-md: 6px;
-  --radius-lg: 8px;
-  --radius-xl: 20px;
+  --radius-sm: 8px;              /* 小徽章 / 输入 / 标签（原 4px） */
+  --radius-md: 12px;             /* 次级控件（原 6px） */
+  --radius-lg: 16px;             /* 卡片 / 面板 / 按钮（原 8px） */
+  --radius-xl: 24px;             /* 大容器（原 20px） */
   --radius-pill: 999px;
-  --radius-top-lg: 8px 8px 0 0;
-  --radius-bottom: 0 0 4px 4px;
+  --radius-top-lg: 16px 16px 0 0;   /* 与 --radius-lg 保持同值：卡片顶栏 / 图顶 */
+  --radius-bottom: 0 0 8px 8px;     /* 与 --radius-sm 同值 */
 
   --duration-fast: 160ms;
   --duration-base: 200ms;
@@ -118,16 +160,20 @@
      等于永远取 0deg；显式定义后行为不变，但不再"幽灵 token"。 */
   --paper-rotate: 0deg;
 
-  --gulf-stripe: repeating-linear-gradient(
+  /* 品牌条纹：五色齐全（棕 / 红 / 黄 / 蓝 / 绿），每档 6px —— 与参考图里的
+     多色色带一致。它出现在每张卡片顶部，是最容易让五色"均匀露面"的位置。 */
+  --brand-stripe: repeating-linear-gradient(
     -45deg,
-    var(--gulf-navy) 0,
-    var(--gulf-navy) 6px,
-    var(--gulf-orange) 6px,
-    var(--gulf-orange) 12px,
-    var(--gulf-blue) 12px,
-    var(--gulf-blue) 18px,
-    var(--surface) 18px,
-    var(--surface) 24px
+    var(--brand-brown) 0,
+    var(--brand-brown) 6px,
+    var(--brand-red) 6px,
+    var(--brand-red) 12px,
+    var(--brand-yellow) 12px,
+    var(--brand-yellow) 18px,
+    var(--brand-blue) 18px,
+    var(--brand-blue) 24px,
+    var(--brand-green) 24px,
+    var(--brand-green) 30px
   );
 }
 
@@ -156,7 +202,7 @@ body.splash-active {
   place-items: center;
   padding: 24px;
   background:
-    radial-gradient(circle at 50% 42%, rgba(91, 188, 228, 0.18), transparent 34%),
+    radial-gradient(circle at 50% 42%, rgba(92, 158, 181, 0.18), transparent 34%),
     linear-gradient(180deg, var(--surface-translucent) 0%, var(--surface-warm-translucent-strong) 100%);
   transition:
     opacity 700ms var(--ease-out),
@@ -173,8 +219,8 @@ body.splash-active {
 
 .splash-screen::before {
   background-image:
-    linear-gradient(rgba(29, 93, 142, 0.045) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(29, 93, 142, 0.045) 1px, transparent 1px);
+    linear-gradient(rgba(78, 49, 30, 0.045) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(78, 49, 30, 0.045) 1px, transparent 1px);
   background-size: 52px 52px;
   opacity: 0.8;
 }
@@ -236,7 +282,7 @@ body.splash-active {
 .splash-screen__sport {
   opacity: 0;
   transform: translateY(42px) scale(0.94);
-  text-shadow: 0 10px 30px rgba(29, 93, 142, 0.08);
+  text-shadow: 0 10px 30px rgba(78, 49, 30, 0.08);
   transition:
     opacity 650ms var(--ease-out),
     transform 650ms var(--ease-out);
@@ -276,7 +322,7 @@ body.splash-active {
 }
 
 .splash-screen.is-revealed .splash-screen__wordmark {
-  text-shadow: 0 18px 38px rgba(29, 93, 142, 0.08);
+  text-shadow: 0 18px 38px rgba(78, 49, 30, 0.08);
 }
 
 .sketch-bg {
@@ -285,8 +331,8 @@ body.splash-active {
   pointer-events: none;
   z-index: 0;
   background-image:
-    linear-gradient(rgba(29, 93, 142, 0.04) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(29, 93, 142, 0.04) 1px, transparent 1px);
+    linear-gradient(rgba(78, 49, 30, 0.04) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(78, 49, 30, 0.04) 1px, transparent 1px);
   background-size: 48px 48px;
   opacity: 0.6;
 }
@@ -297,7 +343,7 @@ body.splash-active {
   pointer-events: none;
   z-index: 0;
   opacity: 0.35;
-  background-color: var(--gulf-paper);
+  background-color: var(--bg);
   background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.08'/%3E%3C/svg%3E");
 }
 
@@ -345,9 +391,9 @@ textarea {
   border-radius: var(--radius-lg);
   display: grid;
   place-items: center;
-  background: var(--gulf-orange);
+  background: var(--accent);
   border: none;
-  color: var(--text-inverse);
+  color: var(--text-on-accent);
   font-size: 1.2rem;
   font-weight: 800;
   box-shadow: 0 0 16px var(--accent-glow);
@@ -380,7 +426,7 @@ textarea {
   gap: 4px;
   background: var(--paper);
   border: 1px solid var(--line);
-  border-radius: 0;
+  border-radius: var(--radius-lg);
   padding: 4px;
 }
 
@@ -389,7 +435,7 @@ textarea {
   background: transparent;
   color: var(--ink-muted);
   padding: 6px 10px;
-  border-radius: 0;
+  border-radius: var(--radius-md);   /* 外层 16 − 内边距 4 = 12，视觉上内外同心 */
   cursor: pointer;
   font-weight: 600;
   font-size: 0.82rem;
@@ -415,7 +461,7 @@ textarea {
   background: var(--paper);
   color: var(--ink);
   padding: 9px 14px;
-  border-radius: 0;
+  border-radius: var(--radius-pill);
   cursor: pointer;
   text-decoration: none;
   transition: border-color var(--duration-base) var(--ease-out), background var(--duration-base) var(--ease-out);
@@ -433,7 +479,7 @@ textarea {
   place-items: center;
   border-radius: 50%;
   background: var(--accent);
-  color: var(--text-inverse);
+  color: var(--text-on-accent);
   font-weight: 700;
   font-size: 0.85rem;
 }
@@ -447,9 +493,9 @@ textarea {
 .panel {
   background: var(--paper);
   border: 1px solid var(--line);
-  border-radius: 0;
+  border-radius: var(--radius-lg);
   padding: 22px;
-  box-shadow: 0 16px 40px rgba(29, 93, 142, 0.1);
+  box-shadow: 0 16px 40px rgba(78, 49, 30, 0.1);
   transition: border-color var(--duration-slow) var(--ease-out);
   position: relative;
 }
@@ -461,8 +507,10 @@ textarea {
   left: 0;
   right: 0;
   height: 4px;
-  background: var(--gulf-stripe);
+  background: var(--brand-stripe);
   opacity: 0.9;
+  /* 卡片圆角后，顶部色条必须跟着圆，否则两个角会戳出来 */
+  border-radius: var(--radius-top-lg);
 }
 
 .panel:hover {
@@ -483,7 +531,9 @@ textarea {
   font-size: 0.68rem;
   letter-spacing: 0.28em;
   text-transform: uppercase;
-  color: var(--ink-faint);
+  /* ⚠️ 这里直接坐在 kraft 底上：--text-faint 对 kraft 只有 1.94:1（等于隐形），
+     必须用 --text（4.78:1）。--text-muted 也只有 3.21，只够大字。 */
+  color: var(--text);
   margin: 0 0 10px;
 }
 
@@ -494,11 +544,15 @@ textarea {
   margin: 0 0 12px;
   line-height: 1.05;
   letter-spacing: -0.02em;
+  /* 标题取海报里的红字（on kraft 3.53:1 —— 大字成立，小字不可用此色） */
+  color: var(--title);
 }
 
 .archive-desc {
   font-size: 0.98rem;
-  color: var(--ink-muted);
+  /* ⚠️ 同一处坑：正文直接坐在 kraft 底上，--text-muted 只有 3.21:1，改用 --text（4.78:1）。
+     --text-muted / --text-faint 只允许用在纸白卡片（--surface）内部。 */
+  color: var(--text);
   line-height: 1.75;
   max-width: 52ch;
   margin: 0 0 32px;
@@ -548,7 +602,7 @@ textarea {
   align-items: center;
   justify-content: center;
   border: 1.5px dashed var(--line);
-  border-radius: 0;
+  border-radius: var(--radius-lg);
   padding: 16px;
   background: var(--paper-warm);
   cursor: pointer;
@@ -558,7 +612,7 @@ textarea {
 
 .upload-zone:hover {
   border-color: var(--accent-ink);
-  background: rgba(244, 108, 11, 0.06);
+  background: rgba(235, 189, 89, 0.14);
 }
 
 .upload-zone span {
@@ -642,7 +696,7 @@ textarea {
 .view-btn.active,
 .view-btn:hover {
   background: var(--accent);
-  color: var(--text-inverse);
+  color: var(--text-on-accent);
 }
 
 /* Muscle popup card */
@@ -654,9 +708,9 @@ textarea {
   width: min(260px, 90%);
   background: var(--paper);
   border: 1px solid var(--line);
-  border-radius: 0;
+  border-radius: var(--radius-lg);
   padding: 20px 18px;
-  box-shadow: 0 16px 40px rgba(29, 93, 142, 0.12);
+  box-shadow: 0 16px 40px rgba(78, 49, 30, 0.12);
   z-index: 10;
   opacity: 0;
   pointer-events: none;
@@ -696,7 +750,7 @@ textarea {
   font-size: 0.62rem;
   letter-spacing: 0.16em;
   text-transform: uppercase;
-  color: var(--gulf-orange);
+  color: var(--accent);
   margin: 0 0 6px;
 }
 
@@ -771,7 +825,7 @@ textarea {
 .privacy-notice {
   margin: 2rem 0;
   padding: 1rem 1.5rem;
-  background: rgba(91, 188, 228, 0.1);
+  background: rgba(92, 158, 181, 0.1);
   border-left: 3px solid var(--accent-2);
   border-radius: var(--radius-sm);
 }
@@ -853,7 +907,7 @@ textarea {
 
 .step-item.completed {
   border-color: var(--accent-2);
-  background: rgba(91, 188, 228, 0.1);
+  background: rgba(92, 158, 181, 0.1);
 }
 
 .step-icon {
@@ -1197,7 +1251,7 @@ textarea {
 
 .snp-card:hover {
   transform: translateY(-2px);
-  box-shadow: 0 8px 24px rgba(29, 93, 142, 0.12);
+  box-shadow: 0 8px 24px rgba(78, 49, 30, 0.12);
   border-color: var(--accent-2);
 }
 
@@ -1289,7 +1343,7 @@ textarea {
 
 .alert-box {
   border-left-color: var(--accent);
-  background: rgba(244, 108, 11, 0.05);
+  background: rgba(235, 189, 89, 0.12);
 }
 
 .severity-中等 {
@@ -1312,7 +1366,7 @@ textarea {
 .warning-box {
   margin-top: 1.5rem;
   padding: 1.5rem;
-  background: rgba(244, 108, 11, 0.1);
+  background: rgba(235, 189, 89, 0.20);
   border-left: 3px solid var(--accent);
   border-radius: var(--radius-sm);
 }
@@ -1393,7 +1447,7 @@ textarea {
 
 .result-section {
   border-left: 3px solid var(--accent-2);
-  background: rgba(91, 188, 228, 0.05);
+  background: rgba(92, 158, 181, 0.05);
 }
 
 .result-box {
@@ -1572,7 +1626,7 @@ textarea {
 
 .disclaimer-section {
   border-left: 3px solid var(--muted);
-  background: rgba(90, 122, 148, 0.05);
+  background: rgba(78, 49, 30, 0.05);
 }
 
 .disclaimer-box ul {
@@ -1856,7 +1910,7 @@ textarea {
 
 .form-group input:focus {
   outline: none;
-  border-color: var(--gulf-blue);
+  border-color: var(--accent-2);
 }
 
 .form-group small {
@@ -1880,7 +1934,7 @@ textarea {
 }
 
 .login-footer a {
-  color: var(--gulf-blue);
+  color: var(--accent-2);
   text-decoration: none;
   font-weight: 500;
 }
@@ -1908,7 +1962,7 @@ textarea {
 .gene-card {
   background: var(--paper);
   border: 1.5px solid var(--line);
-  border-radius: 0;
+  border-radius: var(--radius-lg);
   padding: 16px 14px;
   cursor: pointer;
   transition: transform var(--duration-base) ease, box-shadow var(--duration-base) ease, border-color var(--duration-base) ease;
@@ -1920,7 +1974,7 @@ textarea {
   justify-content: flex-start;
   min-height: 110px;
   position: relative;
-  box-shadow: 3px 3px 0 rgba(29, 93, 142, 0.06);
+  box-shadow: 3px 3px 0 rgba(78, 49, 30, 0.06);
   overflow: hidden;
 }
 
@@ -1931,19 +1985,21 @@ textarea {
   left: 0;
   right: 0;
   height: 4px;
-  background: var(--gulf-stripe);
+  background: var(--brand-stripe);
   opacity: 0.85;
+  /* 同 .panel::before：卡片圆角后顶部色条也要跟着圆 */
+  border-radius: var(--radius-top-lg);
 }
 
 .gene-card:hover {
   transform: translate(-2px, -2px);
-  box-shadow: 5px 5px 0 rgba(244, 108, 11, 0.15);
-  border-color: var(--gulf-orange);
+  box-shadow: 5px 5px 0 rgba(78, 49, 30, 0.15);
+  border-color: var(--accent);
 }
 
 .gene-card h3 {
   margin: 8px 0 6px;
-  font-family: "IBM Plex Mono", monospace;
+  font-family: var(--font-mono);
   font-size: 1rem;
   font-weight: 500;
   color: var(--ink);
@@ -1958,7 +2014,7 @@ textarea {
 }
 
 .gene-card .slip-tag {
-  font-family: "IBM Plex Mono", monospace;
+  font-family: var(--font-mono);
   font-size: 0.6rem;
   letter-spacing: 0.14em;
   text-transform: uppercase;
@@ -1970,7 +2026,7 @@ textarea {
   background: transparent;
   color: var(--ink);
   padding: 10px 18px;
-  font-family: "IBM Plex Mono", monospace;
+  font-family: var(--font-mono);
   font-size: 0.78rem;
   letter-spacing: 0.06em;
   cursor: pointer;
@@ -1978,7 +2034,7 @@ textarea {
 }
 
 .sketch-btn:hover:not(:disabled) {
-  background: var(--gulf-navy);
+  background: var(--surface-inverse);
   color: var(--text-inverse);
 }
 
@@ -1990,7 +2046,7 @@ textarea {
 .sketch-btn-solid {
   border: 1px solid var(--accent-ink);
   background: var(--accent-ink);
-  color: var(--text-inverse);
+  color: var(--text-on-accent);
   padding: 14px 36px;
   font-family: var(--font-mono);
   font-size: 0.82rem;
@@ -2054,7 +2110,7 @@ textarea {
   left: 0;
   right: 0;
   bottom: 0;
-  background: rgba(29, 93, 142, 0.55);
+  background: rgba(78, 49, 30, 0.55);
   z-index: 1000;
   overflow-y: auto;
   padding: 20px;
@@ -2150,8 +2206,8 @@ textarea {
 html, body { max-width: 100%; overflow-x: clip; }.dashboard-grid > * { min-width: 0; }
 
 .product-nav { display:flex; flex-wrap:wrap; gap:8px; margin:0 auto 28px; max-width:1180px; border-bottom:1px solid var(--line); padding:0 0 10px; }
-.product-nav__link { color:var(--ink-muted); text-decoration:none; padding:8px 14px; border-bottom:2px solid transparent; font-family:"IBM Plex Mono",monospace; font-size:.78rem; }
-.product-nav__link:hover, .product-nav__link.active { color:var(--accent-ink); border-bottom-color:var(--gulf-orange); }
+.product-nav__link { color:var(--ink-muted); text-decoration:none; padding:8px 14px; border-bottom:2px solid transparent; font-family:var(--font-mono); font-size:.78rem; }
+.product-nav__link:hover, .product-nav__link.active { color:var(--text-on-block); background:var(--accent-2); border-bottom-color:var(--brand-red); }
 .home-shell {
   max-width: 1440px;
   display: grid;
@@ -2183,7 +2239,7 @@ html, body { max-width: 100%; overflow-x: clip; }.dashboard-grid > * { min-width
 }
 .home-shell .product-nav--rail .product-nav__link:hover,
 .home-shell .product-nav--rail .product-nav__link.active {
-  border-left-color: var(--gulf-orange);
+  border-left-color: var(--accent);
   background: var(--overlay-light);
 }
 .home-shell > .archive-desk {
@@ -2214,7 +2270,7 @@ html, body { max-width: 100%; overflow-x: clip; }.dashboard-grid > * { min-width
   }
   .home-shell .product-nav--rail .product-nav__link { padding: 8px 10px; border-left: 0; border-bottom: 2px solid transparent; }
   .home-shell .product-nav--rail .product-nav__link:hover,
-  .home-shell .product-nav--rail .product-nav__link.active { border-bottom-color: var(--gulf-orange); background: transparent; }
+  .home-shell .product-nav--rail .product-nav__link.active { border-bottom-color: var(--accent); background: transparent; }
   .home-shell .dashboard-grid { grid-template-columns: minmax(0, 1fr); }
 }
 
@@ -2343,7 +2399,7 @@ html, body { max-width: 100%; overflow-x: clip; }.dashboard-grid > * { min-width
 .exercise-badge {
     display: inline-block;
     padding: 0.25rem 0.5rem;
-    background: var(--gulf-blue);
+    background: var(--accent-2);
     color: white;
     border-radius: var(--radius-sm);
     font-size: 0.75rem;
@@ -2351,7 +2407,7 @@ html, body { max-width: 100%; overflow-x: clip; }.dashboard-grid > * { min-width
 }
 
 .exercise-badge.secondary {
-    background: var(--gulf-navy);
+    background: var(--surface-inverse);
 }
 
 .filter-options {
@@ -2372,7 +2428,7 @@ html, body { max-width: 100%; overflow-x: clip; }.dashboard-grid > * { min-width
 
 .filter-chip:hover {
     border-color: var(--accent);
-    background: rgba(244, 108, 11, 0.05);
+    background: rgba(235, 189, 89, 0.12);
 }
 
 .filter-chip.active {
@@ -2401,7 +2457,7 @@ html, body { max-width: 100%; overflow-x: clip; }.dashboard-grid > * { min-width
     border: 1px solid var(--border);
     border-radius: var(--radius-sm);
     background: var(--paper);
-    font-family: 'Space Grotesk', sans-serif;
+    font-family: var(--font-display);
     font-size: 1.25rem;
     font-weight: 600;
     color: var(--text);
@@ -2411,13 +2467,13 @@ html, body { max-width: 100%; overflow-x: clip; }.dashboard-grid > * { min-width
 
 .year-month-selector:hover {
     border-color: var(--accent);
-    background: rgba(244, 108, 11, 0.05);
+    background: rgba(235, 189, 89, 0.12);
 }
 
 .year-month-selector:focus {
     outline: none;
     border-color: var(--accent);
-    box-shadow: 0 0 0 2px rgba(244, 108, 11, 0.1);
+    box-shadow: 0 0 0 2px rgba(235, 189, 89, 0.20);
 }
 
 .calendar-day {
@@ -2441,8 +2497,8 @@ html, body { max-width: 100%; overflow-x: clip; }.dashboard-grid > * { min-width
 }
 
 .calendar-day.has-session {
-    border-color: var(--gulf-blue);
-    background: rgba(91, 188, 228, 0.08);
+    border-color: var(--accent-2);
+    background: rgba(92, 158, 181, 0.08);
 }
 
 .calendar-day.completed {
@@ -2453,7 +2509,7 @@ html, body { max-width: 100%; overflow-x: clip; }.dashboard-grid > * { min-width
 .calendar-day.today {
     border-color: var(--accent);
     border-width: 2px;
-    background: rgba(244, 108, 11, 0.05);
+    background: rgba(235, 189, 89, 0.12);
 }
 
 .calendar-day-number {
@@ -2471,7 +2527,7 @@ html, body { max-width: 100%; overflow-x: clip; }.dashboard-grid > * { min-width
     align-items: center;
     gap: 0.375rem;
     padding: 0.25rem 0.5rem;
-    background: var(--gulf-blue);
+    background: var(--accent-2);
     border-radius: var(--radius-sm);
     font-size: 0.75rem;
     color: white;
@@ -2654,7 +2710,7 @@ html, body { max-width: 100%; overflow-x: clip; }.dashboard-grid > * { min-width
   display: flex;
   align-items: center;
   justify-content: center;
-  background: var(--gulf-paper);
+  background: var(--bg);
   padding: 2rem;
 }
 
@@ -2668,7 +2724,7 @@ html, body { max-width: 100%; overflow-x: clip; }.dashboard-grid > * { min-width
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   padding: 2.5rem;
-  box-shadow: 0 2px 8px rgba(29, 93, 142, 0.08);
+  box-shadow: 0 2px 8px rgba(78, 49, 30, 0.08);
 }
 
 .login-brand {
@@ -2758,7 +2814,7 @@ html, body { max-width: 100%; overflow-x: clip; }.dashboard-grid > * { min-width
 .login-btn {
   padding: 0.875rem 1.5rem;
   background: var(--accent);
-  color: var(--text-inverse);
+  color: var(--text-on-accent);
   border: none;
   border-radius: var(--radius-sm);
   font-size: 1rem;
@@ -2822,6 +2878,27 @@ html, body { max-width: 100%; overflow-x: clip; }.dashboard-grid > * { min-width
   padding: 1.25rem 1rem;
 }
 
+/* 四项统计各占一个品牌色：这是五色"均匀露面"最集中、最显眼的位置。
+   ⚠️ 用**实色块**（顶栏 4px）而不是彩色文字：黄/蓝/绿压纸白卡片只有 1.6–2.3:1，
+   当文字读不出来；把这几个色当块面、字用深色，才是参考图的用法。 */
+.home-shell .dashboard-grid--stats .stat-card::before { opacity: 1; }
+.home-shell .dashboard-grid--stats .stat-card:nth-child(1)::before { background: var(--brand-yellow); }
+.home-shell .dashboard-grid--stats .stat-card:nth-child(2)::before { background: var(--brand-blue); }
+.home-shell .dashboard-grid--stats .stat-card:nth-child(3)::before { background: var(--brand-green); }
+.home-shell .dashboard-grid--stats .stat-card:nth-child(4)::before { background: var(--brand-red); }
+
+/* 每张卡的标签也换成对应色的实色小块 + 深墨字（对比度 5.57–9.50，可读） */
+.home-shell .dashboard-grid--stats .stat-card .eyebrow {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: var(--radius-sm);
+  color: var(--text-on-block);
+}
+.home-shell .dashboard-grid--stats .stat-card:nth-child(1) .eyebrow { background: var(--brand-yellow); }
+.home-shell .dashboard-grid--stats .stat-card:nth-child(2) .eyebrow { background: var(--brand-blue); }
+.home-shell .dashboard-grid--stats .stat-card:nth-child(3) .eyebrow { background: var(--brand-green); }
+.home-shell .dashboard-grid--stats .stat-card:nth-child(4) .eyebrow { background: var(--brand-red); color: var(--text-inverse); }
+
 @media (max-width: 920px) {
   .home-shell .dashboard-grid--stats {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -2832,4 +2909,47 @@ html, body { max-width: 100%; overflow-x: clip; }.dashboard-grid > * { min-width
   .home-shell .dashboard-grid--stats {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+
+/* ========================================
+   排版位置 → 字族（全站统一）
+   ========================================
+   只有四个「位置」，每个位置只对应一族，页面之间不得各自为政：
+     ① 标题（页面主标题 / 区块标题 / 卡片标题）→ 衬线 --font-serif
+     ② 数值（统计、计时、评分、基因型、频率）  → 等宽 --font-mono
+     ③ 标签 · 眉标 · 出处（eyebrow / label / tag / pmid）→ 等宽（原本已一致）
+     ④ 正文 · 控件 → 无衬线 --font-display（原本已一致）
+
+   为什么用**元素选择器**而不是逐个类名：历史上"页面主标题"这一个位置被实现成
+   5 种样子 —— `.archive-title`（training-plan / exercise-library）、
+   `.gene-detail-title`（gene-detail-app.js 注入）、`.feedback-title`、
+   内联样式的裸 h1（index / 认证页）、以及完全没有类名的 h1（my / physique）；
+   而 genes.html / gene-detail.html 的标题是 JS 动态渲染的，
+   类名清单永远追不上。按标签收敛后，新页面与 JS 注入的标题自动同族。
+
+   ⚠️ 两个例外属于「品牌标识」位置，不参与标题位置，保持无衬线（与 splash 一致）：
+     · `.splash-screen__wordmark`（启动页 logo 字）
+     · `.login-brand` / `.brand-name`（登录页品牌块）
+   ⚠️ 若要把标题位置整体换成无衬线：把第一条规则里的 var(--font-serif) 改成
+     var(--font-display) 即可，一处生效。 */
+h1:not(.splash-screen__wordmark),
+h2,
+h3,
+.archive-title,
+.gene-detail-title,
+.feedback-title,
+.section-title,
+.rationale-title,
+.exercise-title,
+.exercise-card-title,
+.skeleton-card h2,
+.gene-card h3 {
+  font-family: var(--font-serif);
+}
+
+/* 数值位置：原本多数已是等宽（.category-value / .result-value.genotype / .freq-value /
+   .timer-display / .session-timer），只有统计卡与质量分是无衬线 —— 拉平到等宽。 */
+.stat-value,
+.quality-value {
+  font-family: var(--font-mono);
 }

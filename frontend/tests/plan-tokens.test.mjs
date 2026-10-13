@@ -93,6 +93,71 @@ test('旧名别名只能是 var(正名)，不许再写字面量', () => {
   assert.deepEqual(bad, [], `别名块里出现字面量（会重新分裂成两个真相来源）：\n  ${bad.join('\n  ')}`);
 });
 
+test('token 之间不许自引用或成环（否则该 token 整体失效）', () => {
+  // 真实事故：`#e05252` 被当裸字符串全局替换，把 :root 里的 `--danger-line: #e05252;`
+  // 也换成了 `--danger-line: var(--danger-line);` —— 定义还在、名字还在，
+  // 但任何 `var(--danger-line)` 都是 invalid at computed-value time，那个属性等于白写。
+  // ⚠️ 只检查"名字是否存在"的断言抓不到它（见上一条测试），必须单独走一遍引用图。
+  const cycles = [];
+  for (const name of TOKENS.keys()) {
+    const seen = new Set();
+    let cur = name;
+    while (cur && TOKENS.has(cur)) {
+      if (seen.has(cur)) {
+        cycles.push(`${name} → … → ${cur}`);
+        break;
+      }
+      seen.add(cur);
+      const ref = TOKENS.get(cur).match(/var\(\s*(--[\w-]+)/);
+      cur = ref ? ref[1] : null;
+    }
+  }
+  assert.deepEqual(cycles, [], `token 引用成环：\n  ${cycles.join('\n  ')}`);
+});
+
+test('每条声明解析 var() 后都不该残留 var(（残留 = 引用了不存在的 token）', () => {
+  const resolve = (input) => {
+    let value = input;
+    for (let guard = 0; guard < 30; guard += 1) {
+      const at = value.indexOf('var(');
+      if (at === -1) return value;
+      let depth = 0;
+      let end = -1;
+      for (let i = at + 3; i < value.length; i += 1) {
+        if (value[i] === '(') depth += 1;
+        else if (value[i] === ')') {
+          depth -= 1;
+          if (depth === 0) { end = i; break; }
+        }
+      }
+      if (end === -1) return value;
+      const inner = value.slice(at + 4, end);
+      let cut = -1;
+      let d = 0;
+      for (let i = 0; i < inner.length; i += 1) {
+        if (inner[i] === '(') d += 1;
+        else if (inner[i] === ')') d -= 1;
+        else if (inner[i] === ',' && d === 0) { cut = i; break; }
+      }
+      const name = (cut === -1 ? inner : inner.slice(0, cut)).trim();
+      const fallback = cut === -1 ? null : inner.slice(cut + 1).trim();
+      if (TOKENS.has(name)) value = value.slice(0, at) + TOKENS.get(name) + value.slice(end + 1);
+      else if (fallback !== null) value = value.slice(0, at) + fallback + value.slice(end + 1);
+      else return value;
+    }
+    return value;
+  };
+
+  const offenders = [];
+  for (const m of CSS.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([\w-]+)\s*:\s*([^;{}]+)[;}]/g)) {
+    const [, prop, value] = m;
+    if (!value.includes('var(')) continue;
+    const resolved = resolve(value.trim());
+    if (resolved.includes('var(')) offenders.push(`${prop}: ${value.trim()} → ${resolved}`);
+  }
+  assert.deepEqual(offenders, [], `这些声明解析后仍有未定义引用：\n  ${offenders.join('\n  ')}`);
+});
+
 test('颜色只能发生在 :root：正文里不得再出现十六进制色', () => {
   const hexes = [...BODY.matchAll(/#[0-9a-fA-F]{3,8}\b/g)].map((m) => m[0]);
   assert.deepEqual(hexes, [], `正文里出现十六进制色字面量：${[...new Set(hexes)].join(', ')}`);
