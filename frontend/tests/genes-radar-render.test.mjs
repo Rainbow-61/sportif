@@ -186,7 +186,10 @@ function overlaps(a, b) {
 test('★ 轴标签互不重叠，且都在画布内（7 维最挤的情况）', async () => {
   const env = await boot(SUMMARY);   // 7 个有效维度
   const html = textOf(env.nodes, 'genes-main');
-  const viewBox = Number((html.match(/viewBox="0 0 (\d+) /) || [, 0])[1]);
+  // ⚠️ 只认雷达自己的 SVG（class="radar-chart"）。此前取的是「页面里第一个 viewBox」，
+  // 于是页面上一旦出现别的装饰性 SVG（档案夹的金属夹子 viewBox="0 0 42 52"），
+  // 就会被当成画布，报出"42 !== 440"这种看不出所以然的失败。
+  const viewBox = Number((html.match(/<svg class="radar-chart" viewBox="0 0 (\d+) /) || [, 0])[1]);
   assert.equal(viewBox, 440, '画布尺寸变了就要重新核对标签留白');
 
   const boxes = labelBoxes(html);

@@ -1,0 +1,226 @@
+/* ============================================================================
+   档案文件夹（三层）
+   ----------------------------------------------------------------------------
+   结构（见 genes-app.js 的 renderReportView 与 js/genes-folder.js）：
+     <section class="folder folder--overview">        ← 第 1 层：运动基因概览
+       <h2 class="folder__heading"><button class="folder__tab" aria-expanded>
+       <div class="folder__body-wrap"><div class="folder__body skeu-paper">
+     <section class="folder folder--loci">            ← 第 2 层：基因位点详情（列表）
+     <section class="folder folder--advice">          ← 第 3 层：训练建议
+   一次只展开一层：点标签切换，其余收起（300ms）。
+
+   配色取舍（踩过对比度的坑，别改回去）：
+     · **标签用实色块**：概览=黄、位点=蓝、建议=红 —— 一眼分辨层级。
+       块面文字按面选色：黄/蓝 → 深墨（--text-on-block），红 → 纸白（--text-inverse）；
+       **不要**给黄/蓝标签配纸白字（1.63 / 2.77:1）。
+     · **层身用同色淡底，不用实色块**：建议那一层是长篇正文 + 文献引用，
+       纸白字压砖红只有 6.57:1 且大面积读起来很累；淡底 + 深棕字（7:1+）
+       既保住"颜色分级"又保住可读性。
+     · 光源左上：投影偏右下、层与层之间用 --skeu-shadow-* 表达"压在下面"。
+   ============================================================================ */
+
+.folder-stack {
+  display: flex;
+  flex-direction: column;
+  margin: 32px 0 40px;
+}
+
+/* ── 一层 ─────────────────────────────────────────────────────── */
+.folder {
+  position: relative;
+  padding-top: var(--skeu-tab-height);   /* 给凸出的标签留位 */
+  transition: transform var(--skeu-duration) var(--ease-out);
+}
+
+/* 层叠错位：往下每层往右挪一点，露出"下面的档案"边缘 */
+.folder + .folder {
+  margin-top: -4px;
+}
+
+.folder--loci { margin-left: 10px; }
+.folder--advice { margin-left: 20px; }
+
+/* 展开的那层浮起来；收起的只是"压在下面的一张"。
+   ⚠️ 这些"收起态"全部挂在 `.folder-stack.is-enhanced` 下：JS 未加载时
+      不启用折叠，三层内容**全部可见**（否则脚本一旦失败，页面只剩三个标签）。 */
+.folder-stack.is-enhanced .folder.is-open {
+  z-index: 3;
+  transform: translateY(calc(var(--skeu-lift) * -0.5));
+}
+
+.folder-stack.is-enhanced .folder:not(.is-open) {
+  z-index: 1;
+}
+
+.folder-stack.is-enhanced .folder:not(.is-open):hover {
+  transform: translateY(-2px);
+}
+
+/* ── 标签（凸出的小舌）────────────────────────────────────────── */
+.folder__heading {
+  margin: 0;
+  font-size: inherit;      /* h2 只是语义容器，视觉交给 button */
+  font-weight: inherit;
+}
+
+.folder__tab {
+  position: absolute;
+  top: 0;
+  left: 16px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: var(--skeu-tab-height);
+  padding: 0 18px;
+  border: 1px solid rgba(43, 26, 16, 0.18);
+  border-bottom: none;
+  border-radius: var(--skeu-radius-tab);
+  background: var(--folder-tab-bg, var(--surface));
+  color: var(--folder-tab-fg, var(--text));
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  /* 标签"贴着"下面的纸：左上高光 + 底部轻微内阴影 */
+  box-shadow: var(--skeu-highlight-edge);
+  transition:
+    transform var(--skeu-duration) var(--ease-out),
+    filter var(--skeu-duration) var(--ease-out);
+}
+
+.folder__tab:hover { transform: translateY(-2px); }
+.folder__tab:focus-visible {
+  outline: 2px solid var(--accent-2-text);
+  outline-offset: 2px;
+}
+
+/* 收起的层：标签"压暗"一点，暗示它在后面（同样只在 enhanced 下生效） */
+.folder-stack.is-enhanced .folder:not(.is-open) .folder__tab {
+  filter: saturate(0.55) brightness(0.94);
+}
+
+/* 层级配色：标签实色 + 层身淡底 */
+.folder--overview {
+  --folder-tab-bg: var(--accent);
+  --folder-tab-fg: var(--text-on-accent);
+  --folder-body-bg: var(--surface);
+}
+.folder--loci {
+  --folder-tab-bg: var(--accent-2);
+  --folder-tab-fg: var(--text-on-block);
+  --folder-body-bg: var(--accent-3);
+}
+.folder--advice {
+  --folder-tab-bg: var(--danger);
+  --folder-tab-fg: var(--text-inverse);
+  --folder-body-bg: var(--accent-dim);
+}
+
+/* 标签上的小圆点（用标签的前景色，不额外引色） */
+.folder__tab-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0.75;
+  flex: none;
+}
+
+/* 标签右侧的计数（位点数量）：等宽数字，与"数值位置用等宽"一致 */
+.folder__tab-count {
+  font-variant-numeric: tabular-nums;
+  opacity: 0.85;
+}
+
+/* ── 层身（纸张）─────────────────────────────────────────────── */
+.folder__body-wrap {
+  display: grid;
+  /* 默认 1fr = 全部展开（JS 未加载时内容不会消失）；
+     JS 接管后给 .folder-stack 加 .is-enhanced，才开始按 is-open 折叠。 */
+  grid-template-rows: 1fr;
+  transition: grid-template-rows var(--skeu-duration) var(--ease-out);
+}
+
+.folder-stack.is-enhanced .folder__body-wrap {
+  /* 用 grid-template-rows 做 0fr → 1fr 的高度动画（比 max-height 平滑：
+     max-height 要先猜一个高度，展开到最后一段会突然跳一下） */
+  grid-template-rows: 0fr;
+}
+
+.folder-stack.is-enhanced .folder.is-open .folder__body-wrap {
+  grid-template-rows: 1fr;
+}
+
+.folder__body {
+  overflow: hidden;         /* 配合上面的 0fr 收起；内边距给足，避免裁掉子元素投影 */
+  min-height: 0;
+  margin-top: 0;
+  padding: 0 26px;
+  border: 1px solid rgba(43, 26, 16, 0.16);
+  border-radius: var(--skeu-radius-paper);
+  background: var(--folder-body-bg);
+  box-shadow: var(--skeu-shadow-2);
+  /* 层身与标签的交界：标签在 z 轴上层，这里给一点左上高光让"纸"有厚度 */
+  transition:
+    box-shadow var(--skeu-duration) var(--ease-out),
+    padding var(--skeu-duration) var(--ease-out);
+}
+
+.folder.is-open .folder__body {
+  padding: 26px;
+  box-shadow: var(--skeu-shadow-3);
+}
+
+/* 层身里的第一/最后一个元素不要留下多余空隙（原来各区块自带 margin） */
+.folder__body > *:first-child { margin-top: 0; }
+.folder__body > *:last-child { margin-bottom: 0; }
+
+/* ── 金属夹子（SVG 由 JS 内嵌，这里只管尺寸与"左上光"的投影）──────
+   ⚠️ 用静态 drop-shadow，**不要**给夹子加动画（滤镜每帧重绘很贵）。 */
+.folder__clip {
+  position: absolute;
+  top: calc(var(--skeu-tab-height) - 12px);
+  right: 22px;
+  width: 42px;
+  height: 52px;
+  pointer-events: none;
+  filter: drop-shadow(2px 4px 3px rgba(43, 26, 16, 0.35));
+  z-index: 4;
+}
+
+/* 收起的层不显示夹子（夹子属于"当前摊开的那一份"） */
+.folder:not(.is-open) .folder__clip { display: none; }
+
+/* ── 窄屏：横向错位会挤压内容，改为不挪位、标签缩短 ───────────── */
+@media (max-width: 640px) {
+  .folder--loci,
+  .folder--advice {
+    margin-left: 0;
+  }
+
+  .folder__tab {
+    left: 8px;
+    padding: 0 12px;
+    font-size: 0.74rem;
+  }
+
+  .folder__body,
+  .folder.is-open .folder__body {
+    padding: 18px 14px;
+  }
+
+  .folder__clip {
+    right: 10px;
+    width: 34px;
+    height: 42px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .folder,
+  .folder__tab,
+  .folder__body,
+  .folder__body-wrap {
+    transition: none;
+  }
+}

@@ -1,0 +1,75 @@
+/* ============================================================================
+   拟物层共享变量（光影 / 纹理 / 拟物尺度）
+   ----------------------------------------------------------------------------
+   ⚠️ 这里**不放颜色**。色板唯一来源是 styles.css 的 :root（含"块面色不能当文字"
+     等硬规则）；本文件只负责 styles.css 里没有的那一层：光从哪来、纸有多糙、
+     抬起多少像素。改配色请去 styles.css，别在这里另起一套。
+   ⚠️ 光源统一**左上**：所有"抬起"的投影都偏右下，所有"凹进去"的内阴影都偏左上。
+     新增组件若反着写，视觉上会立刻显得"贴在纸上"。
+   用法：这两个文件只在需要的页面加载（genes.html 现在；洞洞板页面之后）——
+        它们不覆盖 styles.css，只是补充变量与组件。
+   ============================================================================ */
+
+:root {
+  /* ── 光源方向（只用于表述，不直接消费）────────────────────────────
+     左上 → 投影偏右下、内阴影/孔洞偏左上。改方向就改这两个值并在下面同步。 */
+  --skeu-light-x: -1;      /* -1 = 来自左侧 */
+  --skeu-light-y: -1;      /* -1 = 来自上方 */
+
+  /* ── 外投影（纸张离板面的距离，三档）───────────────────────────
+     全部用暖调深墨（43, 26, 16）而不是纯黑 —— 纯黑投影会让暖米白底显脏。 */
+  --skeu-shadow-1: 1px 2px 3px rgba(43, 26, 16, 0.16);
+  --skeu-shadow-2: 3px 5px 10px rgba(43, 26, 16, 0.20);
+  --skeu-shadow-3: 8px 14px 26px rgba(43, 26, 16, 0.24);
+  /* 抬起状态：投影变长、并往右下多挪一点（配合 transform: translate） */
+  --skeu-shadow-lift: 6px 10px 20px rgba(43, 26, 16, 0.26);
+  /* 按下状态：几乎是贴住 */
+  --skeu-shadow-press: 1px 1px 2px rgba(43, 26, 16, 0.20);
+
+  /* ── 内阴影（凹槽 / 孔洞 / 压印）────────────────────────────── */
+  --skeu-inset: inset 1px 2px 3px rgba(43, 26, 16, 0.20),
+                inset -1px -1px 0 rgba(255, 253, 247, 0.55);
+  --skeu-highlight-edge: inset 1px 1px 0 rgba(255, 253, 247, 0.85);
+  --skeu-emboss: var(--skeu-highlight-edge),
+                 inset -1px -1px 0 rgba(43, 26, 16, 0.07);
+
+  /* ── 纸/木纹理（SVG 噪点，data-URI，无外部资源）──────────────────
+     两层：粗粒（fractalNoise）+ 细纤维（横向拉伸的 turbulence）。
+     强度由 --skeu-texture-strength 统一控制，方便"调淡一点"。 */
+  --skeu-noise: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='4' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
+  --skeu-fiber: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='40'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.02 0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='200' height='40' filter='url(%23f)'/%3E%3C/svg%3E");
+  --skeu-texture-strength: 0.10;
+  --skeu-fiber-strength: 0.05;
+
+  /* ── 拟物尺度 ──────────────────────────────────────────────── */
+  --skeu-radius-paper: 6px;              /* 纸张内层圆角（比卡片小一档） */
+  --skeu-radius-tab: 10px 10px 0 0;      /* 文件夹凸出标签 */
+  --skeu-tab-height: 30px;
+  --skeu-layer-offset: 14px;             /* 层叠错位：下层露出的边缘高度 */
+  --skeu-lift: -3px;                     /* hover 抬起 */
+  --skeu-press: 1px;                     /* active 下压 */
+  --skeu-duration: var(--duration-slow); /* 300ms，与产品要求一致 */
+}
+
+/* 一处开关：把纸纹铺在任何拟物表面上（用伪元素，不吃 pointer 事件、不挡内容） */
+.skeu-paper {
+  position: relative;
+}
+
+.skeu-paper::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background-image: var(--skeu-noise), var(--skeu-fiber);
+  background-size: 160px 160px, 200px 40px;
+  opacity: var(--skeu-texture-strength);
+  mix-blend-mode: multiply;   /* 只在明面上压暗，不改变色相 */
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --skeu-duration: 1ms;
+  }
+}

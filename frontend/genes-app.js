@@ -785,23 +785,32 @@
         </p>
       </div>
 
-      <div class="report-summary">
-        <h2>${t('genes_report_overview', '运动基因概览')}</h2>
-        <div class="categories-grid">
-          ${categoriesHTML}
-        </div>
-      </div>
-
-      <div class="snp-section">
-        <h2>${t('genes_report_loci_title', '基因位点详情 ({count} 个)', { count: findings.length })}</h2>
-        <div class="gene-index-grid">
-          ${snpCardsHTML}
-        </div>
-      </div>
-
-      <div class="recommendations-section" id="training-advice">
-        <h2>${t('genes_report_advice_title', '训练建议')}</h2>
-        ${generateTrainingAdviceHTML(report, appState.optimization)}
+      <!-- 三层档案文件夹：概览 / 位点列表 / 训练建议。
+           一次只展开一层由 js/genes-folder.js 接管；该类未加载时三层全部展开（内容不会消失）。
+           标签文字沿用原来的键与兜底文案，测试与 i18n 都不受影响。 -->
+      <div class="folder-stack" id="genes-folders">
+        ${folderLayer({
+          layer: 'overview',
+          layerClass: 'folder--overview',
+          tabLabel: t('genes_report_overview', '运动基因概览'),
+          bodyId: 'folder-body-overview',
+          body: `<div class="categories-grid">${categoriesHTML}</div>`
+        })}
+        ${folderLayer({
+          layer: 'loci',
+          layerClass: 'folder--loci',
+          tabLabel: t('genes_report_loci_title', '基因位点详情 ({count} 个)', { count: findings.length }),
+          bodyId: 'folder-body-loci',
+          body: `<div class="gene-index-grid">${snpCardsHTML}</div>`
+        })}
+        ${folderLayer({
+          layer: 'advice',
+          layerClass: 'folder--advice',
+          sectionId: 'training-advice',
+          tabLabel: t('genes_report_advice_title', '训练建议'),
+          bodyId: 'folder-body-advice',
+          body: generateTrainingAdviceHTML(report, appState.optimization)
+        })}
       </div>
 
       <div class="report-actions">
@@ -809,6 +818,9 @@
         <button class="btn-primary" id="download-pdf-btn">${t('genes_report_download_pdf', '下载 PDF 报告')}</button>
       </div>
     `;
+
+    // 接上文件夹交互（一次只展开一层 / 深链 #training-advice / 键盘可达）
+    if (window.SportifFolder) window.SportifFolder.enhance(main);
 
     // 绑定 SNP 卡片点击
     document.querySelectorAll('.snp-card').forEach(card => {
@@ -832,6 +844,46 @@
     document.getElementById('download-pdf-btn')?.addEventListener('click', () => {
       alert(t('genes_report_pdf_soon', 'PDF 导出功能即将上线'));
     });
+  }
+
+  /**
+   * 一层档案夹（结构见 css/folder.css 顶部说明）。
+   *
+   * · 标签用 `<h2><button>`：既保留标题语义（页面大纲 / 屏幕阅读器），
+   *   又能点击与聚焦（真按钮，回车/空格可用）；
+   * · 夹子 SVG 的渐变 id **按层唯一**（`folder-clip-<layer>`）——
+   *   三层各内嵌一份同款 SVG，若共用 id 会出现重复 id（HTML 硬错误）。
+   *   观感上不会差，但校验器会报，且将来改一处渐变会以为"只改了一层"。
+   * · `sectionId` 用于保留 `#training-advice` 锚点（训练计划页链过来）。
+   */
+  function folderLayer({ layer, layerClass = '', sectionId = '', tabLabel, bodyId, body }) {
+    const clipId = `folder-clip-${layer}`;
+    return `
+      <section class="folder ${layerClass}" data-layer="${layer}"${sectionId ? ` id="${sectionId}"` : ''}>
+        <h2 class="folder__heading">
+          <button type="button" class="folder__tab" aria-expanded="false" aria-controls="${bodyId}">
+            <span class="folder__tab-dot" aria-hidden="true"></span>
+            <span class="folder__tab-label">${tabLabel}</span>
+          </button>
+        </h2>
+        <svg class="folder__clip" viewBox="0 0 42 52" aria-hidden="true" focusable="false">
+          <defs>
+            <linearGradient id="${clipId}" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0" stop-color="#f2f7f9"/>
+              <stop offset="0.35" stop-color="#8ba8b5"/>
+              <stop offset="0.62" stop-color="#5f7d8b"/>
+              <stop offset="1" stop-color="#cddce2"/>
+            </linearGradient>
+          </defs>
+          <path d="M12 5h18a5 5 0 0 1 5 5v32a5 5 0 0 1-5 5H12a5 5 0 0 1-5-5V10a5 5 0 0 1 5-5z"
+                fill="url(#${clipId})" stroke="rgba(43,26,16,.35)"/>
+          <path d="M9 17h24" stroke="rgba(255,253,247,.6)" stroke-width="1.6"/>
+          <circle cx="21" cy="31" r="3.6" fill="rgba(43,26,16,.28)"/>
+        </svg>
+        <div class="folder__body-wrap" id="${bodyId}">
+          <div class="folder__body skeu-paper">${body}</div>
+        </div>
+      </section>`;
   }
 
   /** 报告里非 detected 的位点状态提示（[i18n 键, 中文原文兜底]）。 */

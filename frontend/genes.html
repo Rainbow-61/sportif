@@ -5,6 +5,10 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title data-i18n="title_genes">sportif | 基因档案</title>
   <link rel="stylesheet" href="styles.css">
+  <!-- 拟物层：变量（光影/纹理）→ 组件（档案文件夹）。
+       两个文件只补充 styles.css 没有的东西，颜色仍以 styles.css 的 :root 为准。 -->
+  <link rel="stylesheet" href="css/variables-skeu.css">
+  <link rel="stylesheet" href="css/folder.css">
   <script src="data/api-client.js"></script>
   <script src="data/genetic-repository.js"></script>
 </head>
@@ -48,6 +52,8 @@
   <script src="i18n/genes.js"></script>
   <script src="script.js"></script>
   <script src="nav-component.js"></script>
+  <!-- 文件夹交互必须在 genes-app.js 之前：后者渲染完报告就调用 SportifFolder.enhance() -->
+  <script src="js/genes-folder.js"></script>
   <script src="genes-app.js"></script>
 </body>
 </html>
