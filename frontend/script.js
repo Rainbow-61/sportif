@@ -4,9 +4,54 @@
 // 点 EN 会切换并记在 localStorage，下次进站沿用。
 const DEFAULT_LANG = 'zh';
 
+/**
+ * 转场时 "if" 随机取一个主题色（**排除棕色** —— 产品要求）。
+ *
+ * ⚠️ 池子里只能放**文字档** token，不能放块面色：
+ *    黄/蓝/绿作为文字压在 splash 的浅底上只有 1.33 / 2.77 / 3.15:1
+ *    （历史上用 --accent-ink 黄色当字，等于半个 logo 看不见）。
+ *    下面四个是各自色相下"能当文字用"的那一档，浅底上都 ≥4.5:1；
+ *    色相依旧在红 / 蓝 / 绿 / 琥珀之间跳，视觉上是"换颜色"而不是"变淡"。
+ */
+const SPLASH_IF_COLORS = [
+  '--brand-red',
+  '--accent-2-text',
+  '--success-text',
+  '--accent-text',
+];
+
+/**
+ * 把 "sport" / "if" 拆成单字，每个字给一点随机旋转与升降
+ * （"手摆上去"的随意感；不改字体族，只能靠摆放差异）。
+ * 幅度再大就不像随手摆、像排版事故：旋转 ±2.6°、升降 ±0.04em。
+ */
+function jitterWordmark(root) {
+  root.querySelectorAll('.splash-screen__sport, .splash-screen__if').forEach((part) => {
+    const text = part.textContent;
+    if (!text) return;
+    part.textContent = '';
+    for (const ch of text) {
+      const span = document.createElement('span');
+      span.className = 'splash-screen__letter';
+      span.style.setProperty('--rot', `${(Math.random() * 5.2 - 2.6).toFixed(2)}deg`);
+      span.style.setProperty('--dy', `${(Math.random() * 0.08 - 0.04).toFixed(3)}em`);
+      span.textContent = ch;
+      part.appendChild(span);
+    }
+  });
+}
+
 function initSplashScreen() {
   const splash = document.getElementById('splashScreen');
   if (!splash) return;
+
+  // 每次转场随机一次："if" 的颜色 + 每个字的位置（都在动手效之前准备好）
+  const ifPart = splash.querySelector('.splash-screen__if');
+  if (ifPart) {
+    const pick = SPLASH_IF_COLORS[Math.floor(Math.random() * SPLASH_IF_COLORS.length)];
+    ifPart.style.setProperty('--if-color', `var(${pick})`);
+  }
+  jitterWordmark(splash);
 
   const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 

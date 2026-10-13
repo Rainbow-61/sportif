@@ -309,11 +309,20 @@ body.splash-active {
   justify-content: center;
   gap: 0;
   margin: 0;
-  font-size: clamp(3.4rem, 15vw, 8.8rem);
+  /* 略大一点 + 字距不那么规整（配合 script.js 的逐字随机旋转/升降，
+     做出"字是手工摆上去的"感觉；**不改字体族**，品牌标识仍然无衬线） */
+  font-size: clamp(3.9rem, 17.5vw, 10.5rem);
   line-height: 0.9;
-  letter-spacing: -0.08em;
+  letter-spacing: -0.1em;
   color: var(--ink);
   text-transform: lowercase;
+}
+
+/* 逐字：由 script.js 拆字后写入 --rot（旋转）/ --dy（升降）。
+   收在 inline-block 上，父元素的入场动画（translateY/scale）照常复合生效。 */
+.splash-screen__letter {
+  display: inline-block;
+  transform: rotate(var(--rot, 0deg)) translateY(var(--dy, 0em));
 }
 
 .splash-screen__sport,
@@ -334,9 +343,11 @@ body.splash-active {
 
 .splash-screen__if {
   opacity: 0;
-  /* ⚠️ 原来是 --accent-ink（黄）：splash 底是浅色，黄字只有 1.33:1，
-     等于半个 logo 看不见。品牌字按海报取红（6.57:1 ✓）。 */
-  color: var(--brand-red);
+  /* ⚠️ "if" 的颜色由 script.js 每次转场随机注入 --if-color（主题色里除棕色之外）。
+     池子必须只放**文字档** token —— 曾经用过 --accent-ink（黄）压浅底只有 1.33:1，
+     等于半个 logo 看不见；块面色（黄/蓝/绿）在浅底上都不适合当文字。
+     这里的默认值只是兜底（脚本没跑时）。 */
+  color: var(--if-color, var(--brand-red));
   transform: translateX(-0.28em);
   letter-spacing: -0.18em;
   transition:
@@ -1381,11 +1392,73 @@ textarea {
   font-weight: 600;
 }
 
+/* 报告页的两个动作按钮：**贴在档案袋上方的小便签**（产品要求）。
+   原来它们在页面最下方、而且是裸 <button>（.btn-primary / .btn-secondary
+   全站都没有对应规则，一直渲染成浏览器原生按钮）。
+   便签的辨识靠三样：纸片底色 + 硬投影 + 轻微旋转（nth-child 错开角度）。
+   两条便签颜色分开：左白纸、右琥珀，便于一眼区分"上传"与"导出"。 */
 .report-actions {
-  margin: var(--space-7) 0;
   display: flex;
-  gap: var(--space-4);
-  justify-content: center;
+  flex-wrap: wrap;
+  gap: var(--space-4) var(--space-5);
+  justify-content: flex-end;
+  align-items: flex-start;
+  margin: 0 0 var(--space-5);
+  padding-right: var(--space-4);
+}
+
+.report-actions > button {
+  position: relative;
+  padding: var(--space-3) var(--space-4);
+  border: var(--skeu-line-width, 1px) solid var(--skeu-line, var(--brand-brown));
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  letter-spacing: 0.02em;
+  cursor: pointer;
+  /* 硬投影：便签压在档案袋上的层次 */
+  box-shadow: var(--skeu-shadow-1, 2px 2px 0 rgba(43, 26, 16, 0.28));
+  transform: rotate(-1.6deg);
+  transition:
+    transform var(--duration-fast) var(--ease-out),
+    box-shadow var(--duration-fast) var(--ease-out);
+}
+
+/* 第二条换纸色与角度（避免两张完全一样的便签，看着像复制粘贴） */
+.report-actions > button:nth-child(2n) {
+  background: var(--accent-dim);
+  transform: rotate(1.8deg);
+}
+
+/* 便签顶上的"胶带"：半透明纸胶带，压住纸片的感觉 */
+.report-actions > button::before {
+  content: "";
+  position: absolute;
+  top: -7px;
+  left: 50%;
+  width: 38px;
+  height: 13px;
+  transform: translateX(-50%) rotate(-3deg);
+  background: rgba(255, 253, 247, 0.72);
+  border: 1px solid rgba(78, 49, 30, 0.16);
+  pointer-events: none;
+}
+
+.report-actions > button:hover {
+  transform: rotate(0deg) translateY(-2px);
+  box-shadow: var(--skeu-shadow-2, 4px 4px 0 rgba(43, 26, 16, 0.28));
+}
+
+.report-actions > button:active {
+  transform: rotate(0deg) translateY(1px);
+  box-shadow: var(--skeu-shadow-press, 1px 1px 0 rgba(43, 26, 16, 0.28));
+}
+
+.report-actions > button:focus-visible {
+  outline: 2px solid var(--accent-2-text);
+  outline-offset: 3px;
 }
 
 .warning-box {

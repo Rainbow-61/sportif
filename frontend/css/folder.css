@@ -39,7 +39,11 @@
    三层全部收起时，看到的就是"合上的档案袋 + 三个小舌"。 */
 .folder-shell {
   position: relative;
-  padding: calc(var(--skeu-tab-height) + var(--space-4)) var(--space-5) var(--space-5);
+  /* 档案袋要比内容"长"：底部留出一段完整的封面（参照实物档案袋/参考图，
+     纸袋在下半部分是大片空白牛皮纸，而不是刚好包住里面的纸）。
+     min-height 保证三层全收起时也是一张立得住的纸袋，而不是一条窄边。 */
+  padding: calc(var(--skeu-tab-height) + var(--space-4)) var(--space-5) var(--space-7);
+  min-height: 420px;
   border: var(--skeu-line-width) solid var(--skeu-line);
   border-radius: var(--skeu-radius-paper);
   background: var(--brand-kraft-warm);
@@ -69,19 +73,20 @@
 /* 口袋内阴影：三层纸是从这道口子里抽出来的 */
 .folder-shell .folder-stack {
   position: relative;
-  margin: var(--space-2) 0 var(--space-5);
+  margin: var(--space-2) 0 var(--space-6);
   padding-top: var(--space-2);
   box-shadow: inset 0 6px 0 -3px rgba(43, 26, 16, 0.10);
 }
 
-/* 底部前挡片：让三层"插在口袋里"，而不是浮在外皮上 */
+/* 底部前挡片：让三层"插在口袋里"，而不是浮在外皮上。
+   加长后的封面主要就是这块牛皮纸的空白区。 */
 .folder-shell::after {
   content: "";
   position: absolute;
   left: 0;
   right: 0;
   bottom: 0;
-  height: var(--space-6);
+  height: var(--space-7);
   border-top: 1px solid rgba(78, 49, 30, 0.35);
   border-radius: 0 0 var(--skeu-radius-paper) var(--skeu-radius-paper);
   /* 前挡片比外皮亮一档，做出"里层纸"的层次（用现成的暖白纸色，
@@ -92,7 +97,8 @@
 
 @media (max-width: 640px) {
   .folder-shell {
-    padding: calc(var(--skeu-tab-height) + var(--space-3)) var(--space-3) var(--space-4);
+    padding: calc(var(--skeu-tab-height) + var(--space-3)) var(--space-3) var(--space-6);
+    min-height: 320px;   /* 窄屏别把"加长的封面"留得太夸张 */
   }
 
   .folder-shell__tab {

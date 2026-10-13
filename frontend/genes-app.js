@@ -784,6 +784,12 @@
         </p>
       </div>
 
+      <!-- 两个动作按钮贴在档案袋**上方**（小便签样式，见 styles.css 的 .report-actions） -->
+      <div class="report-actions">
+        <button type="button" class="btn-secondary" id="upload-new-btn">${t('genes_report_upload_new', '上传新文件')}</button>
+        <button type="button" class="btn-primary" id="download-pdf-btn">${t('genes_report_download_pdf', '下载 PDF 报告')}</button>
+      </div>
+
       <!-- 最外层档案袋外皮（牛皮纸 + 自己的标签 + 底部前挡片）。
            三层纸挂在其内的 .folder-stack 下，仍是 stack 的直接子元素（交互脚本依赖）。
            一次只展开一层由 js/genes-folder.js 接管，**也允许三层全部合上**；
@@ -814,11 +820,6 @@
           body: generateTrainingAdviceHTML(report, appState.optimization)
         })}
         </div>
-      </div>
-
-      <div class="report-actions">
-        <button class="btn-secondary" id="upload-new-btn">${t('genes_report_upload_new', '上传新文件')}</button>
-        <button class="btn-primary" id="download-pdf-btn">${t('genes_report_download_pdf', '下载 PDF 报告')}</button>
       </div>
     `;
 
