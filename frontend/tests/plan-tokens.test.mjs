@@ -57,6 +57,38 @@ function tokenDefs(text) {
 
 const TOKENS = tokenDefs(ROOT_TEXT);
 
+/** 含 @media 内嵌规则在内的所有规则（选择器 → 声明体）。 */
+function allRules(css) {
+  const src = css.replace(/\/\*[\s\S]*?\*\//g, '');
+  const rules = [];
+  const stack = [];
+  let buf = '';
+  for (let i = 0; i < src.length; i += 1) {
+    const ch = src[i];
+    if (ch === '{') { stack.push(buf.trim()); buf = ''; }
+    else if (ch === '}') {
+      const prelude = stack.pop();
+      if (prelude !== undefined && !prelude.startsWith('@')) {
+        rules.push({ selector: prelude, body: buf });
+      }
+      buf = '';
+    } else buf += ch;
+  }
+  return rules;
+}
+
+/** WCAG 相对亮度对比度（十六进制）。 */
+function contrast(a, b) {
+  const lum = (hex) => {
+    const n = hex.replace('#', '');
+    const [r, g, bl] = [0, 2, 4].map((i) => parseInt(n.slice(i, i + 2), 16) / 255)
+      .map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * r + 0.7152 * g + 0.0722 * bl;
+  };
+  const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m);
+  return (x + 0.05) / (y + 0.05);
+}
+
 /** 旧名别名：值必须是 var(正名)。 */
 const ALIASES = [
   '--panel', '--panel-strong', '--paper', '--paper-warm',
@@ -181,4 +213,52 @@ test('圆角与时长不得回退成字面量（正文里必须走 token）', ()
   // 但 transition 里的 160/200/300ms 与 0.2s 必须走 --duration-*。
   const banned = badDuration.filter((d) => ['0.2s', '.2s', '160ms', '200ms', '300ms'].includes(d));
   assert.deepEqual(banned, [], `transition 时长应走 --duration-*：${[...new Set(banned)].join(', ')}`);
+});
+
+/** 块面色：只能做 background / border / fill / stroke，**不能**写进 color。
+ *  对纸白卡片的实测：黄 1.63 / 蓝 2.77 / 绿 3.15:1 —— 看起来是"淡淡的彩色字"，
+ *  实际读不出来；文字必须走 -text 档。
+ *  ⚠️ **红色不在名单里**：它是唯一"块面与文字都能用"的颜色
+ *  （#8c261e 对纸白 8.07 / 对底色 6.57:1），页面标题与危险态正靠它。 */
+const BLOCK_COLORS = [
+  '--accent', '--accent-hover', '--accent-ink', '--accent-2',
+  '--success', '--brand-yellow', '--brand-blue', '--brand-green',
+];
+
+test('块面色不得用作文字色（必须走 -text 文字档）', () => {
+  const offenders = [];
+  for (const rule of allRules(CSS)) {
+    const m = rule.body.match(/(^|;)\s*color:\s*([^;]+);/);
+    if (!m) continue;
+    const value = m[2].trim();
+    const hit = BLOCK_COLORS.find((t) => new RegExp(`^var\\(${t}\\)$`).test(value));
+    if (hit) offenders.push(`${rule.selector.replace(/\s+/g, ' ')} { color: ${value} }`);
+  }
+  assert.deepEqual(offenders, [],
+    '这些地方把"块面色"当文字用了（对比度 1.63–3.15:1，读不出来）：'
+    + `\n  ${offenders.join('\n  ')}`
+    + '\n改用 --accent-text / --accent-2-text / --success-text / --danger-text。');
+});
+
+test('文字档 token 齐备（块面色各有对应的可读文字档）', () => {
+  // token 的值可能是 var(另一个 token)（如 --surface: var(--brand-paper)），
+  // 算对比度前要先跟一层引用，否则拿到 "var(...)" 会算出 NaN。
+  const resolveToken = (name) => {
+    let v = TOKENS.get(name) ?? '';
+    for (let i = 0; i < 5 && v.includes('var('); i += 1) {
+      const ref = v.match(/var\(\s*(--[\w-]+)\s*\)/);
+      if (!ref || !TOKENS.has(ref[1])) break;
+      v = TOKENS.get(ref[1]);
+    }
+    return v.trim();
+  };
+
+  for (const [name, min] of [['--accent-text', 4.5], ['--accent-2-text', 4.5], ['--success-text', 4.5], ['--danger-text', 4.5]]) {
+    assert.ok(TOKENS.has(name), `缺少文字档 token ${name}`);
+    const value = resolveToken(name);
+    assert.match(value, /^#[0-9a-f]{6}$/i, `${name} 应是具体色值，实际是 ${value}`);
+    // 对纸白卡片（--surface）实际算一遍对比度，避免以后改了值却没人复核
+    const ratio = contrast(value, resolveToken('--surface'));
+    assert.ok(ratio >= min, `${name} 对纸白卡片只有 ${ratio.toFixed(2)}:1（需 ≥${min}）`);
+  }
 });

@@ -29,6 +29,15 @@
          黄块 / 蓝块 / 绿块 → --text-on-block（深墨：9.50 / 5.57 / 4.90）
          红块 / 棕块        → --text-inverse（纸白：8.07 / 10.92）
        **不要**在黄块上写纸白字（1.63:1），也不要在蓝/绿块上写纸白字（2.77 / 3.15）。
+     · ⚠️ **块面色不能当文字色**（这条踩过）：把 --accent / --accent-2 / --success
+       直接写进 `color:` 时，它们只是"块面色"，对纸白卡片分别只有
+       **1.63 / 2.77 / 3.15:1**（对底色更低：1.33 / 2.26 / 2.57）——
+       看起来是"淡淡的彩色字"，实际是读不出来。写文字必须用对应的**文字档**：
+         --accent-text    #7d5a0e  纸白 5.82 / 底色 4.74
+         --accent-2-text  #2b6478  纸白 6.09 / 底色 4.96
+         --success-text   #4f6b43  纸白 5.53 / 底色 4.51
+         --danger-text    #7a211a  纸白 9.44 / 底色 7.69
+       块面色一律只出现在 background / border / fill / stroke 上。
      · 标题用 --title（红 #8c261e）：on 底色 6.57:1 ✓（深底时代只有 3.53，仅大字）。
      · --metal 是金属件专用：不承载文字，且必须有深墨描边。
      · ⚠️ **--surface(#fcf6e5) 对 --bg(#ebdfc0) 只有 1.23:1** —— 纸白卡片与浅底
@@ -100,6 +109,11 @@
   --accent-glow: rgba(235, 189, 89, 0.40);
   --accent-3: rgba(92, 158, 181, 0.16);
 
+  /* 文字档（块面色不能当文字用，见文件头硬规则；红/绿的文字档在状态色一节） */
+  --accent-text: #7d5a0e;                    /* 琥珀文字：纸白 5.82 / 底色 4.74 */
+  --accent-2-text: #2b6478;                  /* 蓝文字：纸白 6.09 / 底色 4.96（细描边也用它：块面蓝只有 2.77，达不到 3:1） */
+  --title-glow: rgba(140, 38, 30, 0.32);     /* 品牌红的柔光（.brand-mark 用） */
+
   /* 描边 */
   --border: rgba(78, 49, 30, 0.22);
   --border-strong: rgba(140, 38, 30, 0.40);
@@ -120,7 +134,8 @@
   --danger-tint: rgba(140, 38, 30, 0.08);
   --danger-tint-weak: rgba(140, 38, 30, 0.06);
   --danger-border-2: rgba(140, 38, 30, 0.32);
-  --warning: #b4791f;
+  /* 琥珀没有单独的块面 token：它只以"文字/细描边档"(--accent-text) 出现，
+     以及 --accent 作为块面（主按钮 / 警示底）——原 --warning 与此重复，已删。 */
 
   /* 中性覆盖层（阴影 / 遮罩）：暖调深墨 */
   --overlay-weak: rgba(43, 26, 16, 0.14);
@@ -290,7 +305,9 @@ body.splash-active {
 
 .splash-screen__if {
   opacity: 0;
-  color: var(--accent-ink);
+  /* ⚠️ 原来是 --accent-ink（黄）：splash 底是浅色，黄字只有 1.33:1，
+     等于半个 logo 看不见。品牌字按海报取红（6.57:1 ✓）。 */
+  color: var(--brand-red);
   transform: translateX(-0.28em);
   letter-spacing: -0.18em;
   transition:
@@ -391,12 +408,12 @@ textarea {
   border-radius: var(--radius-lg);
   display: grid;
   place-items: center;
-  background: var(--accent);
+  background: var(--brand-red);
   border: none;
-  color: var(--text-on-accent);
+  color: var(--text-inverse);
   font-size: 1.2rem;
   font-weight: 800;
-  box-shadow: 0 0 16px var(--accent-glow);
+  box-shadow: 0 0 16px var(--title-glow);
   transition: transform var(--duration-slow) var(--ease-out), box-shadow var(--duration-slow) var(--ease-out);
 }
 
@@ -406,7 +423,7 @@ textarea {
 
 .brand-mark:hover {
   transform: scale(1.05);
-  box-shadow: 0 0 32px var(--accent-glow);
+  box-shadow: 0 0 32px var(--title-glow);
 }
 
 .brand-name {
@@ -468,7 +485,7 @@ textarea {
 }
 
 .profile-pill:hover {
-  border-color: var(--accent-ink);
+  border-color: var(--accent-2-text);
   background: var(--paper-warm);
 }
 
@@ -478,7 +495,7 @@ textarea {
   display: grid;
   place-items: center;
   border-radius: 50%;
-  background: var(--accent);
+  background: var(--accent-2);
   color: var(--text-on-accent);
   font-weight: 700;
   font-size: 0.85rem;
@@ -611,13 +628,13 @@ textarea {
 }
 
 .upload-zone:hover {
-  border-color: var(--accent-ink);
-  background: rgba(235, 189, 89, 0.14);
+  border-color: var(--accent-2-text);
+  background: var(--accent-3);
 }
 
 .upload-zone span {
   font-weight: 700;
-  color: var(--accent);
+  color: var(--accent-2-text);
   font-family: var(--font-mono);
   font-size: 0.82rem;
   letter-spacing: 0.06em;
@@ -633,8 +650,8 @@ textarea {
   padding-bottom: 2px;
   transition: color var(--duration-base) var(--ease-out), border-color var(--duration-base) var(--ease-out);
 }.back-link:hover {
-  color: var(--accent-ink);
-  border-color: var(--accent-ink);
+  color: var(--accent-2-text);
+  border-color: var(--accent-2-text);
 }
 
 /* ─── Lando reveal animations ─── */
@@ -695,7 +712,7 @@ textarea {
 .mode-btn:hover,
 .view-btn.active,
 .view-btn:hover {
-  background: var(--accent);
+  background: var(--accent-2);
   color: var(--text-on-accent);
 }
 
@@ -742,7 +759,7 @@ textarea {
 }
 
 .muscle-card-close:hover {
-  color: var(--accent);
+  color: var(--accent-2-text);
 }
 
 .muscle-card-eyebrow {
@@ -750,7 +767,7 @@ textarea {
   font-size: 0.62rem;
   letter-spacing: 0.16em;
   text-transform: uppercase;
-  color: var(--accent);
+  color: var(--accent-2-text);
   margin: 0 0 6px;
 }
 
@@ -780,8 +797,8 @@ textarea {
 }
 
 .upload-zone.drag-over {
-  border-color: var(--accent);
-  background: var(--accent-dim);
+  border-color: var(--accent-2-text);
+  background: var(--accent-3);
 }
 
 .upload-icon {
@@ -906,7 +923,7 @@ textarea {
 }
 
 .step-item.completed {
-  border-color: var(--accent-2);
+  border-color: var(--accent-2-text);
   background: rgba(92, 158, 181, 0.1);
 }
 
@@ -961,11 +978,12 @@ textarea {
 }
 
 .quality-value.confidence-高 {
-  color: var(--success);
+  /* 块面绿压纸白只有 3.15:1 —— 文字必须走 --success-text */
+  color: var(--success-text);
 }
 
 .quality-value.confidence-中 {
-  color: var(--accent);
+  color: var(--accent-2-text);
 }
 
 .quality-value.confidence-低 {
@@ -1083,20 +1101,20 @@ textarea {
 }
 
 .radar-area {
-  fill: var(--accent);
+  fill: var(--accent-2);
   fill-opacity: 0.22;
   stroke: none;
 }
 
 .radar-outline {
   fill: none;
-  stroke: var(--accent);
+  stroke: var(--accent-2);
   stroke-width: 2;
   stroke-linejoin: round;
 }
 
 .radar-dot {
-  fill: var(--accent);
+  fill: var(--accent-2);
 }
 
 /* 轴标签：两行（短维度名 + 得分），字号固定以保证 7 维时不互相压字 */
@@ -1110,7 +1128,7 @@ textarea {
 }
 
 .radar-label-value {
-  fill: var(--accent);
+  fill: var(--accent-2);
   font-weight: 700;
   font-size: 11px;
   font-family: var(--font-mono);
@@ -1156,7 +1174,7 @@ textarea {
 .radar-legend-score {
   font-size: 1.05rem;
   font-weight: 700;
-  color: var(--accent);
+  color: var(--accent-2-text);
   font-family: var(--font-mono);
   text-align: right;
 }
@@ -1207,7 +1225,7 @@ textarea {
 .category-bar-fill {
   display: block;
   height: 100%;
-  background: var(--accent);
+  background: var(--accent-2);
   border-radius: var(--radius-pill);
 }
 
@@ -1231,7 +1249,7 @@ textarea {
 .category-value {
   font-size: 1.25rem;
   font-weight: 700;
-  color: var(--accent);
+  color: var(--accent-2-text);
   font-family: var(--font-mono);
 }
 
@@ -1252,7 +1270,7 @@ textarea {
 .snp-card:hover {
   transform: translateY(-2px);
   box-shadow: 0 8px 24px rgba(78, 49, 30, 0.12);
-  border-color: var(--accent-2);
+  border-color: var(--accent-2-text);
 }
 
 .snp-header {
@@ -1276,12 +1294,12 @@ textarea {
 .snp-genotype {
   display: inline-block;
   padding: 4px 12px;
-  background: var(--accent-dim);
+  background: var(--accent-3);
   border-radius: var(--radius-sm);
   font-family: var(--font-mono);
   font-size: 0.875rem;
   font-weight: 600;
-  color: var(--accent);
+  color: var(--accent-2-text);
   margin-bottom: 0.75rem;
 }
 
@@ -1295,7 +1313,7 @@ textarea {
 .btn-link {
   border: none;
   background: none;
-  color: var(--accent-2);
+  color: var(--accent-2-text);
   font-size: 0.875rem;
   font-weight: 500;
   cursor: pointer;
@@ -1304,7 +1322,7 @@ textarea {
 }
 
 .btn-link:hover {
-  color: var(--accent);
+  color: var(--accent-2-text);
 }
 
 .recommendations-section {
@@ -1342,12 +1360,12 @@ textarea {
 }
 
 .alert-box {
-  border-left-color: var(--accent);
-  background: rgba(235, 189, 89, 0.12);
+  border-left-color: var(--danger-line);
+  background: var(--danger-tint);
 }
 
 .severity-中等 {
-  color: var(--accent);
+  color: var(--accent-2-text);
   font-weight: 600;
 }
 
@@ -1366,7 +1384,7 @@ textarea {
 .warning-box {
   margin-top: 1.5rem;
   padding: 1.5rem;
-  background: rgba(235, 189, 89, 0.20);
+  background: var(--accent-dim);
   border-left: 3px solid var(--accent);
   border-radius: var(--radius-sm);
 }
@@ -1402,7 +1420,7 @@ textarea {
   font-size: 0.75rem;
   letter-spacing: 0.1em;
   text-transform: uppercase;
-  color: var(--accent);
+  color: var(--accent-2-text);
   margin-bottom: 1rem;
 }
 
@@ -1479,7 +1497,7 @@ textarea {
 .result-value.genotype {
   font-family: var(--font-mono);
   font-size: 1.5rem;
-  color: var(--accent);
+  color: var(--accent-2-text);
 }
 
 .confidence-percent {
@@ -1500,9 +1518,9 @@ textarea {
 
 .training-impact {
   padding: 1rem;
-  background: var(--accent-dim);
+  background: var(--accent-3);
   border-radius: var(--radius-md);
-  border-left: 3px solid var(--accent);
+  border-left: 3px solid var(--accent-2);
 }
 
 .recommendations-list {
@@ -1559,7 +1577,7 @@ textarea {
 
 .freq-marker {
   font-size: 0.875rem;
-  color: var(--accent);
+  color: var(--accent-2-text);
   font-weight: 600;
 }
 
@@ -1597,7 +1615,8 @@ textarea {
 /* 证据强度分档：三档 chip 里把面板标注的那一档点亮（原来是 .evidence-value.evidence-强
    这类死规则 —— 前端从没输出过该 class，且面板取值是"较弱"不是"弱"）。 */
 .evidence-chip.is-current {
-  color: var(--success);
+  /* 同上：块面绿不能当文字 */
+  color: var(--success-text);
 }
 
 .pmid-links {
@@ -1609,8 +1628,8 @@ textarea {
 .pmid-link {
   display: inline-block;
   padding: 4px 12px;
-  background: var(--accent-dim);
-  color: var(--accent);
+  background: var(--accent-3);
+  color: var(--accent-2-text);
   text-decoration: none;
   border-radius: var(--radius-sm);
   font-family: var(--font-mono);
@@ -1620,8 +1639,8 @@ textarea {
 }
 
 .pmid-link:hover {
-  background: var(--accent);
-  color: white;
+  background: var(--accent-2);
+  color: var(--text-on-block);
 }
 
 .disclaimer-section {
@@ -1652,7 +1671,7 @@ textarea {
   font-family: var(--font-mono);
   font-size: 2.25rem;
   font-weight: 700;
-  color: var(--accent);
+  color: var(--accent-2-text);
   line-height: 1.2;
 }
 
@@ -1681,7 +1700,7 @@ textarea {
   font-size: 0.875rem;
   font-weight: 600;
   background: var(--accent-3);
-  color: var(--accent-2);
+  color: var(--accent-2-text);
 }
 
 .confidence-level--high {
@@ -1690,8 +1709,8 @@ textarea {
 }
 
 .confidence-level--medium {
-  background: var(--accent-dim);
-  color: var(--accent);
+  background: var(--accent-3);
+  color: var(--accent-2-text);
 }
 
 .confidence-level--low {
@@ -1714,8 +1733,8 @@ textarea {
 }
 
 .meaning-item--impact {
-  background: var(--accent-dim);
-  border-left: 3px solid var(--accent);
+  background: var(--accent-3);
+  border-left: 3px solid var(--accent-2);
 }
 
 .meaning-label {
@@ -1754,11 +1773,12 @@ textarea {
 }
 
 .advice-rule--bias {
-  border-left-color: var(--accent-2);
+  border-left-color: var(--accent-2-text);
 }
 
 .advice-rule--recovery {
-  border-left-color: var(--warning);
+  /* 琥珀用"文字/细描边档"：块面黄 --accent 压纸白只有 1.63:1，3px 描边也看不见 */
+  border-left-color: var(--accent-text);
 }
 
 .advice-rule-head {
@@ -1835,7 +1855,7 @@ textarea {
   content: '▸';
   display: inline-block;
   width: 1.2rem;
-  color: var(--accent);
+  color: var(--accent-2-text);
 }
 
 .gene-detail-fold[open] summary::before {
@@ -1860,7 +1880,7 @@ textarea {
 }
 
 .back-link {
-  color: var(--accent-2);
+  color: var(--accent-2-text);
   text-decoration: none;
   font-size: 0.9375rem;
   font-weight: 500;
@@ -1868,7 +1888,7 @@ textarea {
 }
 
 .back-link:hover {
-  color: var(--accent);
+  color: var(--accent-2-text);
 }
 
 .error-state {
@@ -1910,7 +1930,7 @@ textarea {
 
 .form-group input:focus {
   outline: none;
-  border-color: var(--accent-2);
+  border-color: var(--accent-2-text);
 }
 
 .form-group small {
@@ -1934,7 +1954,7 @@ textarea {
 }
 
 .login-footer a {
-  color: var(--accent-2);
+  color: var(--accent-2-text);
   text-decoration: none;
   font-weight: 500;
 }
@@ -1994,7 +2014,7 @@ textarea {
 .gene-card:hover {
   transform: translate(-2px, -2px);
   box-shadow: 5px 5px 0 rgba(78, 49, 30, 0.15);
-  border-color: var(--accent);
+  border-color: var(--accent-2-text);
 }
 
 .gene-card h3 {
@@ -2060,7 +2080,7 @@ textarea {
   transform: translateY(-2px);
   box-shadow: 0 0 28px var(--accent-glow);
   background: var(--accent-ink);
-  border-color: var(--accent-ink);
+  border-color: var(--accent-2-text);
 }
 
 .placeholder {
@@ -2239,7 +2259,7 @@ html, body { max-width: 100%; overflow-x: clip; }.dashboard-grid > * { min-width
 }
 .home-shell .product-nav--rail .product-nav__link:hover,
 .home-shell .product-nav--rail .product-nav__link.active {
-  border-left-color: var(--accent);
+  border-left-color: var(--accent-2-text);
   background: var(--overlay-light);
 }
 .home-shell > .archive-desk {
@@ -2270,7 +2290,7 @@ html, body { max-width: 100%; overflow-x: clip; }.dashboard-grid > * { min-width
   }
   .home-shell .product-nav--rail .product-nav__link { padding: 8px 10px; border-left: 0; border-bottom: 2px solid transparent; }
   .home-shell .product-nav--rail .product-nav__link:hover,
-  .home-shell .product-nav--rail .product-nav__link.active { border-bottom-color: var(--accent); background: transparent; }
+  .home-shell .product-nav--rail .product-nav__link.active { border-bottom-color: var(--accent-2-text); background: transparent; }
   .home-shell .dashboard-grid { grid-template-columns: minmax(0, 1fr); }
 }
 
@@ -2354,7 +2374,7 @@ html, body { max-width: 100%; overflow-x: clip; }.dashboard-grid > * { min-width
 .exercise-card:hover {
     transform: translateY(-4px);
     box-shadow: 0 8px 16px var(--overlay-strong);
-    border-color: var(--accent);
+    border-color: var(--accent-2-text);
 }
 
 .exercise-card-image {
@@ -2400,7 +2420,7 @@ html, body { max-width: 100%; overflow-x: clip; }.dashboard-grid > * { min-width
     display: inline-block;
     padding: 0.25rem 0.5rem;
     background: var(--accent-2);
-    color: white;
+    color: var(--text-on-block);
     border-radius: var(--radius-sm);
     font-size: 0.75rem;
     font-weight: 500;
@@ -2427,14 +2447,15 @@ html, body { max-width: 100%; overflow-x: clip; }.dashboard-grid > * { min-width
 }
 
 .filter-chip:hover {
-    border-color: var(--accent);
-    background: rgba(235, 189, 89, 0.12);
+    border-color: var(--accent-2-text);
+    background: var(--accent-3);
 }
 
 .filter-chip.active {
-    border-color: var(--accent);
-    background: var(--accent);
-    color: white;
+    border-color: var(--accent-2-text);
+    background: var(--accent-2);
+    /* ⚠️ 这里原来是 color: white —— 纸白压蓝块只有 2.77:1，读不出来 */
+    color: var(--text-on-block);
 }
 
 @media (max-width: 768px) {
@@ -2466,14 +2487,14 @@ html, body { max-width: 100%; overflow-x: clip; }.dashboard-grid > * { min-width
 }
 
 .year-month-selector:hover {
-    border-color: var(--accent);
-    background: rgba(235, 189, 89, 0.12);
+    border-color: var(--accent-2-text);
+    background: var(--accent-3);
 }
 
 .year-month-selector:focus {
     outline: none;
-    border-color: var(--accent);
-    box-shadow: 0 0 0 2px rgba(235, 189, 89, 0.20);
+    border-color: var(--accent-2-text);
+    box-shadow: 0 0 0 2px var(--accent-3);
 }
 
 .calendar-day {
@@ -2491,13 +2512,13 @@ html, body { max-width: 100%; overflow-x: clip; }.dashboard-grid > * { min-width
 }
 
 .calendar-day:hover {
-    border-color: var(--accent);
+    border-color: var(--accent-2-text);
     transform: translateY(-2px);
     box-shadow: 0 4px 8px var(--overlay-weak);
 }
 
 .calendar-day.has-session {
-    border-color: var(--accent-2);
+    border-color: var(--accent-2-text);
     background: rgba(92, 158, 181, 0.08);
 }
 
@@ -2507,9 +2528,9 @@ html, body { max-width: 100%; overflow-x: clip; }.dashboard-grid > * { min-width
 }
 
 .calendar-day.today {
-    border-color: var(--accent);
+    border-color: var(--accent-2-text);
     border-width: 2px;
-    background: rgba(235, 189, 89, 0.12);
+    background: var(--accent-3);
 }
 
 .calendar-day-number {
@@ -2530,7 +2551,7 @@ html, body { max-width: 100%; overflow-x: clip; }.dashboard-grid > * { min-width
     background: var(--accent-2);
     border-radius: var(--radius-sm);
     font-size: 0.75rem;
-    color: white;
+    color: var(--text-on-block);
     font-weight: 500;
     width: fit-content;
 }
@@ -2557,8 +2578,8 @@ html, body { max-width: 100%; overflow-x: clip; }.dashboard-grid > * { min-width
     width: 80px;
     height: 80px;
     border-radius: 50%;
-    background: var(--accent);
-    color: white;
+    background: var(--accent-2);
+    color: var(--text-on-block);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -2585,7 +2606,7 @@ html, body { max-width: 100%; overflow-x: clip; }.dashboard-grid > * { min-width
 .stat-value {
     font-size: 2rem;
     font-weight: 600;
-    color: var(--accent);
+    color: var(--accent-2-text);
     margin-bottom: 0.5rem;
 }
 
@@ -2633,8 +2654,8 @@ html, body { max-width: 100%; overflow-x: clip; }.dashboard-grid > * { min-width
     position: absolute;
     top: -1px;
     right: 1rem;
-    background: var(--accent);
-    color: white;
+    background: var(--accent-2);
+    color: var(--text-on-block);
     padding: 0.25rem 0.75rem;
     border-radius: var(--radius-bottom);
     font-size: 0.75rem;
@@ -2666,7 +2687,7 @@ html, body { max-width: 100%; overflow-x: clip; }.dashboard-grid > * { min-width
 
 .sketch-input:focus {
     outline: none;
-    border-color: var(--accent);
+    border-color: var(--accent-2-text);
 }
 
 .sketch-input:disabled {
@@ -2759,7 +2780,7 @@ html, body { max-width: 100%; overflow-x: clip; }.dashboard-grid > * { min-width
 }
 
 .login-footer a {
-  color: var(--accent);
+  color: var(--accent-2-text);
   text-decoration: none;
   font-weight: 500;
 }
@@ -2799,7 +2820,7 @@ html, body { max-width: 100%; overflow-x: clip; }.dashboard-grid > * { min-width
 
 .form-group input:focus {
   outline: none;
-  border-color: var(--accent);
+  border-color: var(--accent-2-text);
 }
 
 .error-message {
@@ -2813,7 +2834,7 @@ html, body { max-width: 100%; overflow-x: clip; }.dashboard-grid > * { min-width
 
 .login-btn {
   padding: 0.875rem 1.5rem;
-  background: var(--accent);
+  background: var(--accent-2);
   color: var(--text-on-accent);
   border: none;
   border-radius: var(--radius-sm);
@@ -2878,26 +2899,31 @@ html, body { max-width: 100%; overflow-x: clip; }.dashboard-grid > * { min-width
   padding: 1.25rem 1rem;
 }
 
-/* 四项统计各占一个品牌色：这是五色"均匀露面"最集中、最显眼的位置。
-   ⚠️ 用**实色块**（顶栏 4px）而不是彩色文字：黄/蓝/绿压纸白卡片只有 1.6–2.3:1，
-   当文字读不出来；把这几个色当块面、字用深色，才是参考图的用法。 */
-.home-shell .dashboard-grid--stats .stat-card::before { opacity: 1; }
-.home-shell .dashboard-grid--stats .stat-card:nth-child(1)::before { background: var(--brand-yellow); }
-.home-shell .dashboard-grid--stats .stat-card:nth-child(2)::before { background: var(--brand-blue); }
-.home-shell .dashboard-grid--stats .stat-card:nth-child(3)::before { background: var(--brand-green); }
-.home-shell .dashboard-grid--stats .stat-card:nth-child(4)::before { background: var(--brand-red); }
+/* 四项统计 = 四块实色（和参考图里的彩色卡片同构）。
+   这是页面上最大的色块，也是让红/蓝/绿真正露脸的位置 —— 改造前这里四张卡
+   全是纸白底 + 黄字（黄字压纸白只有 1.63:1，其实读不出来）。
+   ⚠️ 块面文字按面选色：黄/蓝/绿块 = 深墨（9.50 / 5.57 / 4.90）；
+      红块 = 纸白（8.07:1）。**不要**给黄/蓝/绿块配纸白字。
+   ⚠️ 卡片本身已是实色，顶部那条五色斜纹必须撤掉，否则两块颜色打架（原来
+      这里还按 nth-child 给条纹单独上过色，一并删掉）。 */
+.home-shell .dashboard-grid--stats .stat-card::before { display: none; }
+.home-shell .dashboard-grid--stats .stat-card:nth-child(1) { background: var(--brand-yellow); color: var(--text-on-block); }
+.home-shell .dashboard-grid--stats .stat-card:nth-child(2) { background: var(--brand-blue); color: var(--text-on-block); }
+.home-shell .dashboard-grid--stats .stat-card:nth-child(3) { background: var(--brand-green); color: var(--text-on-block); }
+.home-shell .dashboard-grid--stats .stat-card:nth-child(4) { background: var(--brand-red); color: var(--text-inverse); }
 
-/* 每张卡的标签也换成对应色的实色小块 + 深墨字（对比度 5.57–9.50，可读） */
+/* 卡内文字继承卡片自己的前景色（否则 .stat-value 的全局深蓝会盖掉红卡上的纸白） */
+.home-shell .dashboard-grid--stats .stat-value,
+.home-shell .dashboard-grid--stats .stat-card .eyebrow,
+.home-shell .dashboard-grid--stats .stat-card .stat-label {
+  color: inherit;
+}
 .home-shell .dashboard-grid--stats .stat-card .eyebrow {
   display: inline-block;
   padding: 2px 8px;
   border-radius: var(--radius-sm);
-  color: var(--text-on-block);
+  background: rgba(43, 26, 16, 0.10);   /* 同色系压深一档即可，不再另配颜色 */
 }
-.home-shell .dashboard-grid--stats .stat-card:nth-child(1) .eyebrow { background: var(--brand-yellow); }
-.home-shell .dashboard-grid--stats .stat-card:nth-child(2) .eyebrow { background: var(--brand-blue); }
-.home-shell .dashboard-grid--stats .stat-card:nth-child(3) .eyebrow { background: var(--brand-green); }
-.home-shell .dashboard-grid--stats .stat-card:nth-child(4) .eyebrow { background: var(--brand-red); color: var(--text-inverse); }
 
 @media (max-width: 920px) {
   .home-shell .dashboard-grid--stats {
@@ -2952,4 +2978,23 @@ h3,
 .stat-value,
 .quality-value {
   font-family: var(--font-mono);
+}
+
+/* ========================================
+   五色平衡（第二轮调整：提高红/蓝占比）
+   ========================================
+   第一轮换皮后统计：--accent（黄）62 处、蓝 16、红 18 —— 黄一家独大，
+   页面上到处是黄描边 + 黄字。按**位置语义**重新分配：
+     交互 / 选中 / 焦点 / 数据（图表、评分、频率）/ 链接 / 信息盒 → 蓝
+     警示 / 页面标题 / 危险                                  → 红
+     主行动（主按钮、警示底）                                → 黄（只留这两个岗位）
+   ⚠️ 黄或蓝当**文字**时对纸白卡片只有 1.63 / 2.77:1，读不出来 ——
+      文字与细描边必须走 -text 档（见文件头硬规则）。
+   调整后：蓝 32 + 蓝文字档 37，黄块面 4 + 琥珀文字档 3 —— 蓝成为主强调，
+   黄退到"主行动"一个岗位。 */
+
+/* "中等/谨慎"类语义用琥珀文字档（块面黄当文字读不出来） */
+.severity-中等,
+.quality-value.confidence-中 {
+  color: var(--accent-text);
 }
