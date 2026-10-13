@@ -16,7 +16,11 @@
 (function () {
   'use strict';
 
-  /** 把一个层设为展开/收起。 */
+  /**
+   * 展开/收起一层。
+   * @param {HTMLElement} layer
+   * @param {boolean} open
+   */
   function setOpen(layer, open) {
     layer.classList.toggle('is-open', open);
     const tab = layer.querySelector('.folder__tab');
@@ -32,7 +36,24 @@
     }
   }
 
-  /** 展开指定层，收起同栈内其它层。 */
+  /**
+   * 点标签：收起状态 → 展开（同栈其它层收起）；已展开 → 收起。
+   * 产品要求「三层都可以是折叠状态」，所以**允许全部合上** ——
+   * 不能写成"永远保持有一层打开"（那样最后一层关不掉）。
+   */
+  function toggle(stack, target) {
+    if (target.classList.contains('is-open')) {
+      setOpen(target, false);
+      return;
+    }
+    stack.querySelectorAll(':scope > .folder').forEach((layer) => {
+      setOpen(layer, layer === target);
+    });
+  }
+
+  /**
+   * 展开指定层，收起同栈内其它层（初始化 / 深链用；不参与"再点一下收起"）。
+   */
   function activate(stack, target) {
     stack.querySelectorAll(':scope > .folder').forEach((layer) => {
       setOpen(layer, layer === target);
@@ -58,7 +79,7 @@
         const tab = layer.querySelector('.folder__tab');
         if (!tab) return;
         count += 1;
-        tab.addEventListener('click', () => activate(stack, layer));
+        tab.addEventListener('click', () => toggle(stack, layer));
         // 只有标签本身可聚焦；左右方向键在同栈的标签间移动（ARIA tabs 的习惯）
         tab.addEventListener('keydown', (event) => {
           if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp' && event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') return;
@@ -89,5 +110,5 @@
     return count;
   }
 
-  window.SportifFolder = { enhance, activate, setOpen };
+  window.SportifFolder = { enhance, activate, toggle, setOpen };
 }());

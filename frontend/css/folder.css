@@ -28,6 +28,79 @@
   margin: 32px 0 40px;
 }
 
+/* ── 最外层：档案袋外皮 ──────────────────────────────────────────
+   结构（见 genes-app.js）：
+     <div class="folder-shell skeu-paper">        ← 牛皮纸外皮（含自己的标签）
+       <p class="folder-shell__tab">档案 · v3</p>
+       <div class="folder-stack">…三层…</div>     ← 三层仍然直接挂在 stack 下（JS 依赖）
+     </div>
+   外皮与层身的区别：外皮是**更深的牛皮纸色 + 实色描边 + 硬投影**，
+   顶部有一块"口袋"内阴影（三层纸是从里面抽出来的），底部有一道前挡片。
+   三层全部收起时，看到的就是"合上的档案袋 + 三个小舌"。 */
+.folder-shell {
+  position: relative;
+  padding: calc(var(--skeu-tab-height) + var(--space-4)) var(--space-5) var(--space-5);
+  border: var(--skeu-line-width) solid var(--skeu-line);
+  border-radius: var(--skeu-radius-paper);
+  background: var(--brand-kraft-warm);
+  box-shadow: var(--skeu-shadow-2);
+}
+
+/* 外皮自己的标签：比层标签更宽、颜色更深（牛皮纸上的深棕） */
+.folder-shell__tab {
+  position: absolute;
+  top: 0;
+  left: 22px;
+  display: inline-flex;
+  align-items: center;
+  height: var(--skeu-tab-height);
+  margin: 0;
+  padding: 0 20px;
+  border: var(--skeu-line-width) solid var(--skeu-line);
+  border-bottom: none;
+  border-radius: var(--skeu-radius-tab);
+  background: var(--brand-brown);
+  color: var(--text-inverse);
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  letter-spacing: 0.08em;
+}
+
+/* 口袋内阴影：三层纸是从这道口子里抽出来的 */
+.folder-shell .folder-stack {
+  position: relative;
+  margin: var(--space-2) 0 var(--space-5);
+  padding-top: var(--space-2);
+  box-shadow: inset 0 6px 0 -3px rgba(43, 26, 16, 0.10);
+}
+
+/* 底部前挡片：让三层"插在口袋里"，而不是浮在外皮上 */
+.folder-shell::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: var(--space-6);
+  border-top: 1px solid rgba(78, 49, 30, 0.35);
+  border-radius: 0 0 var(--skeu-radius-paper) var(--skeu-radius-paper);
+  /* 前挡片比外皮亮一档，做出"里层纸"的层次（用现成的暖白纸色，
+     不用 color-mix —— 少一个兼容性变量，颜色也仍然来自色板） */
+  background: var(--surface-strong);
+  pointer-events: none;
+}
+
+@media (max-width: 640px) {
+  .folder-shell {
+    padding: calc(var(--skeu-tab-height) + var(--space-3)) var(--space-3) var(--space-4);
+  }
+
+  .folder-shell__tab {
+    left: 10px;
+    padding: 0 12px;
+  }
+}
+
 /* ── 一层 ─────────────────────────────────────────────────────── */
 .folder {
   position: relative;

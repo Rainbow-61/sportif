@@ -784,10 +784,13 @@
         </p>
       </div>
 
-      <!-- 三层档案文件夹：概览 / 位点列表 / 训练建议。
-           一次只展开一层由 js/genes-folder.js 接管；该类未加载时三层全部展开（内容不会消失）。
-           标签文字沿用原来的键与兜底文案，测试与 i18n 都不受影响。 -->
-      <div class="folder-stack" id="genes-folders">
+      <!-- 最外层档案袋外皮（牛皮纸 + 自己的标签 + 底部前挡片）。
+           三层纸挂在其内的 .folder-stack 下，仍是 stack 的直接子元素（交互脚本依赖）。
+           一次只展开一层由 js/genes-folder.js 接管，**也允许三层全部合上**；
+           脚本未加载时三层全部展开（内容不会消失）。 -->
+      <div class="folder-shell skeu-paper">
+        <p class="folder-shell__tab">${t('genes_folder_cover_label', '档案 · {version}', { version: escapeHtmlText(report.panel_version || 'v1.0') })}</p>
+        <div class="folder-stack" id="genes-folders">
         ${folderLayer({
           layer: 'overview',
           layerClass: 'folder--overview',
@@ -810,6 +813,7 @@
           bodyId: 'folder-body-advice',
           body: generateTrainingAdviceHTML(report, appState.optimization)
         })}
+        </div>
       </div>
 
       <div class="report-actions">
