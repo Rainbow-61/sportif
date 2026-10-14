@@ -55,6 +55,10 @@
             <h1 class="archive-title" data-i18n="sports_title">运动库</h1>
             <p class="archive-desc" data-i18n="sports_desc">每个运动项目的器材都挂在洞洞板上；已上线的可以直接进入训练计划</p>
 
+            <!-- 编辑便签：贴在**洞洞板外**的右上方（与 genes 页的两个动作便签同一套样式）。
+                 面板由 js/sports-board.js 渲染：展开时向下浮在板面上方，不推动板面。 -->
+            <div class="peg-note-slot" id="sportsEditNoteSlot"></div>
+
             <!-- 洞洞板：孔由 CSS 平铺画出（零 DOM），挂件由 js/sports.js 渲染 -->
             <div class="pegboard skeu-paper">
                 <div class="peg-grid" id="pegboardGrid"></div>

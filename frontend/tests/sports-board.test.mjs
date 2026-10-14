@@ -16,6 +16,7 @@ import { readFileSync } from 'node:fs';
 import { createEnvironment, loadScripts, textOf } from './helpers/dom-stub.mjs';
 
 const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
+const stripComments = (css) => css.replace(/\/\*[\s\S]*?\*\//g, '');
 const SCRIPT_ORDER = [
   'data/sport-repository.js',
   'js/sports-art-print.js',
@@ -137,6 +138,103 @@ test('④ 便签样式与 genes 页共用（.sticky-note 不是各写一套）',
   assert.match(read('js/sports-board.js'), /class="sticky-note"/, '运动库便签要用 .sticky-note');
   // 旧的按位置写的选择器不该再出现（样式的唯一来源）
   assert.doesNotMatch(css, /\.report-actions > button\s*\{/, '旧的 .report-actions > button 规则应已抽走');
+});
+
+test('⑥ 孔位布局：自动排位不重叠、尊重存下来的位置、放不下时自愈', () => {
+  const env = bootBoard();
+  const board = boardOf(env);
+  const sports = spread(env.sandbox.window.SportRepository.getOnBoard());
+  // 列数取真实量级：1440 视口下板宽约 1162px → 39 列（自行车要 22 列，窄了放不下）
+  const COLUMNS = 39;
+
+  // 默认全排：两两不重叠，且都在列范围内
+  const placed = board.layoutPositions(sports, {}, COLUMNS);
+  assert.equal(Object.keys(placed).length, sports.length, '每件都要有位置');
+  const claimed = new Set();
+  for (const sport of sports) {
+    const pos = placed[sport.id];
+    const size = board.sizeOf(sport);
+    assert.ok(pos.col >= 0 && pos.row >= 0, `${sport.id} 坐标不能为负`);
+    assert.ok(pos.col + size.span <= COLUMNS, `${sport.id} 不能超出列数`);
+    for (const cell of board.cellsOf(pos, size)) {
+      assert.ok(!claimed.has(cell), `${sport.id} 与其它挂件重叠在 ${cell}`);
+      claimed.add(cell);
+    }
+  }
+
+  // 存下来的位置要优先保留（放得下就用它）
+  const target = sports[0];
+  const stored = { [target.id]: { col: 7, row: 3 } };
+  const withStored = board.layoutPositions(sports, stored, COLUMNS);
+  assert.equal(json(withStored[target.id]), json({ col: 7, row: 3 }), '存下来的位置应被保留');
+
+  // 存的位置放不下（越界/重叠）时自愈：退回自动排，不能让挂件消失
+  const broken = board.layoutPositions(sports, { [target.id]: { col: 98, row: 0 } }, COLUMNS);
+  assert.ok(broken[target.id], '越界的位置应被丢弃并自动重排，而不是把挂件弄丢');
+  assert.ok(broken[target.id].col + board.sizeOf(target).span <= COLUMNS, '重排后也要在列内');
+
+  // 板子比"最宽的挂件"还窄时：不能抛，其余挂件照常排（最宽那件退回 CSS 默认位，仍会渲染）
+  assert.doesNotThrow(() => board.layoutPositions(sports, {}, 8), '列数过小时不能抛');
+  const narrow = board.layoutPositions(sports, {}, 8);
+  assert.ok(Object.keys(narrow).length >= 1, '窄板上至少还能放下小件');
+  for (const sport of sports) {
+    const pos = narrow[sport.id];
+    if (!pos) continue;
+    assert.ok(pos.col + board.sizeOf(sport).span <= 8, `${sport.id} 在窄板上也不能越界`);
+  }
+});
+
+test('⑦ 吸附：目标点被占时找最近的空位；越界会被夹回板内', () => {
+  const env = bootBoard();
+  const board = boardOf(env);
+  const sports = spread(env.sandbox.window.SportRepository.getOnBoard());
+  const size = { span: 1, rows: 2 };
+  const columns = 10;
+
+  // 空板：目标点直接用
+  assert.equal(json(board.nearestFree({ col: 3, row: 4 }, size, new Set(), columns)),
+    json({ col: 3, row: 4 }), '空板上应贴着目标点落位');
+
+  // 目标点被占：让到最近的可放位置（不会与占位重叠）
+  const occupied = new Set(board.cellsOf({ col: 3, row: 4 }, size));
+  const moved = board.nearestFree({ col: 3, row: 4 }, size, occupied, columns);
+  assert.notEqual(json(moved), json({ col: 3, row: 4 }), '被占了就该让位');
+  for (const cell of board.cellsOf(moved, size)) {
+    assert.ok(!occupied.has(cell), `吸附后不该压在 ${cell} 上`);
+  }
+
+  // 越界（负数 / 超出列数）要夹回板内
+  const clamped = board.nearestFree({ col: -5, row: -5 }, size, new Set(), columns);
+  assert.ok(clamped.col >= 0 && clamped.row >= 0, '负数坐标要夹回 0');
+  const right = board.nearestFree({ col: 999, row: 0 }, size, new Set(), columns);
+  assert.ok(right.col + size.span <= columns, '右侧越界要夹回列内');
+
+  // 真的能找到空位：把一整列占满后仍能落位
+  const full = new Set();
+  for (let row = 0; row < 6; row += 1) board.cellsOf({ col: 5, row }, size).forEach((c) => full.add(c));
+  const away = board.nearestFree({ col: 5, row: 1 }, size, full, columns);
+  for (const cell of board.cellsOf(away, size)) assert.ok(!full.has(cell), '不能落在已占格上');
+
+  // 挂件尺寸：件件都要占至少 1 列 1 行，且行数随图形高度增长
+  const tall = board.sizeOf(sports.find((s) => s.gear[0] === 'bicycle'));
+  const small = board.sizeOf(sports.find((s) => s.gear[0] === 'frisbee'));
+  assert.ok(tall.rows > small.rows, '自行车应比飞盘占更多行');
+  assert.ok(tall.span >= 4, '自行车要跨 4 列');
+});
+
+test('⑧ 便签在洞洞板**外**的右上方（面板浮在板面上方，不推动板面）', () => {
+  const html = read('sports.html');
+  const slotAt = html.indexOf('id="sportsEditNoteSlot"');
+  const boardAt = html.indexOf('<div class="pegboard');
+  assert.ok(slotAt !== -1, 'sports.html 要有便签容器');
+  assert.ok(slotAt < boardAt, '便签容器必须在洞洞板**之前**（板外右上方）');
+
+  const css = stripComments(read('css/pegboard.css'));
+  assert.match(css, /\.peg-note-slot\s*\{[^}]*justify-content:\s*flex-end/s, '便签要右对齐');
+  assert.doesNotMatch(css, /\.peg-note-slot\s*\{[^}]*position:\s*absolute/s,
+    '便签不该再绝对定位在板面里（那是上一版的做法）');
+  assert.match(css, /\.peg-panel\s*\{[^}]*position:\s*absolute/s,
+    '面板要绝对定位（展开时浮在板面上方，不推动板面）');
 });
 
 test('⑤ 装配：交互层在 sports.js 之后加载，且能挂载不抛', () => {

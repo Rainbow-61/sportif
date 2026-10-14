@@ -29,5 +29,9 @@ window.SPORTIF_I18N_PAGE = Object.assign(window.SPORTIF_I18N_PAGE || {}, {
   sports_edit_all: { zh: '全选', en: 'Select all' },
   sports_edit_none: { zh: '清除', en: 'Clear' },
   sports_edit_done: { zh: '完成', en: 'Done' },
+  sports_edit_drag_hint: {
+    zh: '编辑模式下可拖动挂件换位置，会自动吸附到孔位',
+    en: 'In edit mode you can drag items; they snap to the peg holes',
+  },
   sports_edit_empty: { zh: '一件都没选——洞洞板空着', en: 'Nothing selected — the board is empty' },
 });

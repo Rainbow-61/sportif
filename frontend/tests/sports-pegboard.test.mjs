@@ -134,16 +134,27 @@ test('④ 悬停卡片承载名称/说明/状态，且没有常驻标签', () =>
 test('⑤ 板面比内容长（2.5 倍），孔走背景平铺，悬停无 filter', () => {
   const body = stripComments(PEG_CSS);
 
-  const minHeight = /\.pegboard\s*\{[^}]*min-height:\s*(\d+)px/s.exec(body);
-  assert.ok(minHeight, '.pegboard 要有 min-height（板面要比内容长）');
-  assert.ok(Number(minHeight[1]) >= 600, `板面至少 600px 高（原来约 250px，产品要求 2.5 倍），实际 ${minHeight[1]}px`);
+  // 板面高度由"孔位行数"决定（产品要求板比内容长）：默认行数要够多，
+  // 且高度必须是从 --board-rows 算出来的，不能写死一个 px。
+  const boardRule = /\.pegboard\s*\{[^}]*\}/s.exec(body);
+  assert.ok(boardRule, '找不到 .pegboard 规则');
+  assert.match(boardRule[0], /--board-rows:\s*(\d+)/, '板面要有默认行数');
+  const rows = Number(/--board-rows:\s*(\d+)/.exec(boardRule[0])[1]);
+  assert.ok(rows >= 12, `板面默认行数 ${rows} 太少（产品要求"板比内容长"）`);
+  assert.match(boardRule[0], /height:\s*calc\(\s*var\(--board-rows\)\s*\*\s*var\(--peg-pitch\)/s,
+    '板面高度必须由行数 × 孔距算出（内容变高时 JS 只改行数）');
+  assert.doesNotMatch(boardRule[0], /min-height:\s*\d+px/, '别再用写死的 min-height 表达板长');
 
   assert.doesNotMatch(body, /\bblur\(/, '禁止 blur()');
   assert.doesNotMatch(body, /\b(?:saturate|brightness|backdrop-filter)\s*\(/, '禁止滤镜压暗/饱和');
 
   assert.match(body, /\.pegboard\s*\{[^}]*background-image:[^;]*radial-gradient/s,
     '孔要用 background-image 的 radial-gradient 平铺画出');
-  assert.match(body, /background-size:\s*28px 28px/, '孔距要显式声明');
+  // 孔距是**唯一的**排布基准：背景孔阵与挂件吸附都跟着它走，
+  // 窄屏换成 24px 时两边不会脱节（所以这里必须看到 var(--peg-pitch)，不能写死 px）。
+  assert.match(boardRule[0], /--peg-pitch:\s*28px/, '孔距要有显式默认值');
+  assert.match(boardRule[0], /background-size:\s*var\(--peg-pitch\)/,
+    '孔阵的平铺尺寸要跟着 --peg-pitch（否则吸附位置会与看到的孔错位）');
 
   assert.match(body, /box-shadow:\s*var\(--skeu-shadow-2\)/, '卡片/板面要用硬投影 token');
   assert.match(body, /border:\s*var\(--skeu-line-width\) solid var\(--skeu-line\)/, '卡片要用实色描边');
@@ -327,15 +338,18 @@ test('⑦ 尺寸表在图形库里（单一来源），大件跨两列，自行�
   assert.match(art.gear('bicycle'), /class="pt-fill-steel" x="2" y="129" width="236"/,
     '底板要画在自行车图形内（240×140 画布上那条通宽的浅灰蓝横条）');
 
-  // CSS 侧：尺寸机制 + 跨列规则；倍率不该再写死在 CSS 里
+  // CSS 侧：尺寸机制 + **孔位定位**；倍率不该再写死在 CSS 里
   const body = stripComments(PEG_CSS);
   assert.match(body, /--art-size:\s*calc\(var\(--art-base[^)]*\)\s*\*\s*var\(--art-scale/s,
     '尺寸要由 base × scale 算出');
   assert.match(body, /height:\s*auto/, '高度要按 viewBox 比例自适应（印刷插画比例各不相同）');
-  for (const span of [2, 3, 4]) {
-    assert.match(body, new RegExp(`\\.peg-sport\\[data-span="${span}"\\]\\s*\\{[^}]*grid-column:\\s*span ${span}`),
-      `缺少跨 ${span} 列的规则`);
-  }
+  // 洞洞板已从 CSS 栅格改成**孔位绝对定位**（自由摆放 + 吸附的前提）：
+  // 挂件位置由 --peg-col/--peg-row 决定，挂钩对准孔心。
+  assert.match(body, /\.peg-grid\s*\{[^}]*position:\s*absolute/s, '孔位容器要绝对定位铺满板面');
+  assert.match(body, /\.peg-sport\s*\{[^}]*left:\s*calc\(var\(--peg-half\)[^;]*var\(--peg-col/s,
+    '挂件左边要由孔位坐标算出');
+  assert.match(body, /\.peg-sport\s*\{[^}]*translateX\(-50%\)/s, '挂件要水平居中在孔位上');
+  assert.doesNotMatch(body, /grid-template-columns/, '不该再靠 CSS 栅格排布挂件');
   assert.doesNotMatch(body, /\.art--backpack/, '倍率已移到图形库的尺寸表，不该再写死在 CSS');
 
   // 图形里不写文字（缩放后会糊，也不便于换语言）

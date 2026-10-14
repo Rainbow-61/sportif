@@ -108,6 +108,8 @@
     },
     /** 渲染宽度（px，按 56px 基准算），用于跨列判定 */
     width: (key) => BASE_PX * window.SportsArt.widthScale(key),
+    /** 渲染高度（px，按 56px 基准算）= 宽度 × viewBox 比例，用于算占几行孔位 */
+    height: (key) => window.SportsArt.width(key) * heightOverWidth(key),
     /** 跨几列：宽度超过一列（190px）就跨，避免把单列撑破 */
     span: (key) => {
       const width = window.SportsArt.width(key);

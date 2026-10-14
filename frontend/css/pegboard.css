@@ -25,9 +25,17 @@
 
 .pegboard {
   position: relative;
-  /* 板面比内容长 2.5 倍（原来随内容约 250px 高）：留出"还能再挂"的余量，
-     也让洞洞板本身成为页面主体，而不是一圈包住图标的框。 */
-  min-height: 620px;
+  /* 孔距与半格：**孔心**在 (half + k*pitch)。挂件按孔位坐标定位，
+     JS 只写 --peg-col/--peg-row（单位是"第几个孔"），换屏幕尺寸不用重算坐标。 */
+  --peg-pitch: 28px;
+  --peg-half: 14px;
+  --peg-pad-y: 80px;        /* 上下内边距合计（孔阵据此换算板面高度） */
+  --board-rows: 19;         /* 板面高度 = 行数 × 孔距 + 内边距；JS 按内容抬高 */
+  /* 板面高度 = 行数 × 孔距 + 内边距；JS 按内容抬高 */
+  /* ⚠️ width: 100% 不能少：主列是 flex/grid，缺了它板面会缩成 fit-content
+     （实测只剩 681px），孔位列数跟着缩水，挂件全挤在左边。 */
+  width: 100%;
+  height: calc(var(--board-rows) * var(--peg-pitch) + var(--peg-pad-y));
   padding: var(--space-6) var(--space-5) var(--space-7);
   border: var(--skeu-line-width) solid var(--brand-wood-dark);
   border-radius: var(--skeu-radius-paper);
@@ -38,22 +46,25 @@
     radial-gradient(circle at 50% 44%, rgba(43, 26, 16, 0.55) 0 3px, transparent 3.4px),
     radial-gradient(circle at 50% 64%, rgba(255, 253, 247, 0.38) 0 2.1px, transparent 2.5px),
     repeating-linear-gradient(92deg, rgba(78, 49, 30, 0.07) 0 2px, transparent 2px 11px);
-  background-size: 28px 28px, 28px 28px, auto;
+  background-size: var(--peg-pitch) var(--peg-pitch), var(--peg-pitch) var(--peg-pitch), auto;
   box-shadow: var(--skeu-shadow-2), inset 0 1px 0 rgba(255, 253, 247, 0.35);
 }
 
-/* 网格：一件运动一格，窄屏自动折行 */
+/* 孔位容器：铺满板面的 **padding box**（所以孔心 = half + k*pitch，与背景孔阵对齐）。
+   ⚠️ 这里不再是 CSS 栅格：挂件要能自由摆放并吸附到孔位，只能绝对定位。 */
 .peg-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
-  gap: var(--space-7) var(--space-5);
-  align-items: start;
-  padding-top: var(--space-4);
+  position: absolute;
+  inset: 0;
+  display: block;
 }
 
-/* ── 一件挂件（整块就是热区：已上线是 <a>，待上线是可聚焦的 group）── */
+/* ── 一件挂件（整块就是热区：已上线是 <a>，待上线是可聚焦的 group）──
+   位置由 --peg-col/--peg-row（孔位坐标）决定；translateX(-50%) 让**挂钩对准孔心**。 */
 .peg-sport {
-  position: relative;
+  position: absolute;
+  left: calc(var(--peg-half) + var(--peg-col, 0) * var(--peg-pitch));
+  top: calc(var(--peg-half) + var(--peg-row, 0) * var(--peg-pitch));
+  transform: translateX(-50%);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -61,13 +72,23 @@
   color: inherit;
   text-decoration: none;
   border-radius: var(--skeu-radius-paper);
+  /* 吸附回位只动 left/top：7 件挂件、160ms，代价可忽略（不做逐帧动画） */
+  transition:
+    left var(--duration-fast) var(--ease-out),
+    top var(--duration-fast) var(--ease-out);
 }
 
-/* 大件跨列：宽度超过一列（190px）就该跨，否则会把所在列撑破、与邻格挤在一起。
-   跨几列由 JS 按渲染宽度算（SportsArt.span()），目前只有自行车要跨 4 列。 */
-.peg-sport[data-span="2"] { grid-column: span 2; }
-.peg-sport[data-span="3"] { grid-column: span 3; }
-.peg-sport[data-span="4"] { grid-column: span 4; }
+/* 拖动中：跟手（transform 偏移），抬起并盖住别的挂件 */
+.peg-sport.is-dragging {
+  z-index: 9;
+  transition: none;
+  cursor: grabbing;
+}
+
+.peg-sport.is-dragging .peg-rack {
+  filter: none;   /* 明确不使用滤镜（性能纪律），提示层用 transform/shadow 表达 */
+  transform: translateY(-6px) scale(1.03);
+}
 
 .peg-sport:focus-visible {
   outline: 2px solid var(--accent-2-text);
@@ -146,21 +167,24 @@
 }
 
 /* ── 编辑便签与面板（js/sports-board.js）──────────────────────────
-   便签贴在**板面右上方**；点它展开一张纸清单（勾选要上板的运动）。
-   便签本身的样式复用 styles.css 的 .sticky-note（与 genes 页那两个同一套）。 */
+   便签贴在**洞洞板外**的右上方（与 genes 页那两个动作便签同一位置关系）；
+   点它展开一张纸清单（勾选要上板的运动、并提示可以拖动挂件）。
+   便签样式复用 styles.css 的 .sticky-note。 */
 .peg-note-slot {
-  position: absolute;
-  top: var(--space-4);
-  right: var(--space-5);
-  z-index: 6;
+  position: relative;
   display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: var(--space-3);
+  justify-content: flex-end;
+  margin: 0 0 var(--space-4);
+  /* 让便签与板面有一点视觉联系（与 genes 页把便签贴在档案袋上沿一致） */
+  padding-right: var(--space-3);
 }
 
-/* 纸清单：与便签同一套"纸 + 硬投影 + 实色描边" */
+/* 纸清单：向下浮在板面上方（绝对定位，展开时不推动板面、不造成跳动） */
 .peg-panel {
+  position: absolute;
+  top: calc(100% + var(--space-3));
+  right: var(--space-3);
+  z-index: 7;
   width: 220px;
   padding: var(--space-4);
   border: var(--skeu-line-width) solid var(--skeu-line);
@@ -245,11 +269,13 @@
   outline-offset: 2px;
 }
 
-/* 空板提示（一件都没勾） */
+/* 空板提示（一件都没勾）：在板面居中 */
 .peg-empty {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
   margin: 0;
-  padding: var(--space-7) 0;
-  text-align: center;
   font-family: var(--font-mono);
   font-size: var(--text-sm);
   color: var(--text);
@@ -345,17 +371,13 @@
 
 @media (max-width: 640px) {
   .pegboard {
-    min-height: 480px;
+    /* 窄屏孔距小一档：坐标是"第几个孔"，所以只改这两个变量、JS 不用重算 */
+    --peg-pitch: 24px;
+    --peg-half: 12px;
+    --peg-pad-y: 64px;
     padding: var(--space-5) var(--space-3) var(--space-6);
-    background-size: 24px 24px, 24px 24px, auto;
   }
 
-  .peg-grid {
-    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
-    gap: var(--space-6) var(--space-3);
-  }
-
-  /* 窄屏把基础尺寸降一档（每件器材的 --art-scale 倍率照常生效） */
   .art {
     --art-base: 46px;
   }
@@ -367,6 +389,15 @@
 
   .peg-tip {
     max-width: 190px;
+  }
+
+  .peg-note-slot {
+    padding-right: 0;
+  }
+
+  .peg-panel {
+    width: 190px;
+    right: 0;
   }
 }
 
