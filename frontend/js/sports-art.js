@@ -88,6 +88,68 @@
       '<path class="art__body" d="M51 23l4 7-3 1.6-4-7z"/>' +
       // 左上高光
       '<path class="art__gleam" d="M19 15v34"/>',
+
+    /** 雪板：按产品方参考图（粉/青底 + 白色固定器）。
+     *  整块板斜着挂（rotate 组），比竖着画更占满方形、也更像挂在墙上。 */
+    snowboard:
+      '<g transform="rotate(-20 32 32)">' +
+      '<rect class="art__body" x="26" y="4" width="12" height="56" rx="6"/>' +
+      '<rect class="art__accent" x="26" y="16" width="12" height="6"/>' +
+      '<rect class="art__accent" x="26" y="42" width="12" height="6"/>' +
+      // 白色固定器（两只）+ 绑带扣
+      '<rect class="art__mark" x="23" y="21" width="18" height="6" rx="3"/>' +
+      '<rect class="art__mark" x="23" y="37" width="18" height="6" rx="3"/>' +
+      '<rect class="art__metal" x="26" y="22.5" width="12" height="3" rx="1.5"/>' +
+      '<rect class="art__metal" x="26" y="38.5" width="12" height="3" rx="1.5"/>' +
+      '<path class="art__gleam" d="M29 8v48"/>' +
+      '</g>',
+
+    /** 公路车：侧视图。车轮（胎圈 + 简化轮辐）+ 车架（描边）+ 车座 + 弯把 + 牙盘。
+     *  ⚠️ 车架用 `art__stroke`（描边类）而不是填充：几根管子用填充画要拼一堆平行四边形，
+     *     描边一根 path 就够，缩放时也不会变形。 */
+    bicycle:
+      '<circle class="art__tire" cx="16" cy="43" r="13"/>' +
+      '<circle class="art__tire" cx="48" cy="43" r="13"/>' +
+      // 轮辐（每只轮子 4 根，再多在这个尺寸下会糊）
+      '<path class="art__line" d="M16 30v26M3 43h26M48 30v26M35 43h26" fill="none"/>' +
+      // 车架：后轴—五通—座管—上管—头管—前叉
+      '<path class="art__stroke" d="M16 43h15M31 43l-4-21M27 22l17 3M31 43l13-18M16 43l11-21M44 25l4 18"/>' +
+      // 车座 / 弯把 / 牙盘 / 曲柄
+      '<rect class="art__body" x="20" y="17" width="14" height="5" rx="2.5"/>' +
+      '<path class="art__stroke" d="M44 25h5a4 4 0 0 1 4 4v2"/>' +
+      '<circle class="art__metal" cx="31" cy="43" r="5"/>' +
+      '<path class="art__line" d="M31 43l6 5" fill="none"/>' +
+      '<path class="art__gleam" d="M12 36a13 13 0 0 1 5-6"/>',
+
+    /** 网球拍 + 球：拍面线床 + 拍喉 + 握把，配一只带球缝的球。
+     *  参考图（白框红弦）→ 按我们的语言：拍框用 --art-body、球用 --art-accent。 */
+    tennis:
+      '<g transform="rotate(26 32 32)">' +
+      '<ellipse class="art__stroke" cx="32" cy="18" rx="11" ry="14"/>' +
+      // 线床
+      '<path class="art__line" d="M26 5v26M32 4v28M38 5v26M22 12h20M21 18h22M22 24h20" fill="none"/>' +
+      // 拍喉 + 握把 + 底盖
+      '<path class="art__stroke" d="M28 32l-1 7h10l-1-7"/>' +
+      '<rect class="art__body" x="26" y="39" width="12" height="17" rx="4"/>' +
+      '<rect class="art__mark" x="29" y="51" width="6" height="2.4" rx="1.2"/>' +
+      '</g>' +
+      // 球 + 两道球缝
+      '<circle class="art__accent" cx="14" cy="52" r="7"/>' +
+      '<path class="art__line" d="M7.5 49.5a9 9 0 0 0 6.5 6.5M20.5 49.5a9 9 0 0 1-6.5 6.5" fill="none"/>',
+
+    /** 羽毛球拍 + 羽毛球：拍面比网球拍更窄长、拍杆细；球是软木底 + 锥形羽裙。 */
+    badminton:
+      '<g transform="rotate(22 32 32)">' +
+      '<ellipse class="art__stroke" cx="32" cy="15" rx="9.5" ry="12.5"/>' +
+      '<path class="art__line" d="M27 5v20M32 3.5v23M37 5v20M24 11h16M23 17h18M25 23h14" fill="none"/>' +
+      // 细拍杆 + 握把
+      '<path class="art__stroke" d="M32 28v9"/>' +
+      '<rect class="art__body" x="28" y="36" width="9" height="16" rx="3.5"/>' +
+      '</g>' +
+      // 羽毛球：软木底 + 羽裙 + 羽片分隔
+      '<circle class="art__accent" cx="13" cy="52" r="4.2"/>' +
+      '<path class="art__mark" d="M9 50l-4-9h16l-4 9z"/>' +
+      '<path class="art__line" d="M10.5 49l-2.6-7M13 49v-8M15.5 49l2.6-7" fill="none"/>',
   };
 
   window.SportsArt = {

@@ -134,6 +134,23 @@
   opacity: 0.45;
 }
 
+/* 用**描边**画的部件（自行车车架、拍框、拍杆）：
+   几根管子用填充画要拼一堆平行四边形，描边一根 path 就够，缩放也不变形。 */
+.art .art__stroke {
+  fill: none;
+  stroke: var(--art-body, var(--accent-2));
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* 车轮的胎圈：一圈实色描边 */
+.art .art__tire {
+  fill: none;
+  stroke: var(--art-accent, var(--danger));
+  stroke-width: 3.6;
+}
+
 /* 挂钩比器材小一档，挂在器材上方 */
 .art--hook {
   width: 34px;
@@ -150,6 +167,14 @@
   --art-body: var(--brand-brown);
   --art-accent: var(--danger);
 }
+/* 雪板（粉/青底 + 白固定器）→ 蓝板身 + 红图案带 */
+.peg-sport[data-sport="skiing"] { --art-body: var(--accent-2); --art-accent: var(--danger); }
+/* 公路车 → 蓝车架 + 红胎圈 */
+.peg-sport[data-sport="cycling"] { --art-body: var(--accent-2); --art-accent: var(--danger); }
+/* 网球（白框红弦）→ 蓝拍框 + 偏网球的黄绿"球色"（用 --success 档） */
+.peg-sport[data-sport="tennis"] { --art-body: var(--accent-2); --art-accent: var(--success); }
+/* 羽毛球 → 红拍框 + 蓝软木底 */
+.peg-sport[data-sport="badminton"] { --art-body: var(--danger); --art-accent: var(--accent-2); }
 
 /* ── 悬停小卡片（名称 / 说明 / 状态）──────────────────────────────
    替代原来挂在下面的常驻标签。鼠标悬停与键盘聚焦都会出现；
@@ -215,10 +240,9 @@
   color: var(--danger-text);
 }
 
-/* 待上线整体压低一点，暗示"还没上架" */
-.peg-sport[data-status="reserved"] .art {
-  opacity: 0.82;
-}
+/* ⚠️ 不要给器材做"待上线就压暗"这类整体降透明度的处理：
+   产品要求所有挂件都是 100% 不透明（曾经写过一条 82% 的规则，
+   飞盘/登山包看着像蒙了层灰）。状态差异靠悬停卡片里的文案表达。 */
 
 @media (max-width: 640px) {
   .pegboard {

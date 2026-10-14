@@ -71,6 +71,15 @@ test('② 图形不含"玻璃感"与外部依赖', () => {
   assert.doesNotMatch(all, /<image|xlink:href|https?:\/\//, '图形必须是自绘的，不许外链或位图');
   assert.doesNotMatch(all, /#[0-9a-fA-F]{3,6}/, '图形里不许写死颜色（颜色由 CSS 类给）');
   assert.match(all, /class="art__/, '形状要用 art__* 类上色');
+
+  // ⚠️ 图形里用到的每个 art__* 类都必须在 CSS 里有定义：
+  //    SVG 的默认填充是**黑色**，类名写错或漏定义会直接渲染成一块黑，
+  //    而且很容易被当成"设计就是这样"从而漏过去。
+  const artSource = read('js/sports-art.js');
+  const used = new Set([...artSource.matchAll(/class="(art__[\w-]+)"/g)].map((m) => m[1]));
+  const defined = new Set([...stripComments(PEG_CSS).matchAll(/\.(art__[\w-]+)/g)].map((m) => m[1]));
+  const missing = [...used].filter((c) => !defined.has(c));
+  assert.deepEqual(missing, [], `这些类没有样式定义，会渲染成黑块：${missing.join(', ')}`);
 });
 
 test('③ 门控：已上线是真链接；待上线不是链接（但键盘仍能看到说明卡片）', () => {
@@ -135,6 +144,21 @@ test('⑤ 板面比内容长（2.5 倍），孔走背景平铺，悬停无 filte
 
   assert.match(body, /box-shadow:\s*var\(--skeu-shadow-2\)/, '卡片/板面要用硬投影 token');
   assert.match(body, /border:\s*var\(--skeu-line-width\) solid var\(--skeu-line\)/, '卡片要用实色描边');
+
+  // 产品要求：**所有挂件都是 100% 不透明**。
+  // 曾经为了表达"待上线"，给 .art 写过一条 opacity: .82 —— 飞盘/登山包看着像蒙了层灰。
+  // 状态差异交给悬停卡片里的文案，不要靠整体透明度。
+  // ⚠️ 只看"最后一个复合选择器是不是器材外壳本身"：`.art .art__mark` 是给**内部部件**
+  //    上色（白标/高光有自己的透明度），不算"把整件器材调透明"。
+  const targetsArtShell = (selector) => selector
+    .split(',')
+    .some((part) => /(^|[.\[])(art|art--[\w-]+)(?![\w-])/.test(part.trim().split(/\s+/).pop() || ''));
+
+  for (const rule of body.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+    if (!targetsArtShell(rule[1])) continue;
+    assert.doesNotMatch(rule[2], /(?:^|;)\s*opacity\s*:/,
+      `不许给器材整体降透明度（产品要求 100%）：${rule[1].trim()}`);
+  }
 
   // 悬停/焦点规则里不许出现 filter（body-map 的教训：滤镜会让复杂 SVG 逐帧重栅格化）
   for (const rule of body.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
