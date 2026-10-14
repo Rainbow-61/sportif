@@ -32,8 +32,12 @@
   const STORAGE_KEY = 'sportif-peg-board';
   const PITCH = 28;          // 与 css/pegboard.css 的 --peg-pitch 默认值一致
   const BASE_PX = 56;        // 与 --art-base 默认值一致
-  const HOOK_ALLOWANCE = 22; // 挂钩在挂件顶部占的高度（34px 里扣掉 -12px 重叠）
+  /* 挂钩在挂件顶部占的高度：挂钩 34px − margin-bottom(-12px) + 与图形的 8px 间距。
+     ⚠️ 漏掉那 8px 间距会**少留一行**，最下面那件就可能贴到板面下边框。
+     不吃挂钩的器材（自行车，靠底板站着）不加这段。 */
+  const HOOK_ALLOWANCE = 30;
   const ROW_GAP = 2;         // 行与行之间空几个孔
+  const EDGE_ROWS = 2;       // 内容块上下各留几行（板面高度的下限与居中都用它）
   const MIN_ROWS = 10;       // 板面高度下限（行）：少量挂件时也别变成一条
   const DEFAULT_COLUMNS = 20;// 量不到板宽时（首帧/测试桩）用的列数
 
@@ -122,9 +126,10 @@
     const key = (sport && sport.gear ? sport.gear[0] : '') || '';
     const width = art && typeof art.width === 'function' ? art.width(key) : BASE_PX;
     const height = art && typeof art.height === 'function' ? art.height(key) : BASE_PX;
+    const freestanding = Boolean(art && typeof art.isFreestanding === 'function' && art.isFreestanding(key));
     return {
       span: Math.max(1, Math.ceil(width / PITCH)),
-      rows: Math.max(1, Math.ceil((height + HOOK_ALLOWANCE) / PITCH)),
+      rows: Math.max(1, Math.ceil((height + (freestanding ? 0 : HOOK_ALLOWANCE)) / PITCH)),
     };
   }
 
@@ -169,8 +174,8 @@
     const rowHeights = rows.map((row) => Math.max(...row.items.map((s) => sizes[s.id].rows)));
     const contentRows = rowHeights.reduce((sum, h) => sum + h, 0)
       + Math.max(0, rows.length - 1) * ROW_GAP;
-    const boardRows = Math.max(contentRows + 2, MIN_ROWS);
-    const startRow = Math.max(1, Math.floor((boardRows - contentRows) / 2));
+    const boardRows = Math.max(contentRows + 2 * EDGE_ROWS, MIN_ROWS);
+    const startRow = Math.max(EDGE_ROWS, Math.floor((boardRows - contentRows) / 2));
 
     const placed = {};
     let rowCursor = startRow;
