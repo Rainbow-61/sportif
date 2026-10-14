@@ -296,8 +296,8 @@ test('⑦ 尺寸表在图形库里（单一来源），大件跨两列，自行�
   // 产品口径：按"看起来大几倍"（= 面积倍数）提需求 → 线性 = √面积
   const bag = art.scale('backpack');
   assert.equal(bag, 2, '登山包是参照物：面积 4 倍于跑鞋 → 线性 2');
-  assert.ok(Math.abs(art.scale('bicycle') / bag - Math.sqrt(7 * 2.5)) < 1e-6,
-    '自行车：面积先按**包**的 7 倍，之后产品又要求"改到现在的 2.5 倍" → 7 × 2.5');
+  assert.ok(Math.abs(art.scale('bicycle') / bag - Math.sqrt(7 * 2.5) * 0.8) < 1e-6,
+    '自行车：面积先按**包**的 7 倍、再"2.5 倍"，最后产品要求缩到 **80%**（线性 ×0.8）');
   assert.ok(Math.abs(art.scale('snowboard') / bag - Math.sqrt(2.7)) < 1e-6,
     '雪板：面积应是**包**的 2.7 倍（线性 = √2.7 × 包）');
   assert.equal(art.scale('tennis'), bag, '网球拍应与包差不多大');
@@ -321,11 +321,12 @@ test('⑦ 尺寸表在图形库里（单一来源），大件跨两列，自行�
       `${key} 实际面积与目标面积差太多（${actual.toFixed(0)} vs ${target.toFixed(0)}）`);
   }
 
-  // 倍率由 JS 写成行内 --art-scale（CSS 只负责算边长），大件跨列
+  // 倍率由 JS 写成行内 --art-scale（CSS 只负责算边长）；
+  // 占几列几行由交互层按孔距算，不再往 HTML 上输出跨列标记
   const bike = cardHTML(repo.getById('cycling'));
   assert.match(bike, /style="--art-scale: [\d.]+"/, '倍率要由 JS 写成行内变量');
-  assert.match(bike, /data-span="4"/, '自行车 613px 宽，要跨 4 列（不然会把单列撑破）');
-  assert.doesNotMatch(cardHTML(repo.getById('running')), /data-span/, '跑鞋这种小件不跨列');
+  assert.doesNotMatch(bike, /data-span/, '跨列标记已废弃（布局按孔数算）');
+  assert.doesNotMatch(cardHTML(repo.getById('running')), /data-span/);
 
   // 板面顺序：自行车排最后（产品要求放在洞洞板下部；渲染顺序 = 数据数组顺序）
   const gearOrder = repo.getOnBoard().map((s) => s.gear[0]);

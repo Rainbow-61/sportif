@@ -51,7 +51,7 @@
 }
 
 /* 孔位容器：铺满板面的 **padding box**（所以孔心 = half + k*pitch，与背景孔阵对齐）。
-   ⚠️ 这里不再是 CSS 栅格：挂件要能自由摆放并吸附到孔位，只能绝对定位。 */
+   ⚠️ 这里不再是 CSS 栅格：挂件由 JS 按**孔位**均匀排布，只能绝对定位。 */
 .peg-grid {
   position: absolute;
   inset: 0;
@@ -59,7 +59,8 @@
 }
 
 /* ── 一件挂件（整块就是热区：已上线是 <a>，待上线是可聚焦的 group）──
-   位置由 --peg-col/--peg-row（孔位坐标）决定；translateX(-50%) 让**挂钩对准孔心**。 */
+   位置由 --peg-col/--peg-row（孔位坐标）决定；translateX(-50%) 让**挂钩对准孔心**。
+   ℹ️ 位置全部由 JS 自动排布（产品已取消拖拽），所以这里只读不写。 */
 .peg-sport {
   position: absolute;
   left: calc(var(--peg-half) + var(--peg-col, 0) * var(--peg-pitch));
@@ -72,22 +73,10 @@
   color: inherit;
   text-decoration: none;
   border-radius: var(--skeu-radius-paper);
-  /* 吸附回位只动 left/top：7 件挂件、160ms，代价可忽略（不做逐帧动画） */
+  /* 视口变化重排时位置会变：160ms 过渡让跳变看得懂（只动 left/top，7 件，代价可忽略） */
   transition:
     left var(--duration-fast) var(--ease-out),
     top var(--duration-fast) var(--ease-out);
-}
-
-/* 拖动中：跟手（transform 偏移），抬起并盖住别的挂件 */
-.peg-sport.is-dragging {
-  z-index: 9;
-  transition: none;
-  cursor: grabbing;
-}
-
-.peg-sport.is-dragging .peg-rack {
-  filter: none;   /* 明确不使用滤镜（性能纪律），提示层用 transform/shadow 表达 */
-  transform: translateY(-6px) scale(1.03);
 }
 
 .peg-sport:focus-visible {
@@ -281,14 +270,8 @@
   color: var(--text);
 }
 
-/* 编辑模式：挂件可抓取（拖拽在下一步接入），并压掉悬停卡片的漂浮感 */
-.pegboard.is-editing .peg-sport {
-  cursor: grab;
-}
-
-.pegboard.is-editing .peg-sport:hover .peg-rack {
-  transform: none;
-}
+/* 编辑模式只表示"勾选面板打开了"：挂件本身不可拖（产品已取消拖拽吸附），
+   所以不再有 grab 光标，也不再压掉悬停卡片的漂浮感。 */
 
 @media (max-width: 640px) {
   .peg-note-slot {

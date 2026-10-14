@@ -2,8 +2,8 @@
  * 器材图形的公开 API（洞洞板用）。
  * ----------------------------------------------------------------------------
  * 画法全部在 js/sports-art-print.js（复古印刷插画风）；本文件负责：
- *   · 对外 API（gear / gearKeys / defs / scale / widthScale / span / isFreestanding）
- *   · **尺寸口径**与跨列数
+ *   · 对外 API（gear / gearKeys / defs / scale / widthScale / width / height / isFreestanding）
+ *   · **尺寸口径**（面积倍数 → 宽度倍率）
  *   · 挂钩（唯一还是"简笔画 + 深描边"的元件，见下方说明）
  *
  * 尺寸口径（产品按"看起来大几倍"= **面积倍数**提需求，所以这里分两层）：
@@ -13,10 +13,10 @@
  *   所以 widthScale() 会按 viewBox 比例折算：
  *       目标面积 A = (56 × 线性倍率)²；渲染宽 W 满足 W² × (h/w) = A
  *       ⇒ W = 56 × 线性倍率 / √(h/w)  ⇒ widthScale = 线性倍率 / √(h/w)
- *   span() 再按渲染宽度决定跨几列（只有自行车够大）。
+ *   占几列几行由交互层用 width/height 按孔距换算（见 js/sports-board.js 的 sizeOf）。
  *
  * 面积留档：跑鞋/飞盘 1 倍 ｜ 登山包 4 倍 ｜ 网球/羽毛球 4 倍 ｜
- *          雪板 2.7×4 ｜ 自行车 7×4×2.5（产品三次调整后的结果）
+ *          雪板 2.7×4 ｜ 自行车 7×4×2.5×0.8（产品四次调整后的结果）
  */
 (function () {
   'use strict';
@@ -37,7 +37,8 @@
   /**
    * 尺寸表：**线性倍率**（= √面积倍数），相对 56px 基准。
    * 产品口径留档：跑鞋 1 ｜ 登山包 2（面积 4 倍）｜ 网球/羽毛球 2 ｜
-   *              雪板 2√2.7 ≈ 3.286 ｜ 自行车 2√7×√2.5 ≈ 8.366（面积 17.5 倍于跑鞋）
+   *              雪板 2√2.7 ≈ 3.286 ｜ 自行车 2√7×√2.5×0.8 ≈ 6.693
+   *              （自行车先是"包的 7 倍"，再"2.5 倍"，最后产品要求缩到 **80%**）
    */
   const SIZES = {
     shoe: 1,
@@ -46,7 +47,7 @@
     tennis: 2,
     badminton: 2,
     snowboard: 2 * Math.sqrt(2.7),
-    bicycle: 2 * Math.sqrt(7) * Math.sqrt(2.5),
+    bicycle: 2 * Math.sqrt(7) * Math.sqrt(2.5) * 0.8,
   };
 
   /** 不挂挂钩的器材：靠底板站着（目前只有自行车）。 */
@@ -106,18 +107,10 @@
       const factor = ratio > 0 ? Math.sqrt(ratio) : 1;
       return (SIZES[key] || 1) / factor;
     },
-    /** 渲染宽度（px，按 56px 基准算），用于跨列判定 */
+    /** 渲染宽度（px，按 56px 基准算）；占几列由交互层按孔距换算 */
     width: (key) => BASE_PX * window.SportsArt.widthScale(key),
     /** 渲染高度（px，按 56px 基准算）= 宽度 × viewBox 比例，用于算占几行孔位 */
     height: (key) => window.SportsArt.width(key) * heightOverWidth(key),
-    /** 跨几列：宽度超过一列（190px）就跨，避免把单列撑破 */
-    span: (key) => {
-      const width = window.SportsArt.width(key);
-      if (width > 380) return 4;
-      if (width > 250) return 3;
-      if (width > 180) return 2;
-      return 1;
-    },
     /** 是否靠底板站着、不挂挂钩 */
     isFreestanding: (key) => FREESTANDING.has(key),
   };
