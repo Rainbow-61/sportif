@@ -107,10 +107,14 @@
 
   #statusCards .stat-card:nth-child(1)::after { transform: translateX(-50%) rotate(-2.4deg); }
 
+  /* 第 3 张：贴在**左边缘**的竖胶带。
+     ⚠️ 这里必须自己写 left 与 translateY，不能沿用上面那条的 `left: 50%`：
+     旋转是绕自身中心做的，少了水平补偿胶带会整体偏到纸片中间、压住数字（曾如此）。 */
   #statusCards .stat-card:nth-child(3)::after {
     top: 50%;
+    left: -10px;
     width: 52px;
-    transform: translateY(-50%) rotate(-88deg);
+    transform: translateY(-50%) rotate(-86deg);
   }
 
   #statusCards .stat-card:nth-child(2)::after {
