@@ -1,0 +1,295 @@
+/**
+ * 纸片堆叠组件（拼贴档案风）——**独立文件**，不覆盖 styles.css 的任何既有规则。
+ * ----------------------------------------------------------------------------
+ * 用途：把"标准矩形卡片网格"改造成"纸片互相遮挡、错位、溢出"的档案拼贴。
+ * 只提供**基础组件类**，由页面按需挂载；不改变 DOM 层级，不改任何文案与 data-i18n。
+ *
+ * 组件清单（用法见文件末的示例注释）：
+ *   .paper-stack                     纸片容器（提供堆叠上下文与默认倾角变量）
+ *   .paper                           纸片本体（米白 / 圆角 2px / 柔和纸张投影）
+ *     --plain / --kraft / --note / --label    纸色变体（全部取现有色板）
+ *     --tilt-l / --tilt-r / --tilt-flat       倾角预设（1~3 度，克制）
+ *     --over / --z1 / --z2 / --z3             遮挡：负外边距 + 层级
+ *     --curl                                  卷角（伪元素，不额外加节点）
+ *     --bleed-r / --bleed-l                   溢出父容器
+ *     --lift                                  悬停轻抬（120ms，只动 transform/阴影）
+ *   .tape / .tape--left / .tape--corner       纸胶带（3 种贴法）
+ *   .clip                                      长尾夹
+ *   .pin                                       图钉
+ *   .tag-paper                                 贴在边缘的标签纸
+ *   .art-shadow                                让挂在板上的图形**有厚度**（见下方"为什么不用 filter"）
+ *
+ * ⚠️ 与全站"硬投影"纪律的关系（有意为之的例外）：
+ *   styles.css / css/pegboard.css 的拟物件一律用**0 模糊的硬投影**（--skeu-shadow-*）。
+ *   纸片不一样：真实纸张的投影是**柔和渐隐**的，所以本文件用带模糊的分层投影
+ *   （--paper-shadow-*，仍然是左上光源 → 偏移一律右下、无负值）。两者并存，
+ *   互不覆盖：拟物五金件继续硬投影，纸片用柔投影。
+ *
+ * ⚠️ 为什么 .art-shadow 用椭圆径向渐变而**不是** `filter: drop-shadow()`：
+ *   1) physique.html 的性能红线（复杂 SVG 上的 filter/transition 会导致反复重新栅格化）；
+ *   2) `body-map-render.test.mjs` / `sports-pegboard.test.mjs` 都断言图形容器不得出现 filter；
+ *   3) 径向渐变的椭圆"接触阴影"在观感上同样能把图形从背景上托起来，成本近乎为零。
+ */
+
+/* ── 纸片容器 ─────────────────────────────────────────────────── */
+.paper-stack {
+  position: relative;
+  /* 供子纸片继承/覆盖：旋转角、层级、纸色 */
+  --paper-rot: 0deg;
+  --paper-radius: 2px;
+  /* 左上光源 → 投影一律偏右下；三层叠加模仿"纸张离桌面不同高度" */
+  --paper-shadow-1:
+    0 1px 2px rgba(36, 26, 20, 0.14),
+    0 4px 9px rgba(36, 26, 20, 0.10);
+  --paper-shadow-2:
+    0 2px 3px rgba(36, 26, 20, 0.14),
+    0 9px 18px rgba(36, 26, 20, 0.13);
+  --paper-shadow-3:
+    0 3px 5px rgba(36, 26, 20, 0.15),
+    0 16px 28px rgba(36, 26, 20, 0.16);
+}
+
+/* 允许子纸片溢出（默认就是 visible，这里显式声明并给出横向滚动的兜底） */
+.paper-stack--bleed {
+  overflow: visible;
+}
+
+/* 自动错落：容器内的纸片按奇偶给相反倾角（可选，避免每张都横平竖直） */
+.paper-stack--auto-tilt > *:nth-child(odd) { --paper-rot: -1.2deg; }
+.paper-stack--auto-tilt > *:nth-child(even) { --paper-rot: 0.9deg; }
+.paper-stack--auto-tilt > *:nth-child(3n) { --paper-rot: -0.5deg; }
+
+/* ── 纸片本体 ─────────────────────────────────────────────────── */
+.paper {
+  position: relative;
+  padding: var(--space-4) var(--space-5);
+  border: var(--skeu-line-width) solid var(--skeu-line);
+  border-radius: var(--paper-radius);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--paper-shadow-1);
+  /* 倾角走变量，悬停时只改 translate，不会把旋转"吃掉" */
+  transform: rotate(var(--paper-rot));
+  transform-origin: 50% 40%;
+}
+
+/* 纸色变体：全部是现有色板里的值 */
+.paper--plain { background: var(--surface); }
+.paper--kraft { background: var(--surface-warm); }
+.paper--note { background: var(--accent-dim); }
+.paper--label { background: var(--surface-strong); }
+.paper--tinted { background: var(--surface-input); }
+
+/* 纸的"厚度"：下沿一道极淡的实色内阴影 + 上沿高光，像一叠纸的侧边 */
+.paper::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 253, 247, 0.75),
+    inset 0 -1px 0 rgba(78, 49, 30, 0.10);
+}
+
+/* 倾角预设（克制：1~3 度） */
+.paper--tilt-l { --paper-rot: -2.2deg; }
+.paper--tilt-r { --paper-rot: 1.6deg; }
+.paper--tilt-flat { --paper-rot: 0deg; transform: none; }
+
+/* 卷角：右上角卷起一小块（伪元素，无需额外节点） */
+.paper--curl::after {
+  content: "";
+  position: absolute;
+  top: -1px;
+  right: -1px;
+  width: 22px;
+  height: 22px;
+  border-bottom-left-radius: 6px;
+  background: linear-gradient(225deg, var(--surface-strong) 0 46%, var(--bg) 47% 100%);
+  box-shadow: -1px 1px 2px rgba(36, 26, 20, 0.18);
+  pointer-events: none;
+}
+
+/* ── 遮挡：负外边距 + 层级（成对使用）─────────────────────────────
+   ⚠️ 重叠量按用途调：大卡片 -32px 是"压住一角"，小纸片（导航条）要调到
+   --paper-over: 6px 左右，否则会被完全盖住。 */
+.paper--over { margin-top: calc(var(--paper-over, var(--space-6)) * -1); }
+.paper--over-l { margin-left: calc(var(--space-5) * -1); }
+.paper--over-r { margin-right: calc(var(--space-5) * -1); }
+.paper--z1 { z-index: 1; }
+.paper--z2 { z-index: 2; }
+.paper--z3 { z-index: 3; }
+.paper--z4 { z-index: 4; }
+
+/* 溢出父容器：允许纸片"伸出去"一点，制造拼贴感 */
+.paper--bleed-r { margin-right: calc(var(--space-6) * -1); }
+.paper--bleed-l { margin-left: calc(var(--space-6) * -1); }
+
+/* ── 悬停轻抬（动画轻缓：120ms，只动 transform 与阴影）────────────── */
+.paper--lift {
+  transition:
+    transform var(--duration-fast) var(--ease-out),
+    box-shadow var(--duration-fast) var(--ease-out);
+}
+
+.paper--lift:hover,
+.paper--lift:focus-within {
+  transform: rotate(var(--paper-rot)) translateY(-2px);
+  box-shadow: var(--paper-shadow-2);
+}
+
+/* ── 固定件：胶带 ─────────────────────────────────────────────── */
+.tape {
+  position: absolute;
+  top: -11px;
+  left: 50%;
+  width: var(--tape-w, 64px);
+  height: 20px;
+  transform: translateX(-50%) rotate(-2.4deg);
+  /* 与 --print-yellow (#f5b82e) 同值的半透明：不用 color-mix，避免兼容门槛 */
+  background: rgba(245, 184, 46, 0.55);
+  border-left: 1px dashed rgba(74, 42, 30, 0.28);
+  border-right: 1px dashed rgba(74, 42, 30, 0.28);
+  box-shadow: 0 1px 2px rgba(36, 26, 20, 0.10);
+  pointer-events: none;
+  z-index: 4;
+}
+
+/* 贴在左侧边缘 */
+.tape--left {
+  top: 50%;
+  left: -14px;
+  transform: translateY(-50%) rotate(-88deg);
+}
+
+/* 斜贴一角 */
+.tape--corner {
+  top: -9px;
+  left: -10px;
+  transform: rotate(-38deg);
+}
+
+/* ── 固定件：长尾夹 ───────────────────────────────────────────── */
+.clip {
+  position: absolute;
+  top: -14px;
+  left: 50%;
+  width: 26px;
+  height: 26px;
+  transform: translateX(-50%);
+  background: var(--metal);
+  border: var(--skeu-line-width) solid var(--skeu-line);
+  border-radius: 3px 3px 1px 1px;
+  box-shadow: var(--skeu-shadow-1);   /* 五金件仍用硬投影，与拟物件保持一致 */
+  pointer-events: none;
+  z-index: 4;
+}
+
+/* 夹子的两条"尾柄" */
+.clip::before,
+.clip::after {
+  content: "";
+  position: absolute;
+  bottom: -8px;
+  width: 9px;
+  height: 9px;
+  border: var(--skeu-line-width) solid var(--skeu-line);
+  border-top: 0;
+  background: var(--metal);
+}
+
+.clip::before { left: -1px; border-right: 0; border-radius: 0 0 0 3px; }
+.clip::after { right: -1px; border-left: 0; border-radius: 0 0 3px 0; }
+
+/* ── 固定件：图钉 ─────────────────────────────────────────────── */
+.pin {
+  position: absolute;
+  top: -8px;
+  left: 50%;
+  width: 15px;
+  height: 15px;
+  transform: translateX(-50%);
+  border-radius: 50%;
+  background: var(--danger);
+  border: var(--skeu-line-width) solid var(--skeu-line);
+  box-shadow: var(--skeu-shadow-1);
+  pointer-events: none;
+  z-index: 4;
+}
+
+.pin::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: rgba(255, 253, 247, 0.75);
+}
+
+/* ── 标签纸（贴在纸片边缘的小标签）────────────────────────────── */
+.tag-paper {
+  position: absolute;
+  top: -12px;
+  left: var(--space-4);
+  padding: 2px var(--space-3);
+  border: var(--skeu-line-width) solid var(--skeu-line);
+  border-radius: var(--paper-radius);
+  background: var(--surface-strong);
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  letter-spacing: 0.02em;
+  transform: rotate(-2deg);
+  box-shadow: var(--paper-shadow-1);
+  z-index: 4;
+}
+
+.tag-paper--right { left: auto; right: var(--space-4); }
+
+/* ── 让"挂"在板上的图形有厚度（不含 filter，见文件头说明）────────── */
+.art-shadow {
+  position: relative;
+}
+
+.art-shadow::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: -6px;
+  width: 82%;
+  height: 16px;
+  transform: translateX(-50%);
+  border-radius: 50%;
+  /* 柔和接触阴影：中间深、边缘渐隐（径向渐变天然模糊，零 filter 成本） */
+  background: radial-gradient(
+    ellipse at center,
+    rgba(36, 26, 20, 0.30) 0%,
+    rgba(36, 26, 20, 0.16) 45%,
+    rgba(36, 26, 20, 0) 72%
+  );
+  pointer-events: none;
+  z-index: -1;
+}
+
+/* ── 无障碍：尊重"减少动态效果" ───────────────────────────────── */
+@media (prefers-reduced-motion: reduce) {
+  .paper--lift {
+    transition: none;
+  }
+
+  .paper--lift:hover,
+  .paper--lift:focus-within {
+    transform: rotate(var(--paper-rot));
+  }
+}
+
+/* ── 用法示例（不要直接复制到页面，按页面结构挑类名）─────────────
+   <div class="paper-stack paper-stack--bleed">
+     <div class="paper paper--tilt-l paper--z1"><span class="tape"></span>…</div>
+     <div class="paper paper--over paper--tilt-r paper--z2"><span class="clip"></span>…</div>
+     <div class="paper paper--note paper--over paper--z3 paper--curl"><span class="pin"></span>…</div>
+   </div>
+   ────────────────────────────────────────────────────────────── */
