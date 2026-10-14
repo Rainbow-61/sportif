@@ -161,6 +161,10 @@ test('⑦ 纸片覆盖层：散落拼贴在契约内，且加载顺序正确', (
   assert.ok(tabH >= 24 && tabH <= 32, `标签高度要在 24~32px，实际 ${tabH}px`);
   assert.match(tabRule, /border-bottom:\s*0/, '标签下沿要去掉边框，与主体顶线连成一条');
   assert.match(collage, /\.folder__heading\s*\{[^}]*margin:\s*0 0 -1px/s, '标签行要与主体顶线合缝');
+  // 产品要求：每个标题便签下要**引出一条分割线**隔开上下两层。
+  // 它挂在标签行（不是主体上边框）——收起时主体高度为 0、线会消失。
+  assert.match(collage, /\.folder__heading\s*\{[^}]*border-bottom:\s*var\(--skeu-line-width\)/s,
+    '标题便签下要有整条分割线隔开上下两层');
   assert.match(collage, /\.folder--overview\s*\{[^}]*--tab-left:/s, '三张标签的水平起始位置要错开');
   assert.match(collage, /\.folder__body\s*\{[^}]*border-radius:\s*0 0 4px 4px/s,
     '主体要是矩形 + 下沿圆角（档案袋主体）');

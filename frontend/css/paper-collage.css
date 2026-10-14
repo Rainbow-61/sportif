@@ -337,23 +337,27 @@
   .folder + .folder { margin-top: 2px; }
   .folder.is-open + .folder { margin-top: -12px; }
 
-  /* 标签行：凸出在主体顶线之上；左侧起始位置按层错开（三张标签互相让开）*/
+  /* 标签行：**整条分割线**由它自己画（border-bottom），把上下两层隔开 ——
+     挂在标签行而不是主体的上边框，是因为收起的那张主体高度为 0、线会跟着消失；
+     挂在这里则**任何折叠状态都看得见**。`-1px` 负下边距让标签行与主体顶线
+     重叠成同一条线，不会出现双线。 */
   .folder__heading {
     position: relative;
     z-index: 1;                       /* 永远在主体之上 */
-    margin: 0 0 -1px;                 /* 与主体顶线合缝（-1px 正好吃掉那条 1px 线）*/
-    padding-left: var(--tab-left, 18px);
-    height: 28px;
+    margin: 0 0 -1px;
+    padding-left: var(--tab-left, 12px);
+    height: 24px;
+    border-bottom: var(--skeu-line-width) solid var(--skeu-line);
   }
 
-  /* 标签（真 <button>）：圆角上沿、高度 28px、与主体同底色或主题色 */
+  /* 标签（真 <button>）：紧凑一档；圆角上沿、下沿压在分割线上 */
   .folder__tab {
     display: inline-flex;
     align-items: center;
-    gap: var(--space-2);
-    height: 28px;
-    min-width: 132px;
-    padding: 0 var(--space-4);
+    gap: var(--space-1);
+    height: 24px;
+    min-width: 104px;
+    padding: 0 var(--space-3);
     background: var(--surface);
     color: var(--text);
     border: var(--skeu-line-width) solid var(--skeu-line);
@@ -367,10 +371,11 @@
                 box-shadow var(--duration-fast) var(--ease-out);
   }
 
-  /* 三张标签的水平起始位置各不相同：即使主体宽度接近，标签也互相让开 */
-  .folder--overview { --paper-rot: -1.8deg; --tab-left: 18px; width: 92%; }
-  .folder--loci { --paper-rot: 1.2deg; --tab-left: 96px; width: 100%; }
-  .folder--advice { --paper-rot: -1.4deg; --tab-left: 186px; width: 88%; margin-left: 6%; }
+  /* 三张标签的水平起始位置各不相同：即使主体宽度接近，标签也互相让开
+     （紧凑一档：12 / 68 / 132px） */
+  .folder--overview { --paper-rot: -1.8deg; --tab-left: 12px; width: 92%; }
+  .folder--loci { --paper-rot: 1.2deg; --tab-left: 68px; width: 100%; }
+  .folder--advice { --paper-rot: -1.4deg; --tab-left: 132px; width: 88%; margin-left: 6%; }
 
   /* 标签配色仍用红/蓝/黄主题色（配色不变：令牌一个没换）*/
   .folder--overview .folder__tab { background: var(--danger); color: var(--text-inverse); }
