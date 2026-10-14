@@ -105,6 +105,21 @@
     const host = document.getElementById('pegboardGrid');
     if (!host) return;
 
+    // 共享 defs（网点/条纹/线床/裁剪）**只注入一次**：
+    // 每张插图各带一份 <defs> 会撞 id（只有第一份生效），而且重复定义也没意义。
+    // 放在 body 下的隐藏容器里：直接塞进 #pegboardGrid 会多出一个网格项、挤歪排版。
+    const defs = window.SportsArt && typeof window.SportsArt.defs === 'function'
+      ? window.SportsArt.defs()
+      : '';
+    if (defs && !document.getElementById('sportsArtDefs')) {
+      const holder = document.createElement('div');
+      holder.id = 'sportsArtDefs';
+      holder.setAttribute('aria-hidden', 'true');
+      holder.style.cssText = 'position:absolute;width:0;height:0;overflow:hidden';
+      holder.innerHTML = defs;
+      document.body.appendChild(holder);
+    }
+
     const repo = window.SportRepository;
     const sports = repo && typeof repo.getOnBoard === 'function' ? repo.getOnBoard() : [];
     host.innerHTML = sports.map(cardHTML).join('');

@@ -22,10 +22,11 @@ const PEG_CSS = read('css/pegboard.css');
 const NAV = read('nav-component.js');
 const PAGE_JS = read('js/sports.js');
 
-/** 把数据层 + 图形库 + 页面脚本装进 DOM 桩，拿到 window 上的对象 */
+/** 把数据层 + 图形库（含印刷插画模块）+ 页面脚本装进 DOM 桩，拿到 window 上的对象 */
 function bootSports() {
   const env = createEnvironment({ search: '', fetchImpl: () => ({ ok: true, json: async () => ({ success: true, data: [] }) }) });
-  loadScripts(env.sandbox, ['data/sport-repository.js', 'js/sports-art.js', 'js/sports.js']);
+  // ⚠️ 顺序与 sports.html 一致：印刷插画模块必须先于 sports-art.js（门面）
+  loadScripts(env.sandbox, ['data/sport-repository.js', 'js/sports-art-print.js', 'js/sports-art.js', 'js/sports.js']);
   return env;
 }
 
@@ -47,7 +48,9 @@ test('① 每个运动一件器材，且数据里的 gear 键都必须有图形�
     assert.ok(known.has(key), `数据里的 gear "${key}" 没有图形画法（js/sports-art.js 缺键）`);
     const svg = art.gear(key);
     assert.match(svg, /^<svg class="art art--/, `${key} 应返回 SVG 字符串`);
-    assert.match(svg, /viewBox="0 0 64 64"/, `${key} 的 viewBox 必须是 64×64 基准`);
+    // 两套画法的基准不同：简笔画 64×64、印刷插画按各器材比例（240×140 / 140×180…），
+    // 所以只要求"有 viewBox"，不写死尺寸。
+    assert.match(svg, /viewBox="0 0 [\d.]+ [\d.]+"/, `${key} 必须带 viewBox（方便缩放）`);
     assert.match(svg, /aria-hidden="true"/, `${key} 是装饰性图形，必须 aria-hidden`);
   }
 
@@ -167,6 +170,80 @@ test('⑤ 板面比内容长（2.5 倍），孔走背景平铺，悬停无 filte
   }
 });
 
+test('⑧ 印刷插画：颜色走类不走 hex、共享 defs、无宽高、几何与参考版同步', () => {
+  const printSrc = read('js/sports-art-print.js');
+  const skeuCss = read('css/variables-skeu.css');
+  const env = bootSports();
+  const print = env.sandbox.window.SportsArtPrint;
+  const art = env.sandbox.window.SportsArt;
+
+  assert.ok(print, '印刷插画模块必须挂在 window.SportsArtPrint');
+  const keys = print.gearKeys();
+  assert.ok(keys.length >= 3, `已迁移的器材太少（${keys.length}）`);
+  const all = keys.map((k) => print.gear(k)).join('\n');
+
+  // ① 颜色一律走类名（这样换整组配色只改 --print-* 那 10 行）
+  assert.doesNotMatch(all, /#[0-9a-fA-F]{3,6}/, '印刷插画里不许写死 hex（走 .pt-* 类）');
+  assert.doesNotMatch(all, /<filter/, '不用 filter（网点/条纹用 pattern）');
+  assert.doesNotMatch(all, /<image|xlink:href|https?:\/\//, '不许外部引用');
+
+  // ② 单张插图不写 <defs>、不写宽高：defs 由页面注入一次（各带一份会撞 id）
+  assert.doesNotMatch(all, /<defs/, '单张插图不许自带 <defs>（共享 defs 见 defs()）');
+  assert.doesNotMatch(all, /<svg[^>]*\s(?:width|height)=/, '单张插图不许写宽高（交给 CSS 的 --art-size）');
+  const defs = print.defs();
+  assert.match(defs, /<pattern id="pt-screen"/, 'defs 里要有网点 pattern');
+  assert.match(defs, /<pattern id="pt-strings"/, 'defs 里要有线床 pattern');
+  assert.match(defs, /<clipPath id="pt-head-clip"/, 'defs 里要有拍面裁剪');
+  assert.doesNotMatch(defs, /#[0-9a-fA-F]{3,6}/, 'defs 里也不许写死 hex');
+  // 页面只注入一次
+  assert.match(read('js/sports.js'), /getElementById\('sportsArtDefs'\)/, '注入前要检查是否已存在');
+  assert.match(read('js/sports.js'), /holder\.innerHTML = defs/, 'defs 由页面注入');
+
+  // ③ 用到的每个 .pt-* 类都必须有定义（SVG 默认填充是黑色，漏了会渲染成黑块）
+  const used = new Set([...all.matchAll(/class="([^"]+)"/g)]
+    .flatMap((m) => m[1].split(/\s+/)).filter((c) => c.startsWith('pt-')));
+  const defined = new Set([...skeuCss.matchAll(/\.(pt-[\w-]+)/g)].map((m) => m[1]));
+  const missing = [...used].filter((c) => !defined.has(c));
+  assert.deepEqual(missing, [], `这些 pt 类没有样式定义，会渲染成黑块：${missing.join(', ')}`);
+
+  // ④ 色阶 token 必须齐备（换配色就改这 10 行）
+  const tokens = ['--print-yellow', '--print-yellow-dark', '--print-yellow-light',
+    '--print-teal', '--print-teal-dark', '--print-brick', '--print-brick-dark',
+    '--print-brick-light', '--print-brown', '--print-steel'];
+  for (const token of tokens) {
+    assert.match(skeuCss, new RegExp(`${token}:\\s*#[0-9a-fA-F]{6}`), `缺少色阶 ${token}`);
+  }
+
+  // ⑤ 门面：印刷版优先、简笔画兜底
+  assert.ok(art.isPrint('bicycle') && art.isPrint('backpack') && art.isPrint('tennis'),
+    '已迁移的三件应走印刷插画');
+  assert.ok(!art.isPrint('shoe'), '未迁移的仍走简笔画');
+  assert.match(art.gear('bicycle'), /art--print/, '印刷版要带 art--print 标记');
+  assert.ok(art.defs().length > 0, '门面要透传 defs()');
+
+  // ⑥ 几何与 design-refs/*.svg 同步（改了一边忘了另一边会被这条抓到）
+  //    参考版可能**少**东西（如自行车参考版没有底板），所以只查单向包含。
+  for (const key of keys) {
+    const refPath = `design-refs/${key}.svg`;
+    let ref;
+    try {
+      ref = read(refPath);
+    } catch (error) {
+      continue; // 没有对应参考版就跳过（不是所有器材都有独立文件）
+    }
+    const pathsOf = (s) => new Set([...s.matchAll(/\sd="([^"]+)"/g)].map((m) => m[1].trim()));
+    const missingInModule = [...pathsOf(ref)].filter((d) => !pathsOf(print.gear(key)).has(d));
+    assert.deepEqual(missingInModule, [],
+      `${refPath} 里有 ${missingInModule.length} 条路径在 js/sports-art-print.js 的 ${key} 里找不到（改了一边？）`);
+  }
+
+  // ⑦ 端口装配：印刷模块必须先于门面加载
+  const printAt = HTML.indexOf('<script src="js/sports-art-print.js"></script>');
+  const facadeAt = HTML.indexOf('<script src="js/sports-art.js"></script>');
+  assert.ok(printAt !== -1 && printAt < facadeAt, 'sports-art-print.js 必须先于 sports-art.js');
+  assert.match(printSrc, /window\.SportsArtPrint =/, '必须挂出 window.SportsArtPrint');
+});
+
 test('⑥ 页面装配：CSS/脚本齐备且图形库先于页面脚本', () => {
   for (const needle of [
     '<link rel="stylesheet" href="css/variables-skeu.css" />',
@@ -223,7 +300,8 @@ test('⑦ 尺寸表在图形库里（单一来源），大件跨两列，自行�
   assert.doesNotMatch(bike, /art--hook/, '自行车不该再有挂钩（它站在底板上）');
   assert.match(bike, /art--bicycle/);
   assert.match(cardHTML(repo.getById('running')), /art--hook/, '其它器材照常挂挂钩');
-  assert.match(art.gear('bicycle'), /class="art__metal" x="2" y="54"/, '底板要画在自行车图形内');
+  assert.match(art.gear('bicycle'), /class="pt-fill-steel" x="2" y="129" width="236"/,
+    '底板要画在自行车图形内（240×140 画布上那条通宽的浅灰蓝横条）');
 
   // CSS 侧：尺寸机制 + 跨列规则；倍率不该再写死在 CSS 里
   const body = stripComments(PEG_CSS);

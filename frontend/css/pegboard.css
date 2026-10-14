@@ -98,12 +98,24 @@
 
 /* 尺寸 = `--art-base`（一档基础大小）× `--art-scale`（单件器材的倍率）。
    倍率由**图形库的尺寸表**（js/sports-art.js 的 SIZES）写成行内 --art-scale ——
-   单一来源，改大小只动那张表，不用碰 CSS 与图形。 */
+   单一来源，改大小只动那张表，不用碰 CSS 与图形。
+   ⚠️ 高度用 auto 跟着 viewBox 比例走：印刷插画的比例各不相同
+   （自行车 240×140、登山包 140×180、网球拍 140×200），
+   硬塞进正方形会把它们压扁/留一堆空边。 */
 .art {
   --art-size: calc(var(--art-base, 56px) * var(--art-scale, 1));
   display: block;
   width: var(--art-size);
-  height: var(--art-size);
+  height: auto;
+}
+
+/* 共享 defs 的隐藏容器（页面只注入一次），不能占位、不能被当成网格项 */
+.art-defs,
+#sportsArtDefs {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
 }
 
 .art [class^="art__"] {

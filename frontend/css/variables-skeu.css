@@ -15,6 +15,50 @@
        下沿一道高光，三样凑齐才像"纸被冲了个洞"，缺一样就像画了个圆。
    ============================================================================ */
 
+/* ── 印刷插画色阶（洞洞板器材插图用）────────────────────────────────
+   ⚠️ 这是一组**用途明确的独立色阶**，不是又一套 UI 色板：
+     · UI 的颜色仍然只有 styles.css 的 :root 一处（按钮/文字/卡片都走那边）；
+     · 这里的 10 个值是**插图专用的印刷油墨色**（产品按复古印刷海报给的），
+       只被 js/sports-art-print.js 的插图消费，不参与任何 UI 语义。
+   存在的意义：把"散落在每张插图里的 hex"收成**一处可替换的声明** ——
+   想换整组插图配色，改这 10 行即可（不用逐张改图形）。
+   若哪天希望插图也并入品牌色板，同样只改这 10 行的值。 */
+:root {
+  --print-yellow: #f5b82e;        /* 主色：车架 / 包体 / 拍框 */
+  --print-yellow-dark: #c98f1f;   /* 套印鬼影（暗） */
+  --print-yellow-light: #f7d488;  /* 高光 */
+  --print-teal: #2c7a8c;          /* 次结构：顶盖 / 拍喉 / 弯把 */
+  --print-teal-dark: #1f5f6e;     /* 套印鬼影（暗） */
+  --print-brick: #b8322e;         /* 车轮胎圈 / 球 / 中幅 */
+  --print-brick-dark: #8f2723;    /* 暗部 / 球缝 */
+  --print-brick-light: #d4685f;   /* 高光 */
+  --print-brown: #4a2a1e;         /* 织带 / 握把 / 深色细线（本套里最深，不用纯黑） */
+  --print-steel: #8ba8b5;         /* 五金件 / 网面 / 线床淡底 */
+}
+
+/* 插图用类名上色（不用内联 style、也不写死 hex）：
+   fill 与 stroke 各一套，覆盖上面 10 个色阶。 */
+.pt-fill-yellow { fill: var(--print-yellow); }
+.pt-stroke-yellow { stroke: var(--print-yellow); }
+.pt-fill-yellow-dark { fill: var(--print-yellow-dark); }
+.pt-stroke-yellow-dark { stroke: var(--print-yellow-dark); }
+.pt-fill-yellow-light { fill: var(--print-yellow-light); }
+.pt-stroke-yellow-light { stroke: var(--print-yellow-light); }
+.pt-fill-teal { fill: var(--print-teal); }
+.pt-stroke-teal { stroke: var(--print-teal); }
+.pt-fill-teal-dark { fill: var(--print-teal-dark); }
+.pt-stroke-teal-dark { stroke: var(--print-teal-dark); }
+.pt-fill-brick { fill: var(--print-brick); }
+.pt-stroke-brick { stroke: var(--print-brick); }
+.pt-fill-brick-dark { fill: var(--print-brick-dark); }
+.pt-stroke-brick-dark { stroke: var(--print-brick-dark); }
+.pt-fill-brick-light { fill: var(--print-brick-light); }
+.pt-stroke-brick-light { stroke: var(--print-brick-light); }
+.pt-fill-brown { fill: var(--print-brown); }
+.pt-stroke-brown { stroke: var(--print-brown); }
+.pt-fill-steel { fill: var(--print-steel); }
+.pt-stroke-steel { stroke: var(--print-steel); }
+
 :root {
   /* ── 光源（只用于表述；改方向记得同步下面所有阴影的偏移符号）──────── */
   --skeu-light-x: -1;   /* -1 = 来自左侧 */
@@ -49,7 +93,7 @@
   --skeu-hole-inset: inset 0 2px 2px rgba(43, 26, 16, 0.28),
                      inset 0 -1px 0 rgba(255, 253, 247, 0.50);
 
-  /* ── 纸/板纹理（SVG 噪点，data-URI，无外部资源）────────────────── */
+/* 纸/木纹理（SVG 噪点，data-URI，无外部资源）────────────────── */
   --skeu-noise: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='4' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
   --skeu-fiber: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='40'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.02 0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='200' height='40' filter='url(%23f)'/%3E%3C/svg%3E");
   --skeu-texture-strength: 0.12;
