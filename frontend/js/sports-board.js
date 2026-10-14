@@ -316,39 +316,73 @@
     applyPositions();
   }
 
-  /** 编辑模式下可拖：跟手移动，松手吸附到最近空位 */
-  function attachDrag(item) {
-    item.addEventListener('pointerdown', (event) => {
-      if (!isEditing() || event.button !== 0) return;
-      event.preventDefault();   // 编辑模式下不要触发链接跳转
-      const pitch = pitchOf(board());
-      const startX = Number(event.clientX) || 0;
-      const startY = Number(event.clientY) || 0;
-      const originCol = Number(getVar(item, '--peg-col')) || 0;
-      const originRow = Number(getVar(item, '--peg-row')) || 0;
-      item.classList.add('is-dragging');
+  /**
+   * 编辑模式下开始拖某件挂件：跟手移动，松手吸附到最近空位。
+   * ⚠️ 事件必须**委托在板面容器上**（见 bindBoardEvents），不能逐个挂件挂监听：
+   *    paint() 会重画 innerHTML，重画后旧节点的监听器全丢，
+   *    表现就是"勾选一次之后就再也拖不动"（这个坑踩过）。
+   */
+  function startDrag(item, event) {
+    const pitch = pitchOf(board());
+    const startX = Number(event.clientX) || 0;
+    const startY = Number(event.clientY) || 0;
+    const originCol = Number(getVar(item, '--peg-col')) || 0;
+    const originRow = Number(getVar(item, '--peg-row')) || 0;
+    item.classList.add('is-dragging');
 
-      const move = (moveEvent) => {
-        const dx = (Number(moveEvent.clientX) || 0) - startX;
-        const dy = (Number(moveEvent.clientY) || 0) - startY;
-        item.style.transform = `translateX(-50%) translate(${dx}px, ${dy}px)`;
-      };
-      const finish = (upEvent) => {
-        window.removeEventListener('pointermove', move);
-        window.removeEventListener('pointerup', finish);
-        item.classList.remove('is-dragging');
-        item.style.transform = '';
-        const dx = (Number(upEvent.clientX) || 0) - startX;
-        const dy = (Number(upEvent.clientY) || 0) - startY;
-        dropAt(item, originCol + Math.round(dx / pitch), originRow + Math.round(dy / pitch));
-      };
-      window.addEventListener('pointermove', move);
-      window.addEventListener('pointerup', finish);
+    const move = (moveEvent) => {
+      const dx = (Number(moveEvent.clientX) || 0) - startX;
+      const dy = (Number(moveEvent.clientY) || 0) - startY;
+      item.style.transform = `translateX(-50%) translate(${dx}px, ${dy}px)`;
+    };
+    const finish = (upEvent) => {
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', finish);
+      window.removeEventListener('pointercancel', finish);
+      item.classList.remove('is-dragging');
+      item.style.transform = '';
+      const dx = (Number(upEvent.clientX) || 0) - startX;
+      const dy = (Number(upEvent.clientY) || 0) - startY;
+      dropAt(item, originCol + Math.round(dx / pitch), originRow + Math.round(dy / pitch));
+    };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', finish);
+    window.addEventListener('pointercancel', finish);
+  }
+
+  /** 从事件目标往上找挂件（事件可能落在 svg/path/span 上） */
+  function closestItem(node) {
+    let el = node;
+    while (el && el.classList) {
+      if (el.classList.contains('peg-sport')) return el;
+      el = el.parentNode;
+    }
+    return null;
+  }
+
+  let boardEventsBound = false;
+
+  /**
+   * 板面级事件委托（只绑一次）：
+   *   · pointerdown → 编辑模式下开始拖；同时拦掉链接跳转
+   *   · keydown → 编辑模式下方向键走一格（挂件是 <a>/<div tabindex>，事件会冒泡上来）
+   */
+  function bindBoardEvents() {
+    if (boardEventsBound) return;
+    const host = document.getElementById('pegboardGrid');
+    if (!host || typeof host.addEventListener !== 'function') return;
+    boardEventsBound = true;
+
+    host.addEventListener('pointerdown', (event) => {
+      const item = closestItem(event.target);
+      if (!item || !isEditing() || event.button !== 0) return;
+      event.preventDefault();   // 编辑模式下不要触发链接跳转
+      startDrag(item, event);
     });
 
-    // 键盘也能摆：聚焦后方向键走一格（再走碰撞消解）
-    item.addEventListener('keydown', (event) => {
-      if (!isEditing()) return;
+    host.addEventListener('keydown', (event) => {
+      const item = closestItem(event.target);
+      if (!item || !isEditing()) return;
       const step = {
         ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1],
       }[event.key];
@@ -401,10 +435,8 @@
     if (boardEl) boardEl.classList.toggle('is-editing', editing);
     if (note) note.setAttribute('aria-expanded', String(editing));
     if (panel) panel.hidden = !editing;   // 收起时移出 Tab 序列，读屏也不会念
-    if (editing) {
-      const host = document.getElementById('pegboardGrid');
-      if (host) host.querySelectorAll('.peg-sport').forEach(attachDrag);
-    }
+    // 拖拽是**板面级事件委托**（只绑一次），所以这里不需要按节点重新挂监听
+    if (editing) bindBoardEvents();
   }
 
   function isEditing() {

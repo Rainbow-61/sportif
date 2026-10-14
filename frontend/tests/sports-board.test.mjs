@@ -237,6 +237,26 @@ test('⑧ 便签在洞洞板**外**的右上方（面板浮在板面上方，不
     '面板要绝对定位（展开时浮在板面上方，不推动板面）');
 });
 
+test('⑨ 拖拽用**板面级事件委托**（重画之后仍能拖）', () => {
+  const src = read('js/sports-board.js');
+
+  // ⚠️ 这条守的是一个真实事故：原先给每个挂件节点挂 pointerdown，
+  //    而 paint() 会重画 innerHTML —— 勾选一次之后再拖就完全没反应
+  //    （表现："拖动有问题 / 松手停不住"）。
+  assert.match(src, /function bindBoardEvents\(/, '要有板面级事件委托');
+  assert.match(src, /host\.addEventListener\('pointerdown'/, 'pointerdown 要绑在板面容器的委托上');
+  assert.match(src, /host\.addEventListener\('keydown'/, '键盘移动也要走委托');
+  assert.match(src, /function closestItem\(/, '委托要能从事件目标往上找到挂件');
+  assert.doesNotMatch(src, /item\.addEventListener\('pointerdown'/,
+    '不许给单个挂件挂 pointerdown（重画后监听器会丢）');
+  assert.doesNotMatch(src, /item\.addEventListener\('keydown'/,
+    '不许给单个挂件挂 keydown（同上）');
+  // 只绑一次
+  assert.match(src, /if \(boardEventsBound\) return;/, '委托只能绑一次（否则每次进入编辑模式都会叠加）');
+  // 手势被打断也要收尾（否则挂件会卡在 is-dragging 状态）
+  assert.match(src, /addEventListener\('pointercancel', finish\)/, '要处理 pointercancel');
+});
+
 test('⑤ 装配：交互层在 sports.js 之后加载，且能挂载不抛', () => {
   const html = read('sports.html');
   const at = (needle) => html.indexOf(needle);
