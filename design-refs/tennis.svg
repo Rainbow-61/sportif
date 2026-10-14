@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 140 200" width="420" height="600" role="img" aria-label="复古印刷风网球拍与球（正侧面）">
+  <!--
+    复古印刷插画风 · 网球拍 + 球（正侧面，非写实 3D、非卡通风）
+    ··································································
+    与 bicycle.svg / backpack.svg 同一套规格：
+      不用粗黑描边 ｜ 套印不准 1.5~2px ｜ pattern 网纹（不用 filter）
+      光源左上、三档色阶 ｜ 线条两档且都是 1.5 的倍数 ｜ 十六进制色、背景透明
+    五色分工：
+      拍框 #f5b82e ｜ 拍喉 #2c7a8c ｜ 球 #b8322e ｜ 握把/线床 #4a2a1e ｜ 五金/杆件 #8ba8b5
+      派生阶：暗黄 #c98f1f ｜ 暗青 #1f5f6e ｜ 暗砖 #8f2723 ｜ 亮砖 #d4685f
+    线床用**交叉网纹 pattern**（细线间距 7）而不是逐根画线：一是不用几百个元素，
+    二是横竖交叉本身就像旧印刷的网屏，比纯色更贴风格。
+  -->
+  <defs>
+    <pattern id="screen" width="3.5" height="3.5" patternUnits="userSpaceOnUse" patternTransform="rotate(20)">
+      <circle cx="1" cy="1" r="0.55" fill="#4a2a1e" fill-opacity="0.22"/>
+    </pattern>
+    <!-- 线床：横竖细线交叉 -->
+    <pattern id="strings" width="7" height="7" patternUnits="userSpaceOnUse">
+      <path d="M0 0v7M0 0h7" stroke="#4a2a1e" stroke-opacity="0.55" stroke-width="1.5" fill="none"/>
+    </pattern>
+    <clipPath id="head-clip">
+      <ellipse cx="70" cy="62" rx="39" ry="49"/>
+    </clipPath>
+  </defs>
+
+  <!-- ① 拍框：主色黄 + 套印鬼影（往右下偏）+ 线床 -->
+  <g id="head">
+    <ellipse cx="70" cy="62" rx="42" ry="52" fill="none" stroke="#c98f1f" stroke-width="6" transform="translate(2 1.5)"/>
+    <ellipse cx="70" cy="62" rx="42" ry="52" fill="none" stroke="#f5b82e" stroke-width="6"/>
+    <!-- 线床：先铺一层淡底（否则线网悬空、显不出"面"），再压交叉细线 -->
+    <rect x="28" y="10" width="84" height="104" fill="#8ba8b5" fill-opacity="0.16" clip-path="url(#head-clip)"/>
+    <rect x="28" y="10" width="84" height="104" fill="url(#strings)" clip-path="url(#head-clip)"/>
+    <rect x="28" y="10" width="84" height="104" fill="url(#screen)" clip-path="url(#head-clip)" opacity="0.55"/>
+    <!-- 左上高光：拍框上沿一段亮黄 -->
+    <path d="M36 30q14-22 34-24" fill="none" stroke="#f7d488" stroke-width="4.5" stroke-linecap="round"/>
+  </g>
+
+  <!-- ② 拍喉：蓝绿两根支杆 + 套印鬼影 -->
+  <g id="throat">
+    <g fill="none" stroke-width="6" stroke-linecap="round">
+      <path d="M54 104c4 12 10 20 16 26M86 104c-4 12-10 20-16 26" stroke="#1f5f6e" transform="translate(-1.5 1.5)"/>
+      <path d="M54 104c4 12 10 20 16 26M86 104c-4 12-10 20-16 26" stroke="#2c7a8c"/>
+    </g>
+    <path d="M56 100h28" fill="none" stroke="#2c7a8c" stroke-width="4.5" stroke-linecap="round"/>
+  </g>
+
+  <!-- ③ 握把：深棕 + 两道浅色缠带 + 底盖 -->
+  <g id="grip">
+    <rect x="60" y="128" width="20" height="58" rx="7" fill="#4a2a1e"/>
+    <path d="M60 140h20M60 152h20M60 164h20" stroke="#8ba8b5" stroke-width="1.5" fill="none"/>
+    <rect x="57" y="182" width="26" height="6" rx="3" fill="#8ba8b5"/>
+    <rect x="61" y="130" width="5" height="54" rx="2.5" fill="#6b4433" opacity="0.55"/>
+  </g>
+
+  <!-- ④ 球：砖红 + 套印鬼影 + 两道球缝（用二次曲线画成网球那种弯缝，别用大半径弧）+ 高光 -->
+  <g id="ball">
+    <circle cx="26" cy="166" r="15" fill="#8f2723" transform="translate(1.5 -1.5)"/>
+    <circle cx="26" cy="166" r="15" fill="#b8322e"/>
+    <path d="M15 158q9 8 0 16" fill="none" stroke="#8f2723" stroke-width="3" stroke-linecap="round"/>
+    <path d="M37 158q-9 8 0 16" fill="none" stroke="#8f2723" stroke-width="3" stroke-linecap="round"/>
+    <path d="M17 155a15 15 0 0 1 9-3.5" fill="none" stroke="#d4685f" stroke-width="3" stroke-linecap="round"/>
+  </g>
+</svg>

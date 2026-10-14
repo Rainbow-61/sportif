@@ -1,0 +1,102 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 140 180" width="420" height="540" role="img" aria-label="复古印刷风登山包（正面）">
+  <!--
+    复古印刷插画风 · 登山包（正面，非写实 3D、非卡通风）
+    ··································································
+    与前一只 bicycle.svg 同一套规格：
+      不用粗黑描边 ｜ 套印不准 1.5~2px ｜ pattern 网纹（不用 filter）
+      光源左上、三档色阶 ｜ 线条两档且都是 1.5 的倍数 ｜ 十六进制色、背景透明
+    五色分工（方便按需替换）：
+      包体主色 #f5b82e ｜ 顶盖+侧袋+底仓 #2c7a8c ｜ 正面中幅+底幅 #b8322e ｜
+      织带/背负带/深色细节 #4a2a1e ｜ 五金件+网面 #8ba8b5
+      派生阶：暗黄 #c98f1f ｜ 暗青 #1f5f6e ｜ 暗砖 #8f2723 ｜ 亮砖 #d4685f
+  -->
+  <defs>
+    <pattern id="screen" width="3.5" height="3.5" patternUnits="userSpaceOnUse" patternTransform="rotate(20)">
+      <circle cx="1" cy="1" r="0.55" fill="#4a2a1e" fill-opacity="0.22"/>
+    </pattern>
+    <pattern id="hatch" width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(35)">
+      <line x1="0" y1="0" x2="0" y2="4" stroke="#4a2a1e" stroke-opacity="0.16" stroke-width="1"/>
+    </pattern>
+  </defs>
+
+  <!-- ① 背负带：从包体两侧露出来的深色带（正面视角里在包体后面）。
+       做成"从肩部往下弯"的长带 —— 太短会看成两个小角 -->
+  <g id="shoulder-straps" fill="none" stroke="#4a2a1e" stroke-width="6" stroke-linecap="round">
+    <path d="M22 46c-10 12-12 32-8 48"/>
+    <path d="M118 46c10 12 12 32 8 48"/>
+  </g>
+
+  <!-- ② 包体：主色（黄）+ 套印鬼影（往右下偏） -->
+  <g id="body">
+    <path d="M24 50q0-12 12-12h68q12 0 12 12v80q0 12-12 12H36q-12 0-12-12z"
+          fill="#c98f1f" transform="translate(2 1.5)"/>
+    <path d="M24 50q0-12 12-12h68q12 0 12 12v80q0 12-12 12H36q-12 0-12-12z" fill="#f5b82e"/>
+    <!-- 两侧网面（浅灰蓝） -->
+    <rect x="33" y="60" width="12" height="58" fill="#8ba8b5"/>
+    <rect x="95" y="60" width="12" height="58" fill="#8ba8b5"/>
+    <!-- 正面中幅（砖红）+ 左上高光窄条 -->
+    <rect x="47" y="54" width="46" height="64" fill="#b8322e"/>
+    <rect x="47" y="54" width="46" height="7" fill="#d4685f"/>
+    <!-- 中幅上的竖向织带 + 三个扣 -->
+    <rect x="64" y="54" width="12" height="64" fill="#4a2a1e"/>
+    <rect x="66" y="64" width="8" height="9" rx="2" fill="#8ba8b5"/>
+    <rect x="66" y="82" width="8" height="9" rx="2" fill="#8ba8b5"/>
+    <rect x="66" y="100" width="8" height="9" rx="2" fill="#8ba8b5"/>
+    <!-- 侧面压缩带（细线） -->
+    <path d="M33 76h12M95 76h12M33 106h12M95 106h12" stroke="#4a2a1e" stroke-width="1.5" stroke-linecap="round" fill="none"/>
+    <!-- 盖子与包体的接缝 -->
+    <path d="M24 50h92" stroke="#4a2a1e" stroke-width="1.5" fill="none"/>
+  </g>
+
+  <!-- ③ 侧袋：蓝绿 + 深色袋口 + 五金 -->
+  <g id="side-pockets">
+    <rect x="6" y="68" width="22" height="50" rx="6" fill="#1f5f6e" transform="translate(-1.5 1.5)"/>
+    <rect x="6" y="68" width="22" height="50" rx="6" fill="#2c7a8c"/>
+    <rect x="6" y="68" width="22" height="6" rx="3" fill="#4a2a1e"/>
+    <rect x="11" y="86" width="12" height="7" rx="2" fill="#8ba8b5"/>
+    <rect x="112" y="68" width="22" height="50" rx="6" fill="#1f5f6e" transform="translate(1.5 -1.5)"/>
+    <rect x="112" y="68" width="22" height="50" rx="6" fill="#2c7a8c"/>
+    <rect x="112" y="68" width="22" height="6" rx="3" fill="#4a2a1e"/>
+    <rect x="117" y="86" width="12" height="7" rx="2" fill="#8ba8b5"/>
+  </g>
+
+  <!-- ④ 底仓：蓝绿 + 砖红幅 + 织带 -->
+  <g id="bottom-pocket">
+    <path d="M32 122h76v20q0 10-10 10H42q-10 0-10-10z" fill="#1f5f6e" transform="translate(1.5 -1.5)"/>
+    <path d="M32 122h76v20q0 10-10 10H42q-10 0-10-10z" fill="#2c7a8c"/>
+    <rect x="46" y="129" width="48" height="17" rx="4" fill="#b8322e"/>
+    <rect x="66" y="126" width="8" height="22" fill="#4a2a1e"/>
+  </g>
+
+  <!-- ⑤ 顶盖：蓝绿 + 织带 + 山峰标 + 两个扣具 + 提环 -->
+  <g id="lid">
+    <path d="M22 42q0-26 22-26h52q22 0 22 26v6H22z" fill="#1f5f6e" transform="translate(-1.5 1.5)"/>
+    <path d="M22 42q0-26 22-26h52q22 0 22 26v6H22z" fill="#2c7a8c"/>
+    <!-- 提环 -->
+    <path d="M62 17q8-11 16 0" fill="none" stroke="#4a2a1e" stroke-width="4.5" stroke-linecap="round"/>
+    <!-- 盖上的织带 -->
+    <rect x="28" y="22" width="84" height="6" rx="3" fill="#4a2a1e"/>
+    <!-- 山峰标（黄，印刷感） -->
+    <path d="M60 40 71 27l8 9 4-4 11 8z" fill="#f5b82e"/>
+    <!-- 两个扣具 + 竖向带 -->
+    <path d="M44 12v34M96 12v34" stroke="#4a2a1e" stroke-width="4.5" stroke-linecap="round" fill="none"/>
+    <rect x="39" y="33" width="10" height="8" rx="2" fill="#8ba8b5"/>
+    <rect x="91" y="33" width="10" height="8" rx="2" fill="#8ba8b5"/>
+  </g>
+
+  <!-- ⑥ 网纹叠加：只压在结构色块上（透明背景不受影响） -->
+  <g id="screen-texture" opacity="0.8">
+    <g fill="url(#screen)">
+      <rect x="33" y="60" width="12" height="58"/>
+      <rect x="95" y="60" width="12" height="58"/>
+      <rect x="47" y="54" width="46" height="64"/>
+      <rect x="6" y="68" width="22" height="50" rx="6"/>
+      <rect x="112" y="68" width="22" height="50" rx="6"/>
+      <rect x="46" y="129" width="48" height="17" rx="4"/>
+    </g>
+    <g fill="url(#hatch)">
+      <path d="M24 50q0-12 12-12h68q12 0 12 12v80q0 12-12 12H36q-12 0-12-12z"/>
+      <path d="M22 42q0-26 22-26h52q22 0 22 26v6H22z"/>
+    </g>
+  </g>
+</svg>
