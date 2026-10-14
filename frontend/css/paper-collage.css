@@ -1,0 +1,249 @@
+/**
+ * 纸片拼贴 · **应用层**（只在三处生效，其余一律不动）
+ * ----------------------------------------------------------------------------
+ * 依赖 frontend/css/paper-stack.css（组件层），必须先于本文件加载。
+ * 这里只做三件事：
+ *   ① 训练计划页的**四个统计** → 四张大小不一的纸片，互相压住
+ *   ② 训练计划页的**计划说明卡**（"当前计划为何是这样"）→ 整张纸
+ *      ⚠️ 卡**内部**区块（命中规则 / 参数 / 变化 / 依据）保持原样，不套小便签
+ *   ③ 洞洞板上的**挂件图形** → 柔和接触阴影，让它像挂在板上而不是贴在背景上
+ *
+ * 约束与规避（都是踩过的点）：
+ *   · 全部规则放在 `@media (min-width: 768px)` 里 —— 窄屏退回原来的规整布局，
+ *     避免负外边距 + 旋转把文字压在一起；
+ *   · `.reveal` 的入场动画会动 `transform`（backwards 填充），0.85s 内会**盖掉旋转** →
+ *     这三处改成"只淡入"的入场；
+ *   · `.panel::before` 是既有的品牌条纹，纸片自身用 `::after` 挂胶带/图钉，互不抢占；
+ *   · `overflow-x` 只在本文件用 `clip`（**不用 hidden**，否则会切断页面 sticky 的吸顶）；
+ *   · 不使用 `filter`（physique 性能红线 + 两个守卫测试）。
+ */
+
+/* ── ① 四个统计：纸片而不是四个等宽小格子 ───────────────────────── */
+@media (min-width: 768px) {
+  #statusCards.dashboard-grid--stats {
+    display: flex;
+    align-items: flex-start;
+    flex-wrap: wrap;
+    gap: 0;                     /* 用负外边距制造重叠，间距由 margin 控制 */
+    overflow: visible;
+    padding: var(--space-5) 0 var(--space-6) var(--space-2);
+  }
+
+  #statusCards .stat-card {
+    position: relative;
+    flex: 0 0 auto;
+    text-align: left;
+    padding: var(--space-4) var(--space-5);
+    background: var(--surface);
+    border: var(--skeu-line-width) solid var(--skeu-line);
+    border-radius: 2px;                     /* 纸片不是圆角卡片 */
+    box-shadow:
+      0 1px 2px rgba(36, 26, 20, 0.14),
+      0 4px 9px rgba(36, 26, 20, 0.10),
+      0 14px 22px rgba(36, 26, 20, 0.07);    /* 第三层像"离桌面更高" */
+    transform: rotate(var(--paper-rot, 0deg));
+    /* 入场只淡入（不碰 transform，避免盖掉旋转） */
+    animation: paperFadeIn var(--duration-slow) var(--ease-out) backwards;
+    transition: box-shadow var(--duration-fast) var(--ease-out),
+                transform var(--duration-fast) var(--ease-out);
+  }
+
+  /* 纸片不需要面板顶部的品牌条纹 */
+  #statusCards .stat-card::before { display: none; }
+
+  /* 大小不一 + 互相压住 + 层级高低。
+     ⚠️ 用 min-width 而不是固定 width：统计值长短随语言与数据变化
+     （"第 1/12 周" / "8 分钟" / "Week 1/12"），固定宽度一定会换行或挤破纸片。 */
+  #statusCards .stat-card:nth-child(1) {
+    --paper-rot: -2.4deg;
+    z-index: 1;
+    min-width: 186px;
+    margin-top: 16px;
+  }
+
+  #statusCards .stat-card:nth-child(2) {
+    --paper-rot: 1.4deg;
+    z-index: 3;
+    min-width: 150px;
+    margin-top: 4px;
+    margin-left: -24px;
+    background: var(--surface-warm);
+  }
+
+  #statusCards .stat-card:nth-child(3) {
+    --paper-rot: -1deg;
+    z-index: 2;
+    min-width: 178px;
+    margin-top: 26px;
+    margin-left: -20px;
+    background: var(--accent-dim);
+  }
+
+  #statusCards .stat-card:nth-child(4) {
+    --paper-rot: 1.8deg;
+    z-index: 4;
+    min-width: 152px;
+    margin-top: 8px;
+    margin-left: -18px;
+    background: var(--surface-strong);
+  }
+
+  /* 固定件：第 1 张胶带、第 2 张图钉、第 3 张侧贴胶带（都走 ::after） */
+  #statusCards .stat-card:nth-child(1)::after,
+  #statusCards .stat-card:nth-child(3)::after {
+    content: "";
+    position: absolute;
+    top: -10px;
+    left: 50%;
+    width: 58px;
+    height: 18px;
+    background: rgba(245, 184, 46, 0.55);
+    border-left: 1px dashed rgba(74, 42, 30, 0.28);
+    border-right: 1px dashed rgba(74, 42, 30, 0.28);
+    box-shadow: 0 1px 2px rgba(36, 26, 20, 0.10);
+    pointer-events: none;
+    z-index: 5;
+  }
+
+  #statusCards .stat-card:nth-child(1)::after { transform: translateX(-50%) rotate(-2.4deg); }
+
+  #statusCards .stat-card:nth-child(3)::after {
+    top: 50%;
+    width: 52px;
+    transform: translateY(-50%) rotate(-88deg);
+  }
+
+  #statusCards .stat-card:nth-child(2)::after {
+    content: "";
+    position: absolute;
+    top: -7px;
+    left: 50%;
+    width: 14px;
+    height: 14px;
+    transform: translateX(-50%);
+    border-radius: 50%;
+    background: var(--danger);
+    border: var(--skeu-line-width) solid var(--skeu-line);
+    box-shadow: var(--skeu-shadow-1);
+    pointer-events: none;
+    z-index: 5;
+  }
+
+  /* 数字：衬线大字直接印在纸上；标签用小等宽字。
+     不换行 + 字号随视口收缩：中英长短值都不会把纸片挤破。 */
+  #statusCards .stat-value {
+    margin: var(--space-2) 0 0;
+    font-family: var(--font-serif);
+    font-size: clamp(26px, 2.7vw, 36px);
+    font-weight: 600;
+    line-height: 1;
+    letter-spacing: -0.01em;
+    color: var(--title);
+    white-space: nowrap;
+  }
+
+  #statusCards .eyebrow {
+    margin: 0;
+    font-family: var(--font-mono);
+    font-size: var(--text-2xs);
+    color: var(--text-muted);
+  }
+
+  /* 悬停/聚焦：轻抬 2px（动画轻缓），并确保焦点态不被压住 */
+  #statusCards .stat-card:hover {
+    box-shadow:
+      0 2px 3px rgba(36, 26, 20, 0.14),
+      0 9px 18px rgba(36, 26, 20, 0.13),
+      0 20px 30px rgba(36, 26, 20, 0.09);
+    transform: rotate(var(--paper-rot, 0deg)) translateY(-2px);
+  }
+
+  #statusCards .stat-card:focus-within { z-index: 9; }
+}
+
+/* ── ② 计划说明卡：整张纸（内部区块保持原样）───────────────────── */
+@media (min-width: 768px) {
+  #planRationaleCard.rationale-card {
+    position: relative;
+    background: var(--surface);
+    border: var(--skeu-line-width) solid var(--skeu-line);
+    border-left: 5px solid var(--accent-2);   /* 保留原来的左侧琥珀条（标签条语义） */
+    border-radius: 2px;
+    box-shadow:
+      0 2px 3px rgba(36, 26, 20, 0.14),
+      0 9px 18px rgba(36, 26, 20, 0.13);
+    transform: rotate(-0.5deg);
+    overflow: visible;
+    animation: paperFadeIn var(--duration-slow) var(--ease-out) backwards;
+  }
+
+  #planRationaleCard.rationale-card::before { display: none; }   /* 不要品牌条纹，改成胶带 */
+
+  /* 顶部一段胶带，把这张纸"贴"在页面上 */
+  #planRationaleCard.rationale-card::after {
+    content: "";
+    position: absolute;
+    top: -11px;
+    left: var(--space-6);
+    width: 76px;
+    height: 19px;
+    transform: rotate(-3deg);
+    background: rgba(245, 184, 46, 0.55);
+    border-left: 1px dashed rgba(74, 42, 30, 0.28);
+    border-right: 1px dashed rgba(74, 42, 30, 0.28);
+    box-shadow: 0 1px 2px rgba(36, 26, 20, 0.10);
+    pointer-events: none;
+    z-index: 5;
+  }
+
+  /* 标题改成"印在纸上"的衬线字；正文行距略放松 */
+  #planRationaleCard .rationale-title {
+    font-family: var(--font-serif);
+    letter-spacing: 0.01em;
+  }
+
+  #planRationaleCard .rationale-body { position: relative; z-index: 1; }
+  /* ⚠️ 命中规则等内部区块**不加**纸片样式（产品要求整卡一张纸即可） */
+  #planRationaleCard:focus-within { z-index: 9; }
+}
+
+/* ── ③ 洞洞板图形：柔和接触阴影，让挂件有厚度 ─────────────────────
+   用径向渐变（零 filter 成本），两层：贴身接触阴影 + 略偏右下的投影。 */
+.peg-rack {
+  position: relative;
+}
+
+.peg-rack::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: -5px;
+  width: 78%;
+  height: 18px;
+  transform: translateX(-50%);
+  background:
+    radial-gradient(ellipse at 47% 42%, rgba(36, 26, 20, 0.26) 0%, rgba(36, 26, 20, 0.13) 46%, rgba(36, 26, 20, 0) 70%),
+    radial-gradient(ellipse at 60% 66%, rgba(36, 26, 20, 0.16) 0%, rgba(36, 26, 20, 0) 68%);
+  pointer-events: none;
+  z-index: -1;
+}
+
+/* 待上线的挂件：阴影淡一点（与说明卡片的状态语言一致） */
+.peg-sport[data-status="reserved"] .peg-rack::after { opacity: 0.82; }
+
+/* ── 入场动画（只淡入，不动 transform）────────────────────────── */
+@keyframes paperFadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+/* ── 减少动态效果：去掉抬升 ───────────────────────────────────── */
+@media (prefers-reduced-motion: reduce) {
+  #statusCards .stat-card {
+    animation: none;
+  }
+
+  #statusCards .stat-card:hover {
+    transform: rotate(var(--paper-rot, 0deg));
+  }
+}
