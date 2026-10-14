@@ -220,9 +220,17 @@ test('⑦ 纸片覆盖层：散落拼贴在契约内，且加载顺序正确', (
   // E. 回形针仍在（data-URI，不加 DOM）
   assert.match(collage, /\.folder-stack::after\s*\{[^}]*data:image\/svg\+xml/s, '回形针要以 data-URI 画');
 
-  // F. 四张建议卡：遮挡 + 红蓝黄主题色
+  // F. 四张建议卡：遮挡 + 红蓝黄绿配色（按**语义类**，不用 nth-child）
   assert.match(collage, /\.recommendations-grid\s*\{[^}]*display:\s*flex/s, '建议卡不再是整齐网格');
-  for (const token of ['--danger', '--accent-2', '--print-yellow', '--print-brick']) {
-    assert.ok(collage.includes(`background: var(${token})`), `建议卡缺少主题色 ${token}`);
-    }
-  });
+  for (const token of ['--danger', '--accent-2', '--print-yellow', '--success']) {
+    assert.ok(collage.includes(`background: var(${token})`), `建议卡缺少配色 ${token}`);
+  }
+
+  // 训练反馈卡必须是**绿色**（产品指定）；配色不许挂在 nth-child 上，
+  // 否则 DOM 顺序一变颜色就跟着错位。
+  assert.match(collage, /\.rec-box--feedback\s*\{[^}]*background:\s*var\(--success\)/s,
+    '训练反馈卡要用绿色（--success）');
+  assert.match(collage, /\.rec-box--safety\s*\{/, '建议卡要按语义类上色');
+  assert.doesNotMatch(collage, /\.rec-box:nth-child\(\d\)\s*\{[^}]*background/s,
+    '配色不许再挂在 nth-child 上');
+});

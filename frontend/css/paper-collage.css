@@ -505,10 +505,12 @@
   .recommendations-grid .rec-box:nth-child(3) { --rec-rot: -0.9deg; z-index: 2; margin: -6px 0 0 4px; }
   .recommendations-grid .rec-box:nth-child(4) { --rec-rot: 1.9deg; z-index: 4; margin: -14px 0 0 -12px; }
 
-  .recommendations-grid .rec-box:nth-child(1) { background: var(--danger); color: var(--text-inverse); }
-  .recommendations-grid .rec-box:nth-child(2) { background: var(--accent-2); color: var(--text-inverse); }
-  .recommendations-grid .rec-box:nth-child(3) { background: var(--print-yellow); color: var(--print-brown); }
-  .recommendations-grid .rec-box:nth-child(4) { background: var(--print-brick); color: var(--text-inverse); }
+  /* 四张卡按**语义类**上色（不用 nth-child：DOM 顺序变了颜色就会错位）。
+     红 / 蓝 / 黄 / 绿 —— 训练反馈用绿色（产品指定）。 */
+  .recommendations-grid .rec-box--safety { background: var(--danger); color: var(--text-inverse); }
+  .recommendations-grid .rec-box--bias { background: var(--accent-2); color: var(--text-inverse); }
+  .recommendations-grid .rec-box--recovery { background: var(--print-yellow); color: var(--print-brown); }
+  .recommendations-grid .rec-box--feedback { background: var(--success); color: var(--text-inverse); }
 
   .recommendations-grid .rec-box :is(h3, h4, strong) { color: inherit; }
 
