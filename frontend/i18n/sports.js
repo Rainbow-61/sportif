@@ -21,4 +21,13 @@ window.SPORTIF_I18N_PAGE = Object.assign(window.SPORTIF_I18N_PAGE || {}, {
   // ── 卡片状态（js/sports.js 渲染）────────────────────────
   sports_status_active: { zh: '已上线', en: 'Available' },
   sports_status_reserved: { zh: '待上线', en: 'Coming soon' },
+
+  // ── 编辑便签与面板（js/sports-board.js 渲染）──────────────
+  sports_edit_note: { zh: '编辑我的项目', en: 'Edit my sports' },
+  sports_edit_title: { zh: '我的运动项目', en: 'My sports' },
+  sports_edit_hint: { zh: '勾选要挂在洞洞板上的运动', en: 'Tick the sports you want on the board' },
+  sports_edit_all: { zh: '全选', en: 'Select all' },
+  sports_edit_none: { zh: '清除', en: 'Clear' },
+  sports_edit_done: { zh: '完成', en: 'Done' },
+  sports_edit_empty: { zh: '一件都没选——洞洞板空着', en: 'Nothing selected — the board is empty' },
 });

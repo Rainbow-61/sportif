@@ -1398,10 +1398,9 @@ textarea {
 }
 
 /* 报告页的两个动作按钮：**贴在档案袋上方的小便签**（产品要求）。
-   原来它们在页面最下方、而且是裸 <button>（.btn-primary / .btn-secondary
-   全站都没有对应规则，一直渲染成浏览器原生按钮）。
-   便签的辨识靠三样：纸片底色 + 硬投影 + 轻微旋转（nth-child 错开角度）。
-   两条便签颜色分开：左白纸、右琥珀，便于一眼区分"上传"与"导出"。 */
+   便签的辨识靠三样：纸片底色 + 硬投影 + 轻微旋转 + 顶上一条纸胶带。
+   ⚠️ 便签样式抽成 `.sticky-note` 供多处复用（genes 页的两个动作按钮、
+   运动库页的"编辑我的项目"），不要再各写一套。 */
 .report-actions {
   display: flex;
   flex-wrap: wrap;
@@ -1412,7 +1411,7 @@ textarea {
   padding-right: var(--space-4);
 }
 
-.report-actions > button {
+.sticky-note {
   position: relative;
   padding: var(--space-3) var(--space-4);
   border: var(--skeu-line-width, 1px) solid var(--skeu-line, var(--brand-brown));
@@ -1423,7 +1422,7 @@ textarea {
   font-size: var(--text-xs);
   letter-spacing: 0.02em;
   cursor: pointer;
-  /* 硬投影：便签压在档案袋上的层次 */
+  /* 硬投影：便签压在纸上的层次 */
   box-shadow: var(--skeu-shadow-1, 2px 2px 0 rgba(43, 26, 16, 0.28));
   transform: rotate(-1.6deg);
   transition:
@@ -1431,14 +1430,14 @@ textarea {
     box-shadow var(--duration-fast) var(--ease-out);
 }
 
-/* 第二条换纸色与角度（避免两张完全一样的便签，看着像复制粘贴） */
-.report-actions > button:nth-child(2n) {
+/* 第二张便签换纸色与角度（避免两张完全一样，看着像复制粘贴） */
+.sticky-note--alt {
   background: var(--accent-dim);
   transform: rotate(1.8deg);
 }
 
 /* 便签顶上的"胶带"：半透明纸胶带，压住纸片的感觉 */
-.report-actions > button::before {
+.sticky-note::before {
   content: "";
   position: absolute;
   top: -7px;
@@ -1451,17 +1450,17 @@ textarea {
   pointer-events: none;
 }
 
-.report-actions > button:hover {
+.sticky-note:hover {
   transform: rotate(0deg) translateY(-2px);
   box-shadow: var(--skeu-shadow-2, 4px 4px 0 rgba(43, 26, 16, 0.28));
 }
 
-.report-actions > button:active {
+.sticky-note:active {
   transform: rotate(0deg) translateY(1px);
   box-shadow: var(--skeu-shadow-press, 1px 1px 0 rgba(43, 26, 16, 0.28));
 }
 
-.report-actions > button:focus-visible {
+.sticky-note:focus-visible {
   outline: 2px solid var(--accent-2-text);
   outline-offset: 3px;
 }

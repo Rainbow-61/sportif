@@ -145,6 +145,136 @@
   margin-bottom: -12px;
 }
 
+/* ── 编辑便签与面板（js/sports-board.js）──────────────────────────
+   便签贴在**板面右上方**；点它展开一张纸清单（勾选要上板的运动）。
+   便签本身的样式复用 styles.css 的 .sticky-note（与 genes 页那两个同一套）。 */
+.peg-note-slot {
+  position: absolute;
+  top: var(--space-4);
+  right: var(--space-5);
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--space-3);
+}
+
+/* 纸清单：与便签同一套"纸 + 硬投影 + 实色描边" */
+.peg-panel {
+  width: 220px;
+  padding: var(--space-4);
+  border: var(--skeu-line-width) solid var(--skeu-line);
+  border-radius: var(--skeu-radius-paper);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--skeu-shadow-2);
+  transform: rotate(-0.6deg);
+}
+
+.peg-panel__title {
+  margin: 0 0 var(--space-1);
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--title);
+}
+
+.peg-panel__hint {
+  margin: 0 0 var(--space-3);
+  font-size: var(--text-2xs);
+  line-height: 1.6;
+  color: var(--text-muted);
+}
+
+.peg-panel__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px dashed var(--skeu-line-soft, rgba(78, 49, 30, 0.55));
+}
+
+.peg-check {
+  border-bottom: 1px dashed var(--skeu-line-soft, rgba(78, 49, 30, 0.55));
+}
+
+.peg-check label {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) 0;
+  font-size: var(--text-xs);
+  cursor: pointer;
+}
+
+.peg-check input[type="checkbox"] {
+  width: 15px;
+  height: 15px;
+  accent-color: var(--danger);   /* 勾选色跟主题红走（浏览器原生控件） */
+  cursor: pointer;
+}
+
+.peg-panel__actions {
+  display: flex;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+}
+
+.peg-panel__btn {
+  padding: var(--space-1) var(--space-3);
+  border: var(--skeu-line-width) solid var(--skeu-line);
+  border-radius: var(--radius-sm);
+  background: var(--surface-strong);
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  cursor: pointer;
+}
+
+.peg-panel__btn--primary {
+  background: var(--danger);
+  color: var(--text-inverse);
+}
+
+.peg-panel__btn:hover {
+  box-shadow: var(--skeu-shadow-1);
+}
+
+.peg-panel__btn:focus-visible,
+.peg-check input:focus-visible {
+  outline: 2px solid var(--accent-2-text);
+  outline-offset: 2px;
+}
+
+/* 空板提示（一件都没勾） */
+.peg-empty {
+  margin: 0;
+  padding: var(--space-7) 0;
+  text-align: center;
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  color: var(--text);
+}
+
+/* 编辑模式：挂件可抓取（拖拽在下一步接入），并压掉悬停卡片的漂浮感 */
+.pegboard.is-editing .peg-sport {
+  cursor: grab;
+}
+
+.pegboard.is-editing .peg-sport:hover .peg-rack {
+  transform: none;
+}
+
+@media (max-width: 640px) {
+  .peg-note-slot {
+    top: var(--space-3);
+    right: var(--space-3);
+  }
+
+  .peg-panel {
+    width: 190px;
+  }
+}
+
 /* ── 悬停小卡片（名称 / 说明 / 状态）──────────────────────────────
    替代原来挂在下面的常驻标签。鼠标悬停与键盘聚焦都会出现；
    `pointer-events: none` 让它不挡鼠标（否则会出现"卡片盖住挂件→鼠标离开→卡片消失"

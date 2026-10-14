@@ -103,7 +103,12 @@
       : `<div ${common} role="group" tabindex="0" aria-label="${escapeHtml(`${name} · ${status}`)}" aria-describedby="${tipId}">${rack}${tip}</div>`;
   }
 
-  function render() {
+  /**
+   * 渲染洞洞板。
+   * @param {string[]} [selectedIds] 只渲染这些运动（不传 = 全部上板的运动）。
+   *   选择状态由 js/sports-board.js 管理（localStorage），这里只负责画。
+   */
+  function render(selectedIds) {
     const host = document.getElementById('pegboardGrid');
     if (!host) return;
 
@@ -123,8 +128,17 @@
     }
 
     const repo = window.SportRepository;
-    const sports = repo && typeof repo.getOnBoard === 'function' ? repo.getOnBoard() : [];
-    host.innerHTML = sports.map(cardHTML).join('');
+    const all = repo && typeof repo.getOnBoard === 'function' ? repo.getOnBoard() : [];
+    const list = Array.isArray(selectedIds)
+      ? all.filter((sport) => selectedIds.includes(sport.id))
+      : all;
+
+    if (!list.length) {
+      // 一件都没勾：把空态说出来，不要留一块莫名其妙的空板
+      host.innerHTML = `<p class="peg-empty">${t('sports_edit_empty', '一件都没选——洞洞板空着')}</p>`;
+      return;
+    }
+    host.innerHTML = list.map(cardHTML).join('');
   }
 
   document.addEventListener('DOMContentLoaded', render);
