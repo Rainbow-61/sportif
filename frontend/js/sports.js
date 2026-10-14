@@ -54,13 +54,17 @@
     return bag[currentLanguage()] || bag.zh || bag.en || fallback || '';
   }
 
-  /** 一个"挂钩 + 器材"的挂件；没有画法就不占位 */
+  /** 一个"挂钩 + 器材"的挂件；没有画法就不占位。
+   *  靠底板站着的器材（自行车）不挂挂钩 —— 上面再挂个钩子会自相矛盾。 */
   function unitHTML(gearKey) {
     const art = window.SportsArt;
     if (!art) return '';
     const gear = art.gear(gearKey);
     if (!gear) return '';
-    return `<div class="peg-unit">${art.hook()}${gear}</div>`;
+    const hook = typeof art.isFreestanding === 'function' && art.isFreestanding(gearKey)
+      ? ''
+      : art.hook();
+    return `<div class="peg-unit">${hook}${gear}</div>`;
   }
 
   function cardHTML(sport) {
@@ -84,7 +88,12 @@
       + '</span>';
 
     const rack = `<span class="peg-rack">${unit}</span>`;
-    const common = `class="peg-sport" data-sport="${escapeHtml(sport.id)}" data-status="${escapeHtml(sport.status)}"`;
+    // 尺寸表在图形库里（单一来源）：写成 --art-scale 交给 CSS 算实际边长。
+    // 大件（自行车那档）跨两列，否则 296px 的车会把所在列撑破、和邻格挤在一起。
+    const scale = typeof window.SportsArt?.scale === 'function' ? window.SportsArt.scale(gearKey) : 1;
+    const span = scale >= 3.5 ? ' data-span="2"' : '';
+    const common = `class="peg-sport" data-sport="${escapeHtml(sport.id)}" data-status="${escapeHtml(sport.status)}"`
+      + `${span} style="--art-scale: ${scale.toFixed(4)}"`;
 
     // 已上线：真链接；待上线：可聚焦的 group（不是链接，但键盘也能看到卡片）
     return isActive

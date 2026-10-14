@@ -104,22 +104,29 @@
       '<path class="art__gleam" d="M29 8v48"/>' +
       '</g>',
 
-    /** 公路车：侧视图。车轮（胎圈 + 简化轮辐）+ 车架（描边）+ 车座 + 弯把 + 牙盘。
+    /** 公路车：侧视图 + **底板**（产品要求"下方生成一个底板托着车"）。
+     *  底板画在**同一张图里**（不是 CSS 伪元素）：这样它跟着车一起缩放，
+     *  也不会在格子里多出一个需要单独定位的元素。
      *  ⚠️ 车架用 `art__stroke`（描边类）而不是填充：几根管子用填充画要拼一堆平行四边形，
-     *     描边一根 path 就够，缩放时也不会变形。 */
+     *     描边一根 path 就够，缩放时也不会变形。
+     *  ⚠️ 这辆是**唯一不挂挂钩**的器材（`FREESTANDING`）：它站在底板上，
+     *     上面再挂个钩子会自相矛盾。 */
     bicycle:
-      '<circle class="art__tire" cx="16" cy="43" r="13"/>' +
-      '<circle class="art__tire" cx="48" cy="43" r="13"/>' +
-      // 轮辐（每只轮子 4 根，再多在这个尺寸下会糊）
-      '<path class="art__line" d="M16 30v26M3 43h26M48 30v26M35 43h26" fill="none"/>' +
+      // 底板 + 板上一道高光
+      '<rect class="art__metal" x="2" y="54" width="60" height="7" rx="3"/>' +
+      '<path class="art__gleam" d="M7 57h50"/>' +
+      // 车轮：胎圈 + 轮辐
+      '<circle class="art__tire" cx="15" cy="40" r="12"/>' +
+      '<circle class="art__tire" cx="49" cy="40" r="12"/>' +
+      '<path class="art__line" d="M15 28v24M3 40h24M49 28v24M37 40h24" fill="none"/>' +
       // 车架：后轴—五通—座管—上管—头管—前叉
-      '<path class="art__stroke" d="M16 43h15M31 43l-4-21M27 22l17 3M31 43l13-18M16 43l11-21M44 25l4 18"/>' +
+      '<path class="art__stroke" d="M15 40h16M31 40l-4-21M27 19l18 2M31 40l14-19M15 40l12-21M45 21l4 19"/>' +
       // 车座 / 弯把 / 牙盘 / 曲柄
-      '<rect class="art__body" x="20" y="17" width="14" height="5" rx="2.5"/>' +
-      '<path class="art__stroke" d="M44 25h5a4 4 0 0 1 4 4v2"/>' +
-      '<circle class="art__metal" cx="31" cy="43" r="5"/>' +
-      '<path class="art__line" d="M31 43l6 5" fill="none"/>' +
-      '<path class="art__gleam" d="M12 36a13 13 0 0 1 5-6"/>',
+      '<rect class="art__body" x="19" y="13" width="15" height="5" rx="2.5"/>' +
+      '<path class="art__stroke" d="M45 21h5a4 4 0 0 1 4 4v2"/>' +
+      '<circle class="art__metal" cx="31" cy="40" r="5"/>' +
+      '<path class="art__line" d="M31 40l6 5" fill="none"/>' +
+      '<path class="art__gleam" d="M11 33a12 12 0 0 1 5-6"/>',
 
     /** 网球拍 + 球：拍面线床 + 拍喉 + 握把，配一只带球缝的球。
      *  参考图（白框红弦）→ 按我们的语言：拍框用 --art-body、球用 --art-accent。 */
@@ -152,6 +159,31 @@
       '<path class="art__line" d="M10.5 49l-2.6-7M13 49v-8M15.5 49l2.6-7" fill="none"/>',
   };
 
+  /**
+   * 尺寸表：每件器材相对"基础尺寸"（56px）的**线性**倍率。
+   *
+   * ⚠️ 产品是按"看起来大几倍"（= **面积**倍数）提需求的，所以这里写的是线性倍率，
+   *    换算关系：线性 = √(面积倍数)。留档免得下次又算错：
+   *      跑鞋     = 1        56px   基准（产品拿它当参照物）
+   *      登山包   = 2        112px  面积 4 倍于跑鞋（产品原话"体积 4 倍"）
+   *      网球/羽毛球 = 2     112px  产品："和包差不多大"
+   *      雪板     = √2.7×2 ≈ 3.29   184px  面积 2.7 倍于**包**
+   *      自行车   = √7×2   ≈ 5.29   296px  面积 7 倍于**包**（带底板，且不挂挂钩）
+   *    想改大小只动这张表（JS 会把它写成各挂件的 --art-scale），不用碰图形与 CSS。
+   */
+  const SIZES = {
+    shoe: 1,
+    frisbee: 1,
+    backpack: 2,
+    tennis: 2,
+    badminton: 2,
+    snowboard: 2 * Math.sqrt(2.7),
+    bicycle: 2 * Math.sqrt(7),
+  };
+
+  /** 不挂挂钩的器材：靠底板站着（目前只有自行车）。 */
+  const FREESTANDING = new Set(['bicycle']);
+
   window.SportsArt = {
     /** 挂件的挂钩 */
     hook: () => svg('hook', HOOK),
@@ -159,5 +191,9 @@
     gear: (key) => (GEAR[key] ? svg(key, GEAR[key]) : ''),
     /** 支持的器材键（守门测试用） */
     gearKeys: () => Object.keys(GEAR),
+    /** 该器材的线性倍率（默认 1） */
+    scale: (key) => SIZES[key] || 1,
+    /** 是否靠底板站着、不挂挂钩 */
+    isFreestanding: (key) => FREESTANDING.has(key),
   };
 }());

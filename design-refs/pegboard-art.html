@@ -45,32 +45,28 @@
 
   <script src="../frontend/data/sport-repository.js"></script>
   <script src="../frontend/js/sports-art.js"></script>
+  <script src="../frontend/js/sports.js"></script>
   <script>
     (function () {
       var art = window.SportsArt;
       var repo = window.SportRepository;
       var host = document.getElementById('sheet');
 
-      function cell(gearKey, sport) {
-        var name = (sport.names && sport.names.zh) || gearKey;
-        var desc = (sport.descs && sport.descs.zh) || '';
-        return '<div class="peg-sport" data-sport="' + sport.id + '" data-status="' + sport.status + '">'
-          + '<span class="peg-rack"><span class="peg-unit">' + art.hook() + art.gear(gearKey) + '</span></span>'
-          + '<span class="peg-tip">'
-          + '<span class="peg-tip__name">' + gearKey + ' · ' + name + '</span>'
-          + (desc ? '<span class="peg-tip__desc">' + desc + '</span>' : '')
-          + '<span class="peg-tip__status">' + sport.status + '</span>'
-          + '</span></div>';
-      }
-
+      // 直接复用页面的渲染函数：对照表与真实页面**永远一致**
+      // （倍率、挂钩、跨列、卡片结构全都同源，改页面这里自动跟上）
       var html = '';
       repo.getOnBoard().forEach(function (sport) {
-        sport.gear.forEach(function (key) { html += cell(key, sport); });
+        html += window.SportsPegboard.cardHTML(sport);
       });
-      // 顺带把所有键（含未被数据引用的）也列出来，避免"画了但没人用"
+      // 顺带把"画了但数据没引用"的也列出来，避免死图形
       art.gearKeys().forEach(function (key) {
         var used = repo.getOnBoard().some(function (s) { return s.gear.indexOf(key) >= 0; });
-        if (!used) html += cell(key, { id: 'unused-' + key, status: 'reserved', names: { zh: '（未被数据引用）' } });
+        if (!used) {
+          html += window.SportsPegboard.cardHTML({
+            id: 'unused-' + key, status: 'reserved', gear: [key],
+            names: { zh: '（未被数据引用）' }, descs: { zh: '这个图形没有任何运动在用' },
+          });
+        }
       });
       host.innerHTML = html;
     }());

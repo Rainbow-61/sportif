@@ -197,21 +197,44 @@ test('⑥ 页面装配：CSS/脚本齐备且图形库先于页面脚本', () => 
   assert.match(NAV, /href: 'sports\.html', key: 'nav_sports'/);
 });
 
-test('⑦ 器材尺寸是一处可调的倍率（登山包按产品要求 4 倍）', () => {
+test('⑦ 尺寸表在图形库里（单一来源），大件跨两列，自行车靠底板站着', () => {
+  const env = bootSports();
+  const art = env.sandbox.window.SportsArt;
+  const repo = env.sandbox.window.SportRepository;
+  const { cardHTML } = env.sandbox.window.SportsPegboard;
+
+  // 产品口径：按"看起来大几倍"（= 面积倍数）提需求 → 线性 = √面积
+  const bag = art.scale('backpack');
+  assert.equal(bag, 2, '登山包是参照物：面积 4 倍于跑鞋 → 线性 2');
+  assert.ok(Math.abs(art.scale('bicycle') / bag - Math.sqrt(7)) < 1e-6,
+    '自行车：面积应是**包**的 7 倍（线性 = √7 × 包）');
+  assert.ok(Math.abs(art.scale('snowboard') / bag - Math.sqrt(2.7)) < 1e-6,
+    '雪板：面积应是**包**的 2.7 倍（线性 = √2.7 × 包）');
+  assert.equal(art.scale('tennis'), bag, '网球拍应与包差不多大');
+  assert.equal(art.scale('badminton'), bag, '羽毛球拍应与包差不多大');
+
+  // 倍率由 JS 写成行内 --art-scale（CSS 只负责算边长），大件跨两列
+  const bike = cardHTML(repo.getById('cycling'));
+  assert.match(bike, /style="--art-scale: [\d.]+"/, '倍率要由 JS 写成行内变量');
+  assert.match(bike, /data-span="2"/, '大件（自行车）要跨两列');
+  assert.doesNotMatch(cardHTML(repo.getById('running')), /data-span/, '跑鞋这种小件不跨列');
+
+  // 自行车靠底板站着：不挂挂钩；其它器材照常挂
+  assert.doesNotMatch(bike, /art--hook/, '自行车不该再有挂钩（它站在底板上）');
+  assert.match(bike, /art--bicycle/);
+  assert.match(cardHTML(repo.getById('running')), /art--hook/, '其它器材照常挂挂钩');
+  assert.match(art.gear('bicycle'), /class="art__metal" x="2" y="54"/, '底板要画在自行车图形内');
+
+  // CSS 侧：尺寸机制 + 跨列规则；倍率不该再写死在 CSS 里
   const body = stripComments(PEG_CSS);
-
-  // 尺寸 = --art-base × --art-scale：改一个数就能调某件器材，不用碰 SVG
-  assert.match(body, /\.art\s*\{[^}]*--art-size:\s*calc\(var\(--art-base[^)]*\)\s*\*\s*var\(--art-scale/s,
-    '尺寸要用 base × scale 表达（否则"某件器材要更大"就得逐个写死宽高）');
-
-  const scale = /\.art--backpack\s*\{[^}]*--art-scale:\s*([\d.]+)/s.exec(body);
-  assert.ok(scale, '登山包要有自己的倍率（产品要求体积是跑鞋的 4 倍）');
-  assert.ok(Number(scale[1]) >= 1.5,
-    `登山包倍率 ${scale[1]} 太小，看不出"比跑鞋大很多"（面积 4 倍 → 线性 2）`);
+  assert.match(body, /--art-size:\s*calc\(var\(--art-base[^)]*\)\s*\*\s*var\(--art-scale/s,
+    '尺寸要由 base × scale 算出');
+  assert.match(body, /\.peg-sport\[data-span="2"\]\s*\{[^}]*grid-column:\s*span 2/, '跨列规则要在');
+  assert.doesNotMatch(body, /\.art--backpack/, '倍率已移到图形库的尺寸表，不该再写死在 CSS');
 
   // 包体上的印刷标不能写成文字（这个尺寸下字会糊）
   assert.match(body, /\.art__mark\s*\{/, '印刷/品牌标要有 art__mark 类（只用白条，不写文字）');
-  const art = read('js/sports-art.js');
-  assert.match(art, /class="art__mark"/, '登山包要用 art__mark 画印刷标');
-  assert.doesNotMatch(art, /<text|font-family/, '图形里不写文字（缩放后会糊，也不便于换语言）');
+  const artSource = read('js/sports-art.js');
+  assert.match(artSource, /class="art__mark"/, '登山包要用 art__mark 画印刷标');
+  assert.doesNotMatch(artSource, /<text|font-family/, '图形里不写文字（缩放后会糊，也不便于换语言）');
 });
