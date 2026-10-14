@@ -235,85 +235,228 @@
 /* 待上线的挂件：阴影淡一点（与说明卡片的状态语言一致） */
 .peg-sport[data-status="reserved"] .peg-rack::after { opacity: 0.82; }
 
-/* ── ④ 基因档案袋：纸质感（**档案袋本身不斜**，斜的是插在边上的小标题便签）──
-   产品要求（2026-10）：
-     · 档案袋表面要有纸质纹理（纤维 + 细颗粒），不要太"塑料平"；
-     · 三个小标题做成**斜着插在袋子边上的便签**，各自角度不同；
-     · **不要很多胶带**（封面上的胶带已去掉）；
-     · 加一个**回形针**别在档案上（用 data-URI 画，不加 DOM 节点）。
-   仍然不动折叠机制（.folder__body-wrap）与夹子五金件的硬投影。 */
+/* ── ④ 基因档案 → 散落纸片拼贴（genes.html）─────────────────────────
+   产品要求（2026-10）：把"规整的卡片列表"改成"散落在桌面上的纸片"：
+     · 一张大底纸当**桌面**（米白），其余纸片散落在上面；
+     · 三张纸片（运动基因概览 / 基因位点详情 / 训练建议）**各自独立、错落、互相压边**，
+       选中那张浮在最上面，其余只露出边；
+     · "档案 · x.y.z" 深棕标签 → 一张**斜贴的小纸条**（胶带固定）；
+     · 档案信息（编号/日期/使用者/位点）→ 一张**较小的纸片**贴在右下角（图钉固定）；
+     · 每张纸片 -3°~+3° 轻微旋转、尺寸不一、左上光源的柔纸投影、文字直接印在纸上。
+   结构一个节点都没加：桌面 = .folder-shell，小纸条 = .folder-shell__tab，
+   三张纸片 = .folder，信息纸片 = .folder-label（全部沿用现有 DOM）。
+   ⚠️ 这一版**有意推翻**上一轮的"档案袋本身不斜 + 保留底部口袋"：
+      不再是"袋子"隐喻，而是"桌面上的散纸"，所以口袋去掉、纸片允许旋转。
+   ⚠️ 折叠机制（.folder__body-wrap 的 grid-template-rows）仍然一个字都不碰。 */
 @media (min-width: 768px) {
-  /* 封面：保持方正（**不旋转**），柔纸投影 + 纸纹理 */
+  /* ── A. 桌面大纸：整个拼贴的底 ── */
   .folder-shell {
+    background: var(--surface);          /* 米白桌面（不再是牛皮纸封套） */
+    border-color: var(--skeu-line);
     border-radius: 3px;
+    padding: var(--space-6) var(--space-5) 190px;   /* 底部留出右下角信息纸的位置 */
+    min-height: 560px;
     box-shadow:
-      0 2px 3px rgba(36, 26, 20, 0.14),
-      0 10px 20px rgba(36, 26, 20, 0.13),
-      0 22px 34px rgba(36, 26, 20, 0.08);
-    /* ⚠️ 不写 transform：档案袋是"放在桌上"的，歪着会显得不稳 */
+      0 2px 3px rgba(36, 26, 20, 0.13),
+      0 12px 24px rgba(36, 26, 20, 0.12),
+      0 30px 44px rgba(36, 26, 20, 0.07);
   }
 
-  /* 纸纹理：叠在既有的 .skeu-paper 噪声**之上**（用伪元素，不覆盖它的 background） */
+  /* 桌面自己的纸纹理（叠在 .skeu-paper 的噪声之上；横竖都均匀重复会像方格纸，
+     所以纵向那层压到几乎看不见） */
   .folder-shell::before {
     content: "";
     position: absolute;
     inset: 0;
     border-radius: inherit;
     pointer-events: none;
-    /* 横向纤维 + 极淡的纵向纹 + 细颗粒。
-       ⚠️ 横竖都用"均匀重复"会叠成方格纸，所以纵向那层压到几乎看不见。 */
     background-image:
-      repeating-linear-gradient(88deg, rgba(78, 49, 30, 0.032) 0 1px, transparent 1px 4px),
-      repeating-linear-gradient(2deg, rgba(255, 253, 247, 0.06) 0 1px, transparent 1px 7px),
-      repeating-linear-gradient(0deg, rgba(78, 49, 30, 0.022) 0 1px, transparent 1px 3px);
+      repeating-linear-gradient(88deg, rgba(78, 49, 30, 0.028) 0 1px, transparent 1px 4px),
+      repeating-linear-gradient(2deg, rgba(255, 253, 247, 0.05) 0 1px, transparent 1px 7px),
+      repeating-linear-gradient(0deg, rgba(78, 49, 30, 0.02) 0 1px, transparent 1px 3px);
     opacity: 0.45;
     z-index: 0;
   }
 
-  /* 回形针：别在档案袋右上角（data-URI 的线材图形，无 DOM、无 filter）。
-     ⚠️ 挂 .folder-stack::after 而**不是** .folder-shell::after ——
-     后者是 folder.css 的**底部前挡片（口袋）**，占用它会把口袋弄没。 */
-  .folder-stack::after {
-    content: "";
+  /* 口袋去掉：这里是桌面，不是档案袋 */
+  .folder-shell::after { display: none; }
+
+  /* ── B. "档案 · x.y.z" → 斜贴的小纸条（胶带固定）── */
+  .folder-shell__tab {
     position: absolute;
-    top: 6px;
-    right: 26px;
-    width: 30px;
-    height: 54px;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 72'%3E%3Cpath d='M15 66V15a7 7 0 0 1 14 0v37a11 11 0 0 1-22 0V24' fill='none' stroke='%238ba8b5' stroke-width='3.4' stroke-linecap='round'/%3E%3C/svg%3E");
-    background-repeat: no-repeat;
-    background-size: 30px 54px;
-    pointer-events: none;
-    z-index: 7;
-  }
-
-  /* 三层纸的**水平错位**保留（像抽屉里叠着的纸），但整体不斜 */
-  .folder {
-    transform: none;
-  }
-
-  /* 小标题 = 斜着插在边上的便签：各自角度不同，绕底边旋转（"插进去"的感觉） */
-  .folder__tab {
+    top: var(--space-4);
+    left: var(--space-5);
+    z-index: 6;
+    margin: 0;
+    padding: 2px var(--space-3);
     background: var(--surface-strong);
+    color: var(--text);
     border: var(--skeu-line-width) solid var(--skeu-line);
     border-radius: 2px;
     box-shadow:
       0 1px 2px rgba(36, 26, 20, 0.16),
       0 5px 10px rgba(36, 26, 20, 0.10);
+    transform: rotate(-2.6deg);
+  }
+
+  /* 胶带（半透明复古黄 + 两侧虚线），斜着压在纸条上缘 */
+  .folder-shell__tab::after {
+    content: "";
+    position: absolute;
+    top: -9px;
+    left: 50%;
+    width: 54px;
+    height: 17px;
+    transform: translateX(-50%) rotate(-4deg);
+    background: rgba(245, 184, 46, 0.55);
+    border-left: 1px dashed rgba(74, 42, 30, 0.30);
+    border-right: 1px dashed rgba(74, 42, 30, 0.30);
+    box-shadow: 0 1px 2px rgba(36, 26, 20, 0.10);
+    pointer-events: none;
+  }
+
+  /* ── C. 三张纸片：错落 + 互相压边 + 尺寸不一 ──
+     尺寸按"重要性"给：位点详情最大，概览次之，训练建议最小。 */
+  .folder-stack {
+    position: relative;
+    z-index: 2;
+    padding-bottom: var(--space-4);
+  }
+
+  .folder {
+    position: relative;
+    transform: rotate(var(--paper-rot, 0deg));
+    transform-origin: 50% 0%;
+    transition: transform var(--duration-fast) var(--ease-out);
+  }
+
+  /* 纸片 1：运动基因概览 */
+  .folder--overview {
+    --paper-rot: -1.7deg;
+    z-index: 3;
+    width: 93%;
+    margin: var(--space-5) 0 0 1%;
+  }
+
+  /* 纸片 2：基因位点详情（最重要 → 最宽、压在最上面） */
+  .folder--loci {
+    --paper-rot: 1.1deg;
+    z-index: 5;
+    width: 100%;
+    margin: -14px 0 0 0;
+  }
+
+  /* 纸片 3：训练建议（次要 → 最窄、压在下面） */
+  .folder--advice {
+    --paper-rot: -2.4deg;
+    z-index: 2;
+    width: 88%;
+    margin: -14px 0 0 7%;
+  }
+
+  /* 展开的那张浮到最上面；收起的两张只露标签边，标签必须仍然可点 */
+  .folder.is-open { z-index: 8; }
+  .folder:not(.is-open) .folder__heading { position: relative; z-index: 9; }
+  .folder:not(.is-open):hover { z-index: 7; }
+
+  /* 收起的纸片高度为 0，但上下 1px 边框还在 → 会露出两条"没有纸的长横线"。
+     只在"已增强（可折叠）"状态下收掉边框；JS 未加载时三层全展开，边框照常。 */
+  .folder-stack.is-enhanced .folder:not(.is-open) .folder__body {
+    border-width: 0;
+    box-shadow: none;
+  }
+
+  .folder__heading { margin: 0; }
+
+  /* ── D. 档案信息 → 右下角的小纸片（图钉固定）── */
+  .folder-label {
+    position: absolute;
+    right: var(--space-5);
+    bottom: var(--space-6);
+    z-index: 4;
+    width: 214px;
+    padding: var(--space-4);
+    background: var(--surface-strong);
+    border: var(--skeu-line-width) solid var(--skeu-line);
+    border-radius: 2px;
+    box-shadow:
+      0 1px 2px rgba(36, 26, 20, 0.16),
+      0 6px 13px rgba(36, 26, 20, 0.11);
+    transform: rotate(2.1deg);
+  }
+
+  /* 图钉：一个小圆点（含高光），钉在纸片上缘中间 */
+  .folder-label::after {
+    content: "";
+    position: absolute;
+    top: -7px;
+    left: 50%;
+    width: 15px;
+    height: 15px;
+    transform: translateX(-50%);
+    border-radius: 50%;
+    background: var(--danger);
+    border: var(--skeu-line-width) solid var(--skeu-line);
+    box-shadow: var(--skeu-shadow-1);
+    pointer-events: none;
+  }
+
+  .folder-label::before {
+    content: "";
+    position: absolute;
+    top: -4px;
+    left: calc(50% - 2px);
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: rgba(255, 253, 247, 0.8);
+    pointer-events: none;
+    z-index: 1;
+  }
+
+  /* 回形针：别在桌面右上角（data-URI 线材图形，不加 DOM、不用 filter）*/
+  .folder-stack::after {
+    content: "";
+    position: absolute;
+    top: -34px;
+    right: 4px;
+    width: 28px;
+    height: 50px;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 72'%3E%3Cpath d='M15 66V15a7 7 0 0 1 14 0v37a11 11 0 0 1-22 0V24' fill='none' stroke='%238ba8b5' stroke-width='3.4' stroke-linecap='round'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-size: 28px 50px;
+    pointer-events: none;
+    z-index: 7;
+  }
+
+  /* 纸页本体：柔纸投影 + 2px 圆角（左上光源 → 偏移一律右下）*/
+  .folder__body {
+    border-radius: 2px;
+    box-shadow:
+      0 1px 2px rgba(36, 26, 20, 0.14),
+      0 5px 11px rgba(36, 26, 20, 0.10);
+  }
+
+  /* 三层标签：红 / 蓝 / 黄主题色；正文纸仍是纸白（信息密度高，底色不上色）*/
+  .folder--overview .folder__tab { background: var(--danger); color: var(--text-inverse); }
+  .folder--loci .folder__tab { background: var(--accent-2); color: var(--text-inverse); }
+  .folder--advice .folder__tab { background: var(--print-yellow); color: var(--print-brown); }
+
+  /* 便签式倾斜 + 绕底边旋转（"插在纸上"的感觉）；悬停必须重写 transform */
+  .folder__tab {
     transform: rotate(var(--tab-rot, -2deg));
     transform-origin: 50% 100%;
+    box-shadow:
+      0 1px 2px rgba(36, 26, 20, 0.16),
+      0 5px 10px rgba(36, 26, 20, 0.10);
     transition: transform var(--duration-fast) var(--ease-out),
                 box-shadow var(--duration-fast) var(--ease-out);
-    /* 便签的纸纹理（与封面同一套纤维，弱一档） */
-    background-image:
-      repeating-linear-gradient(90deg, rgba(78, 49, 30, 0.045) 0 1px, transparent 1px 5px);
   }
 
   .folder--overview .folder__tab { --tab-rot: -2.8deg; }
-  .folder--loci .folder__tab { --tab-rot: 2.4deg; }
-  .folder--advice .folder__tab { --tab-rot: -1.6deg; }
+  .folder--loci .folder__tab { --tab-rot: 2.2deg; }
+  .folder--advice .folder__tab { --tab-rot: -1.8deg; }
 
-  /* 悬停/键盘聚焦：绕同一个轴轻抬（⬆️ 必须重写，folder.css 的 translateY 会把旋转吃掉） */
   .folder__tab:hover,
   .folder__tab:focus-visible {
     transform: rotate(var(--tab-rot, -2deg)) translateY(-2px);
@@ -322,49 +465,12 @@
       0 9px 16px rgba(36, 26, 20, 0.12);
   }
 
-  /* 纸页本体：硬投影 → 纸投影 + 圆角 2px */
-  .folder__body {
-    border-radius: 2px;
-    box-shadow:
-      0 1px 2px rgba(36, 26, 20, 0.14),
-      0 4px 9px rgba(36, 26, 20, 0.10);
-  }
-
-  /* 档案标签：像一张贴上去的小标签，**不斜**（档案袋上的信息要正着看） */
-  .folder-label {
-    border-radius: 2px;
-    box-shadow:
-      0 1px 2px rgba(36, 26, 20, 0.14),
-      0 5px 11px rgba(36, 26, 20, 0.11);
-    transform: none;
-  }
-
-  /* 折叠动画会裁切内容，所以**不给 .folder__body-wrap 加旋转/过渡** */
-}
-
-/* 档案袋的纸材质同样尊重"减少动态效果"（只关动画，静态倾斜保留：它是外形不是动画） */
-@media (prefers-reduced-motion: reduce) {
-  .folder__tab {
-    transition: none;
-  }
-
-  .folder__tab:hover,
-  .folder__tab:focus-visible {
-    transform: rotate(var(--tab-rot, -2deg));
-  }
-}
-
-/* ── ⑤ 建议卡片 + 档案袋分栏：遮挡关系（同四个统计）+ 红蓝黄主题色 ────
-   产品要求：这两处也要像四个统计那样**互相压住**，并且用红/蓝/黄的主题色。
-   主题色令牌：红 --danger / --brand-red / --print-brick、蓝 --accent-2（= --brand-blue）、
-   黄 --print-yellow。文字色跟着底色走（黄底必须配深字，否则读不了）。 */
-@media (min-width: 768px) {
-  /* A. 四张训练建议卡：2×2 网格 → 互相压住的纸片 */
+  /* ── E. 四张训练建议卡：也是散落的纸片（互相压边 + 红蓝黄主题色）── */
   .recommendations-grid {
     display: flex;
     flex-wrap: wrap;
     align-items: flex-start;
-    gap: 0;                     /* 重叠用负外边距制造 */
+    gap: 0;
     overflow: visible;
     padding: var(--space-3) 0 var(--space-5);
   }
@@ -384,34 +490,17 @@
                 box-shadow var(--duration-fast) var(--ease-out);
   }
 
-  /* 大小/角度/层级各不相同：左上、右上、左下、右下 */
   .recommendations-grid .rec-box:nth-child(1) { --rec-rot: -1.8deg; z-index: 1; margin: 10px 0 0 0; }
   .recommendations-grid .rec-box:nth-child(2) { --rec-rot: 1.3deg; z-index: 3; margin: 0 0 0 -16px; }
   .recommendations-grid .rec-box:nth-child(3) { --rec-rot: -0.9deg; z-index: 2; margin: -6px 0 0 4px; }
   .recommendations-grid .rec-box:nth-child(4) { --rec-rot: 1.9deg; z-index: 4; margin: -14px 0 0 -12px; }
 
-  /* 红 / 蓝 / 黄 / 红（两块红用深浅两档，避免看起来是重复色块） */
-  .recommendations-grid .rec-box:nth-child(1) {
-    background: var(--danger);
-    color: var(--text-inverse);
-  }
+  .recommendations-grid .rec-box:nth-child(1) { background: var(--danger); color: var(--text-inverse); }
+  .recommendations-grid .rec-box:nth-child(2) { background: var(--accent-2); color: var(--text-inverse); }
+  .recommendations-grid .rec-box:nth-child(3) { background: var(--print-yellow); color: var(--print-brown); }
+  .recommendations-grid .rec-box:nth-child(4) { background: var(--print-brick); color: var(--text-inverse); }
 
-  .recommendations-grid .rec-box:nth-child(2) {
-    background: var(--accent-2);
-    color: var(--text-inverse);
-  }
-
-  .recommendations-grid .rec-box:nth-child(3) {
-    background: var(--print-yellow);
-    color: var(--print-brown);      /* 黄底必须深字 */
-  }
-
-  .recommendations-grid .rec-box:nth-child(4) {
-    background: var(--print-brick);
-    color: var(--text-inverse);
-  }
-
-  /* 卡片内部的强调线/标签也要跟着底色走得通 */
+  /* 文字直接印在纸上：不加背景框 */
   .recommendations-grid .rec-box :is(h3, h4, strong) { color: inherit; }
 
   .recommendations-grid .rec-box:hover,
@@ -423,35 +512,25 @@
       0 9px 18px rgba(36, 26, 20, 0.14),
       0 20px 30px rgba(36, 26, 20, 0.08);
   }
+}
 
-  /* B. 档案袋的三层分栏：上层压住下层的边（现只有水平错位，没有遮挡） */
-  .folder-stack > .folder + .folder { margin-top: -12px; }
-
-  /* 展开的那层必须压在最上面，否则它的纸页会被下一层盖住 */
-  .folder-stack > .folder { position: relative; }
-  .folder-stack > .folder.is-open { z-index: 6; }
-
-  /* 三层标签用红 / 蓝 / 黄，正文纸仍是纸白（信息密度高，底色不能上色） */
-  .folder--overview .folder__tab {
-    background: var(--danger);
-    color: var(--text-inverse);
+/* 尊重"减少动态效果"：只关过渡，静态倾斜保留（它是外形，不是动画）*/
+@media (prefers-reduced-motion: reduce) {
+  .folder,
+  .folder__tab,
+  .recommendations-grid .rec-box {
+    transition: none;
   }
 
-  .folder--loci .folder__tab {
-    background: var(--accent-2);
-    color: var(--text-inverse);
+  .folder__tab:hover,
+  .folder__tab:focus-visible {
+    transform: rotate(var(--tab-rot, -2deg));
   }
 
-  .folder--advice .folder__tab {
-    background: var(--print-yellow);
-    color: var(--print-brown);      /* 黄底必须深字 */
+  .recommendations-grid .rec-box:hover,
+  .recommendations-grid .rec-box:focus-within {
+    transform: rotate(var(--rec-rot, 0deg));
   }
-
-  /* 与标签同色的细边：**只在本层展开时显示** ——
-     折叠态高度为 0，彩色上边框会变成一条没有纸的彩线（很难看）。 */
-  .folder--overview.is-open .folder__body { border-top: 3px solid var(--danger); }
-  .folder--loci.is-open .folder__body { border-top: 3px solid var(--accent-2); }
-  .folder--advice.is-open .folder__body { border-top: 3px solid var(--print-yellow); }
 }
 
 /* ── 入场动画（只淡入，不动 transform）────────────────────────── */

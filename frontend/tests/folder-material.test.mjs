@@ -131,10 +131,11 @@ test('⑥ 外皮：三层被牛皮纸外皮包住（合上时看到的是档案�
   assert.match(FOLDER_CSS, /\.folder-shell::after\s*\{/, 'CSS 必须有底部前挡片（口袋感）');
 });
 
-test('⑦ 纸片覆盖层：档案袋的柔投影在契约内，且加载顺序正确', () => {
-  // 2026-10：档案袋改成"纸片拼贴"材质（柔投影 / 2px 圆角 / 轻微倾斜 / 顶部胶带）。
-  // 覆盖写在独立文件里（不覆盖 folder.css），所以这条要同时守住**覆盖层**：
-  // 它同样不许出现玻璃感写法，并且必须排在 folder.css 之后才压得住。
+test('⑦ 纸片覆盖层：散落拼贴在契约内，且加载顺序正确', () => {
+  // 2026-10：genes.html 的基因档案区从"档案袋"改成"散落纸片拼贴"
+  // （桌面大纸 + 三张独立纸片 + 小纸条 + 右下信息纸片 + 胶带/图钉）。
+  // **有意推翻**上一轮的"档案袋本身不斜 + 保留底部口袋"：不再是袋子隐喻。
+  // 覆盖写在独立文件里（不覆盖 folder.css），这条同时守住**覆盖层**。
   const order = ['css/folder.css', 'css/paper-stack.css', 'css/paper-collage.css'];
   const positions = order.map((needle) => {
     const at = HTML.indexOf(needle);
@@ -145,35 +146,61 @@ test('⑦ 纸片覆盖层：档案袋的柔投影在契约内，且加载顺序�
     assert.ok(positions[i - 1] < positions[i], `${order[i]} 必须排在 ${order[i - 1]} 之后`);
   }
 
-  const collageRaw = read('css/paper-collage.css');
-  // ⚠️ 断言必须落在**去掉注释**的代码上：注释里会提到 .folder__body-wrap
-  //    （"不要给它加旋转"），否则这条会被自己的说明文字命中（踩过）。
-  const collage = collageRaw.replace(/\/\*[\s\S]*?\*\//g, '');
+  // ⚠️ 断言（含"必须存在"那几条）一律落在**去掉注释**的代码上：
+  //    注释里会提到 .folder__body-wrap（"不要给它加旋转"），否则会被自己的说明命中。
+  const collage = read('css/paper-collage.css').replace(/\/\*[\s\S]*?\*\//g, '');
   assert.doesNotMatch(collage, /\bblur\(/, '纸片层也不允许 filter: blur()（那是玻璃感）');
   assert.doesNotMatch(collage, /\b(?:saturate|brightness|backdrop-filter)\s*\(/,
     '纸片层也不允许 saturate/brightness/backdrop-filter');
   assert.doesNotMatch(collage, /filter:\s*drop-shadow/, '纸片层不碰 filter（五金件的硬投影仍由 folder.css 负责）');
-
-  // 覆盖点必须真的在：纸纹理、回形针、纸页/标签的纸投影、便签式小标题
-  assert.match(collage, /\.folder-shell::before\s*\{[^}]*background-image:/s,
-    '档案袋表面要有纸纹理（伪元素叠加，不覆盖 .skeu-paper 的底纹）');
-  assert.match(collage, /\.folder-stack::after\s*\{[^}]*data:image\/svg\+xml/s,
-    '回形针要以 data-URI 画在档案袋上（不加 DOM 节点）');
-  assert.match(collage, /\.folder__tab\s*\{[^}]*transform:\s*rotate\(var\(--tab-rot/s,
-    '小标题要做成**斜插**的便签');
-  assert.match(collage, /\.folder__body\s*\{[^}]*box-shadow:/s, '纸页要改成纸投影');
-  assert.match(collage, /\.folder-label\s*\{[^}]*box-shadow:/s, '档案标签要有纸投影');
-
-  // **档案袋本身不许斜**（产品明确要求）：封面 / 三层 / 标签都不能带 rotate
-  assert.doesNotMatch(collage, /\.folder-shell\s*\{[^}]*transform:/s, '封面不许旋转');
-  assert.doesNotMatch(collage, /\.folder\s*\{[^}]*transform:\s*rotate/s, '三层纸不许整体旋转');
-  assert.doesNotMatch(collage, /\.folder-label\s*\{[^}]*transform:\s*rotate/s, '档案标签不许旋转');
-  // 也不要很多胶带：封面上已无胶带
-  assert.doesNotMatch(collage, /\.folder-shell::before\s*\{[^}]*rgba\(245,\s*184,\s*46/s,
-    '封面不该再有胶带');
-  // ⚠️ 前挡片（口袋）是 folder.css 的 .folder-shell::after，覆盖层不许占用它
-  assert.doesNotMatch(collage, /\.folder-shell::after/, '不许覆盖 .folder-shell::after（那是底部前挡片）');
   // 折叠机制是 folder.css 的职责，覆盖层不许碰（碰了会把"收起"弄坏）
   assert.doesNotMatch(collage, /\.folder__body-wrap/, '覆盖层不许碰折叠容器');
   assert.doesNotMatch(collage, /grid-template-rows/, '覆盖层不许碰折叠机制');
-});
+
+  // A. 桌面大纸：米白底 + 柔纸投影（不用硬投影）+ 纸纹理
+  assert.match(collage, /\.folder-shell\s*\{[^}]*background:\s*var\(--surface\)/s, '桌面要用米白纸色');
+  const shellRule = /\.folder-shell\s*\{[^}]*\}/s.exec(collage);
+  assert.match(shellRule[0], /box-shadow:\s*0\s+2px\s+3px/s, '桌面要用柔和纸投影（带模糊）');
+  assert.doesNotMatch(shellRule[0], /--skeu-shadow/, '桌面不许用 0 模糊的硬投影');
+  assert.match(collage, /\.folder-shell::before\s*\{[^}]*background-image:/s, '桌面表面要有纸纹理');
+  // 不再是袋子：底部口袋在这页被有意关掉
+  assert.match(collage, /\.folder-shell::after\s*\{\s*display:\s*none/, '这页要去掉底部口袋（桌面不是袋子）');
+
+  // B. 小纸条 + 胶带
+  assert.match(collage, /\.folder-shell__tab\s*\{[^}]*transform:\s*rotate\(/s, '"档案 · x.y.z" 要做成斜贴的小纸条');
+  assert.match(collage, /\.folder-shell__tab::after\s*\{[^}]*rgba\(245,\s*184,\s*46/s,
+    '小纸条要用半透明复古黄胶带固定');
+  assert.match(collage, /\.folder-shell__tab::after\s*\{[^}]*dashed/s, '胶带两侧要有虚线');
+
+  // C. 三张纸片：角度都在 -3°~+3° 内、尺寸不一、互相压边、展开的浮在最上
+  const rots = [...collage.matchAll(/\.folder--(overview|loci|advice)\s*\{[^}]*--paper-rot:\s*(-?[\d.]+)deg/sg)]
+    .map((m) => ({ layer: m[1], deg: Number(m[2]) }));
+  assert.equal(rots.length, 3, '三层各自要有独立倾角，实际找到 ' + rots.length);
+  for (const { layer, deg } of rots) {
+    assert.ok(deg >= -3 && deg <= 3, `${layer} 的倾角 ${deg}deg 超出 -3°~+3°`);
+    assert.notEqual(deg, 0, `${layer} 不该完全水平`);
+  }
+  const widths = [...collage.matchAll(/\.folder--(?:overview|loci|advice)\s*\{[^}]*width:\s*(\d+)%/sg)]
+    .map((m) => Number(m[1]));
+  assert.equal(new Set(widths).size, 3, `三层宽度应各不相同（尺寸不一），实际 ${widths.join('/')}`);
+  assert.match(collage, /\.folder--loci\s*\{[^}]*width:\s*100%/s, '最重要的一层（位点详情）应最宽');
+  assert.match(collage, /\.folder\.is-open\s*\{[^}]*z-index:\s*\d/s, '展开的纸片要浮在最上面');
+  assert.match(collage, /\.folder:not\(\.is-open\)\s+\.folder__heading\s*\{[^}]*z-index:/s,
+    '收起的纸片只露标签边，标签必须仍在最上层（否则点不到）');
+  assert.ok(/margin:\s*-?\d+px[^;]*0[^;]*0/.test(collage), '纸片之间要用负外边距互相压边');
+
+  // D. 档案信息 → 右下角较小的纸片 + 图钉
+  assert.match(collage, /\.folder-label\s*\{[^}]*position:\s*absolute/s, '档案信息要贴在桌面上');
+  assert.match(collage, /\.folder-label\s*\{[^}]*right:[^;]*;[^}]*bottom:/s, '档案信息要贴在右下角');
+  assert.match(collage, /\.folder-label\s*\{[^}]*transform:\s*rotate\(/s, '档案信息纸片也要有倾角');
+  assert.match(collage, /\.folder-label::after\s*\{[^}]*border-radius:\s*50%/s, '档案信息要用图钉固定');
+
+  // E. 回形针仍在（data-URI，不加 DOM）
+  assert.match(collage, /\.folder-stack::after\s*\{[^}]*data:image\/svg\+xml/s, '回形针要以 data-URI 画');
+
+  // F. 四张建议卡：遮挡 + 红蓝黄主题色
+  assert.match(collage, /\.recommendations-grid\s*\{[^}]*display:\s*flex/s, '建议卡不再是整齐网格');
+  for (const token of ['--danger', '--accent-2', '--print-yellow', '--print-brick']) {
+    assert.ok(collage.includes(`background: var(${token})`), `建议卡缺少主题色 ${token}`);
+    }
+  });
