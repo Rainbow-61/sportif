@@ -154,11 +154,25 @@ test('⑦ 纸片覆盖层：档案袋的柔投影在契约内，且加载顺序�
     '纸片层也不允许 saturate/brightness/backdrop-filter');
   assert.doesNotMatch(collage, /filter:\s*drop-shadow/, '纸片层不碰 filter（五金件的硬投影仍由 folder.css 负责）');
 
-  // 覆盖点必须真的在：封面/纸页/标签的纸投影，以及封面顶部胶带
-  assert.match(collage, /\.folder-shell\s*\{[^}]*box-shadow:/s, '封面要有纸投影');
-  assert.match(collage, /\.folder-shell::before\s*\{/, '封面顶部要有胶带');
+  // 覆盖点必须真的在：纸纹理、回形针、纸页/标签的纸投影、便签式小标题
+  assert.match(collage, /\.folder-shell::before\s*\{[^}]*background-image:/s,
+    '档案袋表面要有纸纹理（伪元素叠加，不覆盖 .skeu-paper 的底纹）');
+  assert.match(collage, /\.folder-stack::after\s*\{[^}]*data:image\/svg\+xml/s,
+    '回形针要以 data-URI 画在档案袋上（不加 DOM 节点）');
+  assert.match(collage, /\.folder__tab\s*\{[^}]*transform:\s*rotate\(var\(--tab-rot/s,
+    '小标题要做成**斜插**的便签');
   assert.match(collage, /\.folder__body\s*\{[^}]*box-shadow:/s, '纸页要改成纸投影');
   assert.match(collage, /\.folder-label\s*\{[^}]*box-shadow:/s, '档案标签要有纸投影');
+
+  // **档案袋本身不许斜**（产品明确要求）：封面 / 三层 / 标签都不能带 rotate
+  assert.doesNotMatch(collage, /\.folder-shell\s*\{[^}]*transform:/s, '封面不许旋转');
+  assert.doesNotMatch(collage, /\.folder\s*\{[^}]*transform:\s*rotate/s, '三层纸不许整体旋转');
+  assert.doesNotMatch(collage, /\.folder-label\s*\{[^}]*transform:\s*rotate/s, '档案标签不许旋转');
+  // 也不要很多胶带：封面上已无胶带
+  assert.doesNotMatch(collage, /\.folder-shell::before\s*\{[^}]*rgba\(245,\s*184,\s*46/s,
+    '封面不该再有胶带');
+  // ⚠️ 前挡片（口袋）是 folder.css 的 .folder-shell::after，覆盖层不许占用它
+  assert.doesNotMatch(collage, /\.folder-shell::after/, '不许覆盖 .folder-shell::after（那是底部前挡片）');
   // 折叠机制是 folder.css 的职责，覆盖层不许碰（碰了会把"收起"弄坏）
   assert.doesNotMatch(collage, /\.folder__body-wrap/, '覆盖层不许碰折叠容器');
   assert.doesNotMatch(collage, /grid-template-rows/, '覆盖层不许碰折叠机制');
