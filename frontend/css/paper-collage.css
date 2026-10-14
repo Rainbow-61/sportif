@@ -235,6 +235,81 @@
 /* 待上线的挂件：阴影淡一点（与说明卡片的状态语言一致） */
 .peg-sport[data-status="reserved"] .peg-rack::after { opacity: 0.82; }
 
+/* ── ④ 基因档案袋：与统计纸片同一套"纸"语言 ───────────────────────
+   只改**材质与角度**（柔纸投影 / 圆角 / 轻微倾斜 / 胶带），
+   折叠机制（.folder__body-wrap 的 grid-template-rows）与夹子五金件都不动 ——
+   五金件（.folder__clip）继续用 0 模糊硬投影，与全站拟物件保持一致。 */
+@media (min-width: 768px) {
+  /* 封面（牛皮纸）：柔投影 + 一点点倾斜，像一叠档案被随手放正 */
+  .folder-shell {
+    border-radius: 3px;
+    box-shadow:
+      0 2px 3px rgba(36, 26, 20, 0.14),
+      0 10px 20px rgba(36, 26, 20, 0.13),
+      0 22px 34px rgba(36, 26, 20, 0.08);
+    transform: rotate(-0.4deg);
+  }
+
+  /* 顶部一段胶带把封面"贴"住（::after 已被前挡板占用，这里用 ::before） */
+  .folder-shell::before {
+    content: "";
+    position: absolute;
+    top: -11px;
+    left: 50%;
+    width: 84px;
+    height: 19px;
+    transform: translateX(-50%) rotate(-2.6deg);
+    background: rgba(245, 184, 46, 0.55);
+    border-left: 1px dashed rgba(74, 42, 30, 0.28);
+    border-right: 1px dashed rgba(74, 42, 30, 0.28);
+    box-shadow: 0 1px 2px rgba(36, 26, 20, 0.10);
+    pointer-events: none;
+    z-index: 6;
+  }
+
+  /* 三层纸：保留原有的 margin-left 错位，再各给一个很小的倾角 */
+  .folder--overview { --folder-rot: -0.5deg; }
+  .folder--loci { --folder-rot: 0.6deg; }
+  .folder--advice { --folder-rot: -0.3deg; }
+
+  .folder {
+    transform: rotate(var(--folder-rot, 0deg));
+  }
+
+  /* 纸页本体：硬投影 → 纸投影（圆角 2px，与统计纸片同一条规则） */
+  .folder__body {
+    border-radius: 2px;
+    box-shadow:
+      0 1px 2px rgba(36, 26, 20, 0.14),
+      0 4px 9px rgba(36, 26, 20, 0.10);
+  }
+
+  /* 档案标签：像一张贴上去的小标签，而不是卡片的页脚 */
+  .folder-label {
+    border-radius: 2px;
+    box-shadow:
+      0 1px 2px rgba(36, 26, 20, 0.14),
+      0 5px 11px rgba(36, 26, 20, 0.11);
+    transform: rotate(0.5deg);
+  }
+
+  /* 标签页（可点的那条）：悬停仍是 2px 轻抬，不改机制 */
+  .folder__tab {
+    border-radius: 3px 3px 0 0;
+  }
+
+  /* 折叠动画会裁切内容，所以**不给 .folder__body-wrap 加旋转/过渡** */
+}
+
+/* 档案袋的柔和阴影同样尊重"减少动态效果" */
+@media (prefers-reduced-motion: reduce) {
+  .folder,
+  .folder-label,
+  .folder-shell {
+    transform: none;
+  }
+}
+
 /* ── 入场动画（只淡入，不动 transform）────────────────────────── */
 @keyframes paperFadeIn {
   from { opacity: 0; }

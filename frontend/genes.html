@@ -9,6 +9,11 @@
        两个文件只补充 styles.css 没有的东西，颜色仍以 styles.css 的 :root 为准。 -->
   <link rel="stylesheet" href="css/variables-skeu.css">
   <link rel="stylesheet" href="css/folder.css">
+  <!-- 纸片拼贴风（独立文件，不覆盖上面的规则）：组件层 → 应用层。
+       必须放在 folder.css **之后**，否则同特异性的投影/圆角会被上面压住。
+       本页只用到"档案袋的纸材质"这一段（夹子五金件仍走 folder.css 的硬投影）。 -->
+  <link rel="stylesheet" href="css/paper-stack.css">
+  <link rel="stylesheet" href="css/paper-collage.css">
   <script src="data/api-client.js"></script>
   <script src="data/genetic-repository.js"></script>
 </head>

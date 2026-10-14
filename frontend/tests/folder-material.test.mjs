@@ -130,3 +130,36 @@ test('⑥ 外皮：三层被牛皮纸外皮包住（合上时看到的是档案�
   assert.match(FOLDER_CSS, /\.folder-shell\s*\{/, 'CSS 必须有 .folder-shell');
   assert.match(FOLDER_CSS, /\.folder-shell::after\s*\{/, 'CSS 必须有底部前挡片（口袋感）');
 });
+
+test('⑦ 纸片覆盖层：档案袋的柔投影在契约内，且加载顺序正确', () => {
+  // 2026-10：档案袋改成"纸片拼贴"材质（柔投影 / 2px 圆角 / 轻微倾斜 / 顶部胶带）。
+  // 覆盖写在独立文件里（不覆盖 folder.css），所以这条要同时守住**覆盖层**：
+  // 它同样不许出现玻璃感写法，并且必须排在 folder.css 之后才压得住。
+  const order = ['css/folder.css', 'css/paper-stack.css', 'css/paper-collage.css'];
+  const positions = order.map((needle) => {
+    const at = HTML.indexOf(needle);
+    assert.notEqual(at, -1, `genes.html 未加载 ${needle}`);
+    return at;
+  });
+  for (let i = 1; i < positions.length; i += 1) {
+    assert.ok(positions[i - 1] < positions[i], `${order[i]} 必须排在 ${order[i - 1]} 之后`);
+  }
+
+  const collageRaw = read('css/paper-collage.css');
+  // ⚠️ 断言必须落在**去掉注释**的代码上：注释里会提到 .folder__body-wrap
+  //    （"不要给它加旋转"），否则这条会被自己的说明文字命中（踩过）。
+  const collage = collageRaw.replace(/\/\*[\s\S]*?\*\//g, '');
+  assert.doesNotMatch(collage, /\bblur\(/, '纸片层也不允许 filter: blur()（那是玻璃感）');
+  assert.doesNotMatch(collage, /\b(?:saturate|brightness|backdrop-filter)\s*\(/,
+    '纸片层也不允许 saturate/brightness/backdrop-filter');
+  assert.doesNotMatch(collage, /filter:\s*drop-shadow/, '纸片层不碰 filter（五金件的硬投影仍由 folder.css 负责）');
+
+  // 覆盖点必须真的在：封面/纸页/标签的纸投影，以及封面顶部胶带
+  assert.match(collage, /\.folder-shell\s*\{[^}]*box-shadow:/s, '封面要有纸投影');
+  assert.match(collage, /\.folder-shell::before\s*\{/, '封面顶部要有胶带');
+  assert.match(collage, /\.folder__body\s*\{[^}]*box-shadow:/s, '纸页要改成纸投影');
+  assert.match(collage, /\.folder-label\s*\{[^}]*box-shadow:/s, '档案标签要有纸投影');
+  // 折叠机制是 folder.css 的职责，覆盖层不许碰（碰了会把"收起"弄坏）
+  assert.doesNotMatch(collage, /\.folder__body-wrap/, '覆盖层不许碰折叠容器');
+  assert.doesNotMatch(collage, /grid-template-rows/, '覆盖层不许碰折叠机制');
+});
