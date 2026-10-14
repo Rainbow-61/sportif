@@ -235,26 +235,29 @@
 /* 待上线的挂件：阴影淡一点（与说明卡片的状态语言一致） */
 .peg-sport[data-status="reserved"] .peg-rack::after { opacity: 0.82; }
 
-/* ── ④ 基因档案 → 散落纸片拼贴（genes.html）─────────────────────────
-   产品要求（2026-10）：把"规整的卡片列表"改成"散落在桌面上的纸片"：
-     · 一张大底纸当**桌面**（米白），其余纸片散落在上面；
-     · 三张纸片（运动基因概览 / 基因位点详情 / 训练建议）**各自独立、错落、互相压边**，
-       选中那张浮在最上面，其余只露出边；
-     · "档案 · x.y.z" 深棕标签 → 一张**斜贴的小纸条**（胶带固定）；
-     · 档案信息（编号/日期/使用者/位点）→ 一张**较小的纸片**贴在右下角（图钉固定）；
-     · 每张纸片 -3°~+3° 轻微旋转、尺寸不一、左上光源的柔纸投影、文字直接印在纸上。
-   结构一个节点都没加：桌面 = .folder-shell，小纸条 = .folder-shell__tab，
-   三张纸片 = .folder，信息纸片 = .folder-label（全部沿用现有 DOM）。
-   ⚠️ 这一版**有意推翻**上一轮的"档案袋本身不斜 + 保留底部口袋"：
-      不再是"袋子"隐喻，而是"桌面上的散纸"，所以口袋去掉、纸片允许旋转。
+/* ── ④ 基因档案 → 一排"档案袋"（凸出标签 + 错落堆叠，标签与标题**始终可见**）──
+   产品要求（2026-10 第三版，前两版都不对）：
+     · **必须看得出是档案袋**：主体是矩形 + 顶部一条水平线，左侧凸出一个**圆角标签（Tab）**，
+       高度 24~32px，标签里就是小标题；标签是纸片的一部分，不是浮在上面的按钮条；
+     · **堆叠不许盖住文字**：负上边距只允许压"上一张**主体底部**的留白"，
+       且必须小于标签高度 —— 所以每张的标签都在自己顶部，天然露在外面；
+     · 选中的浮在最上面（z-index 3），其余 z-index 1；收起时只剩标签；
+     · 轻微旋转 −2°~+2°、错落摆放；右下信息卡更小；左上"档案 · x.y.z"小纸条 + 胶带保留。
+   ⚠️ **不需要改 HTML 结构**：现模板里 .folder__tab 本来就是主体之上的独立元素
+      （<h2 class="folder__heading"><button class="folder__tab">…</button></h2>
+        + <div class="folder__body-wrap"><div class="folder__body">）,
+      所以"凸出 + 圆角 + 与主体顶线合缝"全部能用 CSS 做到，
+      而且**比用 ::before 画一个假标签更好**：真元素才能聚焦、回车可用、读屏可读。
+      唯一建议的模板微调：让 .folder__clip（金属夹子 SVG）在这页不渲染 ——
+      新造型里它压在标签上、也不符合"凸出标签"的样子（下面用 display: none 处理）。
    ⚠️ 折叠机制（.folder__body-wrap 的 grid-template-rows）仍然一个字都不碰。 */
 @media (min-width: 768px) {
-  /* ── A. 桌面大纸：整个拼贴的底（**棕色牛皮纸**，产品指定"主体要棕色"）── */
+  /* ── A. 桌面大纸：棕色牛皮纸（产品指定"主体要棕色"）+ 纸纹理 ── */
   .folder-shell {
-    background: var(--surface-warm);     /* 棕色主体（原来是米白桌面） */
+    background: var(--surface-warm);
     border-color: var(--brand-wood-dark);
     border-radius: 3px;
-    padding: var(--space-6) var(--space-5) 190px;   /* 底部留出右下角信息纸的位置 */
+    padding: var(--space-6) var(--space-5) 200px;   /* 底部留出右下信息卡的位置 */
     min-height: 560px;
     box-shadow:
       0 2px 3px rgba(36, 26, 20, 0.16),
@@ -262,8 +265,6 @@
       0 30px 44px rgba(36, 26, 20, 0.08);
   }
 
-  /* 桌面自己的纸纹理（叠在 .skeu-paper 的噪声之上；横竖都均匀重复会像方格纸，
-     所以纵向那层压到几乎看不见） */
   .folder-shell::before {
     content: "";
     position: absolute;
@@ -278,10 +279,10 @@
     z-index: 0;
   }
 
-  /* 口袋去掉：这里是桌面，不是档案袋 */
+  /* 桌面不是袋子：底部口袋关掉 */
   .folder-shell::after { display: none; }
 
-  /* ── B. "档案 · x.y.z" → 斜贴的小纸条（胶带固定）── */
+  /* ── B. 左上的"档案 · x.y.z"：斜贴小纸条 + 胶带 ── */
   .folder-shell__tab {
     position: absolute;
     top: var(--space-4);
@@ -299,8 +300,7 @@
     transform: rotate(-2.6deg);
   }
 
-  /* 胶带（半透明复古黄 + 两侧虚线），斜着压在纸条上缘。
-     用 left + 负 margin 居中，不依赖 translateX（实测那版会偏到左边） */
+  /* 胶带：半透明复古黄 + 两侧虚线（left + 负 margin 居中，不依赖 translateX）*/
   .folder-shell__tab::after {
     content: "";
     position: absolute;
@@ -317,77 +317,116 @@
     pointer-events: none;
   }
 
-  /* ── C. 三张纸片：错落 + 互相压边 + 尺寸不一 ──
-     尺寸按"重要性"给：位点详情最大，概览次之，训练建议最小。 */
+  /* ── C. 档案袋本体：矩形主体 + 顶部水平线 + 左侧凸出标签 ── */
   .folder-stack {
     position: relative;
     z-index: 2;
-    padding-bottom: var(--space-4);
   }
 
   .folder {
     position: relative;
+    z-index: 1;                       /* 未选中 */
     transform: rotate(var(--paper-rot, 0deg));
-    transform-origin: 50% 0%;
-    transition: transform var(--duration-fast) var(--ease-out);
+    transform-origin: 50% 0;
   }
 
-  /* 纸片 1：运动基因概览 */
-  .folder--overview {
-    --paper-rot: -1.7deg;
-    z-index: 3;
-    width: 92%;
-    margin: var(--space-5) 0 0 0;
+  .folder.is-open { z-index: 3; }     /* 选中的浮在最上面 */
+
+  /* 重叠**只**发生在"展开那张主体底部的留白"上，且小于标签高度（28px），
+     所以任何一张的标签都不会被压住。收起的两张彼此只贴近不重叠。 */
+  .folder + .folder { margin-top: 2px; }
+  .folder.is-open + .folder { margin-top: -12px; }
+
+  /* 标签行：凸出在主体顶线之上；左侧起始位置按层错开（三张标签互相让开）*/
+  .folder__heading {
+    position: relative;
+    z-index: 1;                       /* 永远在主体之上 */
+    margin: 0 0 -1px;                 /* 与主体顶线合缝（-1px 正好吃掉那条 1px 线）*/
+    padding-left: var(--tab-left, 18px);
+    height: 28px;
   }
 
-  /* 纸片 2：基因位点详情（最重要 → 最宽） */
-  .folder--loci {
-    --paper-rot: 1.1deg;
-    z-index: 5;
-    width: 100%;
-    margin: 4px 0 0 4%;      /* ⚠️ 只留 4px：再压上去就把上一张的标题盖住了 */
+  /* 标签（真 <button>）：圆角上沿、高度 28px、与主体同底色或主题色 */
+  .folder__tab {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    height: 28px;
+    min-width: 132px;
+    padding: 0 var(--space-4);
+    background: var(--surface);
+    color: var(--text);
+    border: var(--skeu-line-width) solid var(--skeu-line);
+    border-bottom: 0;                 /* 下沿与主体顶线连成一条 */
+    border-radius: 8px 8px 0 0;       /* ← 档案袋标签的标志性形状 */
+    box-shadow: 0 -2px 3px rgba(36, 26, 20, 0.06);
+    font-family: var(--font-mono);
+    font-size: var(--text-xs);
+    cursor: pointer;
+    transition: transform var(--duration-fast) var(--ease-out),
+                box-shadow var(--duration-fast) var(--ease-out);
   }
 
-  /* 纸片 3：训练建议（次要 → 最窄，右移最多） */
-  .folder--advice {
-    --paper-rot: -2.4deg;
-    z-index: 2;
-    width: 86%;
-    margin: 4px 0 0 10%;
+  /* 三张标签的水平起始位置各不相同：即使主体宽度接近，标签也互相让开 */
+  .folder--overview { --paper-rot: -1.8deg; --tab-left: 18px; width: 92%; }
+  .folder--loci { --paper-rot: 1.2deg; --tab-left: 96px; width: 100%; }
+  .folder--advice { --paper-rot: -1.4deg; --tab-left: 186px; width: 88%; margin-left: 6%; }
+
+  /* 标签配色仍用红/蓝/黄主题色（配色不变：令牌一个没换）*/
+  .folder--overview .folder__tab { background: var(--danger); color: var(--text-inverse); }
+  .folder--loci .folder__tab { background: var(--accent-2); color: var(--text-inverse); }
+  .folder--advice .folder__tab { background: var(--print-yellow); color: var(--print-brown); }
+
+  /* 标签点起来要有反馈，但不能改变它的形状锚点 */
+  .folder__tab:hover,
+  .folder__tab:focus-visible {
+    box-shadow: 0 -3px 6px rgba(36, 26, 20, 0.14);
+    filter: none;
   }
 
-  /* 展开的那张浮到最上面；收起的两张只露标签边，标签必须仍然可点 */
-  .folder.is-open { z-index: 8; }
-  .folder:not(.is-open) .folder__heading { position: relative; z-index: 9; }
-  .folder:not(.is-open):hover { z-index: 7; }
+  .folder__tab:focus-visible {
+    outline: 2px solid var(--accent-2-text);
+    outline-offset: 2px;
+  }
 
-  /* 收起的纸片高度为 0，但上下 1px 边框还在 → 会露出两条"没有纸的长横线"。
-     只在"已增强（可折叠）"状态下收掉边框；JS 未加载时三层全展开，边框照常。 */
+  /* 金属夹子在新造型里没有位置（压在标签上、也不像"凸出标签"）*/
+  .folder__clip { display: none; }
+
+  /* ── 主体：矩形 + 顶部一条水平线 + 下沿圆角 ── */
+  .folder__body-wrap { border-radius: 0 0 4px 4px; }
+
+  .folder__body {
+    border: var(--skeu-line-width) solid var(--skeu-line);
+    border-radius: 0 0 4px 4px;
+    box-shadow:
+      0 1px 2px rgba(36, 26, 20, 0.14),
+      0 5px 11px rgba(36, 26, 20, 0.10);
+  }
+
+  /* 收起时高度为 0：把边框也收掉，否则会留下一条"没有纸的横线" */
   .folder-stack.is-enhanced .folder:not(.is-open) .folder__body {
     border-width: 0;
     box-shadow: none;
   }
 
-  .folder__heading { margin: 0; }
-
-  /* ── D. 档案信息 → 右下角的小纸片（图钉固定）── */
+  /* ── D. 档案信息 → 右下角**更小**的纸片 + 图钉 ── */
   .folder-label {
     position: absolute;
     right: var(--space-5);
     bottom: var(--space-6);
     z-index: 4;
-    width: 214px;
-    padding: var(--space-4);
+    width: 186px;
+    padding: var(--space-3) var(--space-4);
     background: var(--surface-strong);
     border: var(--skeu-line-width) solid var(--skeu-line);
     border-radius: 2px;
     box-shadow:
       0 1px 2px rgba(36, 26, 20, 0.16),
       0 6px 13px rgba(36, 26, 20, 0.11);
-    transform: rotate(2.1deg);
+    transform: rotate(2deg);
+    font-size: var(--text-2xs);
   }
 
-  /* 图钉：一个小圆点（含高光），钉在纸片上缘中间 */
   .folder-label::after {
     content: "";
     position: absolute;
@@ -420,7 +459,7 @@
   .folder-stack::after {
     content: "";
     position: absolute;
-    top: -34px;
+    top: -30px;
     right: 4px;
     width: 28px;
     height: 50px;
@@ -431,43 +470,7 @@
     z-index: 7;
   }
 
-  /* 纸页本体：柔纸投影 + 2px 圆角（左上光源 → 偏移一律右下）*/
-  .folder__body {
-    border-radius: 2px;
-    box-shadow:
-      0 1px 2px rgba(36, 26, 20, 0.14),
-      0 5px 11px rgba(36, 26, 20, 0.10);
-  }
-
-  /* 三层标签：红 / 蓝 / 黄主题色；正文纸仍是纸白（信息密度高，底色不上色）*/
-  .folder--overview .folder__tab { background: var(--danger); color: var(--text-inverse); }
-  .folder--loci .folder__tab { background: var(--accent-2); color: var(--text-inverse); }
-  .folder--advice .folder__tab { background: var(--print-yellow); color: var(--print-brown); }
-
-  /* 便签式倾斜 + 绕底边旋转（"插在纸上"的感觉）；悬停必须重写 transform */
-  .folder__tab {
-    transform: rotate(var(--tab-rot, -2deg));
-    transform-origin: 50% 100%;
-    box-shadow:
-      0 1px 2px rgba(36, 26, 20, 0.16),
-      0 5px 10px rgba(36, 26, 20, 0.10);
-    transition: transform var(--duration-fast) var(--ease-out),
-                box-shadow var(--duration-fast) var(--ease-out);
-  }
-
-  .folder--overview .folder__tab { --tab-rot: -2.8deg; }
-  .folder--loci .folder__tab { --tab-rot: 2.2deg; }
-  .folder--advice .folder__tab { --tab-rot: -1.8deg; }
-
-  .folder__tab:hover,
-  .folder__tab:focus-visible {
-    transform: rotate(var(--tab-rot, -2deg)) translateY(-2px);
-    box-shadow:
-      0 2px 3px rgba(36, 26, 20, 0.16),
-      0 9px 16px rgba(36, 26, 20, 0.12);
-  }
-
-  /* ── E. 四张训练建议卡：也是散落的纸片（互相压边 + 红蓝黄主题色）── */
+  /* ── E. 四张训练建议卡：散落 + 互相压边 + 红蓝黄主题色（沿用上一版）── */
   .recommendations-grid {
     display: flex;
     flex-wrap: wrap;
@@ -502,7 +505,6 @@
   .recommendations-grid .rec-box:nth-child(3) { background: var(--print-yellow); color: var(--print-brown); }
   .recommendations-grid .rec-box:nth-child(4) { background: var(--print-brick); color: var(--text-inverse); }
 
-  /* 文字直接印在纸上：不加背景框 */
   .recommendations-grid .rec-box :is(h3, h4, strong) { color: inherit; }
 
   .recommendations-grid .rec-box:hover,
@@ -518,15 +520,9 @@
 
 /* 尊重"减少动态效果"：只关过渡，静态倾斜保留（它是外形，不是动画）*/
 @media (prefers-reduced-motion: reduce) {
-  .folder,
   .folder__tab,
   .recommendations-grid .rec-box {
     transition: none;
-  }
-
-  .folder__tab:hover,
-  .folder__tab:focus-visible {
-    transform: rotate(var(--tab-rot, -2deg));
   }
 
   .recommendations-grid .rec-box:hover,

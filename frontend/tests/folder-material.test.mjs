@@ -153,8 +153,25 @@ test('⑦ 纸片覆盖层：散落拼贴在契约内，且加载顺序正确', (
   assert.doesNotMatch(collage, /\b(?:saturate|brightness|backdrop-filter)\s*\(/,
     '纸片层也不允许 saturate/brightness/backdrop-filter');
   assert.doesNotMatch(collage, /filter:\s*drop-shadow/, '纸片层不碰 filter（五金件的硬投影仍由 folder.css 负责）');
-  // 折叠机制是 folder.css 的职责，覆盖层不许碰（碰了会把"收起"弄坏）
-  assert.doesNotMatch(collage, /\.folder__body-wrap/, '覆盖层不许碰折叠容器');
+  // ── 档案袋标志性形状（产品第三版要求：必须看得出是档案袋）──
+  assert.match(collage, /\.folder__tab\s*\{[^}]*border-radius:\s*8px 8px 0 0/s,
+    '标签要有档案袋标志性的圆角上沿');
+  const tabRule = /\.folder__tab\s*\{[^}]*\}/s.exec(collage)[0];
+  const tabH = Number(/height:\s*(\d+)px/.exec(tabRule)[1]);
+  assert.ok(tabH >= 24 && tabH <= 32, `标签高度要在 24~32px，实际 ${tabH}px`);
+  assert.match(tabRule, /border-bottom:\s*0/, '标签下沿要去掉边框，与主体顶线连成一条');
+  assert.match(collage, /\.folder__heading\s*\{[^}]*margin:\s*0 0 -1px/s, '标签行要与主体顶线合缝');
+  assert.match(collage, /\.folder--overview\s*\{[^}]*--tab-left:/s, '三张标签的水平起始位置要错开');
+  assert.match(collage, /\.folder__body\s*\{[^}]*border-radius:\s*0 0 4px 4px/s,
+    '主体要是矩形 + 下沿圆角（档案袋主体）');
+  const overlap = /\.folder\.is-open\s*\+\s*\.folder\s*\{\s*margin-top:\s*(-\d+)px/s.exec(collage);
+  assert.ok(overlap, '重叠只作用在"展开那张之后"的那一张上');
+  const overlapPx = Math.abs(Number(overlap[1]));
+  assert.ok(overlapPx < 28, `重叠 ${overlapPx}px 必须小于标签高度 28px，否则会盖住标签`);
+  // 折叠机制是 folder.css 的职责：覆盖层可以给折叠容器加外形（圆角），
+  // 但**不许**改它的 grid/overflow —— 那才是"收起/展开"的实现。
+  assert.doesNotMatch(collage, /\.folder__body-wrap\s*\{[^}]*(grid-template-rows|overflow)/s,
+    '覆盖层不许改折叠机制（grid-template-rows / overflow）');
   assert.doesNotMatch(collage, /grid-template-rows/, '覆盖层不许碰折叠机制');
 
   // A. 主体大纸：**棕色牛皮纸**（产品指定）+ 柔纸投影（不用硬投影）+ 纸纹理
@@ -185,9 +202,6 @@ test('⑦ 纸片覆盖层：散落拼贴在契约内，且加载顺序正确', (
     .map((m) => Number(m[1]));
   assert.equal(new Set(widths).size, 3, `三层宽度应各不相同（尺寸不一），实际 ${widths.join('/')}`);
   assert.match(collage, /\.folder--loci\s*\{[^}]*width:\s*100%/s, '最重要的一层（位点详情）应最宽');
-  assert.match(collage, /\.folder\.is-open\s*\{[^}]*z-index:\s*\d/s, '展开的纸片要浮在最上面');
-  assert.match(collage, /\.folder:not\(\.is-open\)\s+\.folder__heading\s*\{[^}]*z-index:/s,
-    '收起的纸片只露标签边，标签必须仍在最上层（否则点不到）');
   // ⚠️ 产品反馈"遮挡过头了、看不清标题"：纸片之间**不许**再用负上边距压住上一张。
   //    遮挡感由旋转 + 宽度差 + 横向错位 + 纸张投影承担，不靠压标题。
   assert.doesNotMatch(collage, /\.folder--(?:overview|loci|advice)\s*\{[^}]*margin:\s*-/s,
