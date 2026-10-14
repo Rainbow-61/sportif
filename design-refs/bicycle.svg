@@ -1,0 +1,111 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 140" width="600" height="350" role="img" aria-label="复古印刷风公路车（正侧面）">
+  <!--
+    复古印刷插画风 · 公路车（正侧面，非写实 3D、非卡通风）
+    ··································································
+    规格（产品给定）：
+      车架 #f5b82e ｜ 车把/车架辅助 #2c7a8c ｜ 车轮 #b8322e ｜
+      车座+深色细节 #4a2a1e ｜ 金属件 #8ba8b5 ｜ 背景透明
+    做法：
+      · **不用粗黑描边**：结构靠色块与同色系深色细线区分，最深只到 #4a2a1e
+      · **套印不准**：每个主色层先画一层偏移 1.5 到 2px 的深色"鬼影"，再压主色，
+        老式套印错位的手工感
+      · **网纹**：用 pattern 的点阵 / 条纹叠加，模拟旧印刷网点。
+        这里刻意**不用 filter**（feTurbulence 噪声）：静态滤镜也要整块重新栅格化，
+        复杂 SVG 上代价明显；点阵能拿到同样的印刷观感，而且不依赖滤镜支持
+      · **光源左上**：只做三档色阶（高光 / 主色 / 暗部），不做复杂光影
+      · **线条统一**：只有两档粗细，且都取 1.5 的倍数 ——
+        结构线 4.5（车架/前叉/胎圈/车把/曲柄/座管），细节线 1.5（辐条/链条）
+      · 改配色：直接替换下面出现的十六进制值即可
+  -->
+  <defs>
+    <!-- 网点：细密点阵，模拟旧式印刷的网纹 -->
+    <pattern id="screen" width="3.5" height="3.5" patternUnits="userSpaceOnUse" patternTransform="rotate(20)">
+      <circle cx="1" cy="1" r="0.55" fill="#4a2a1e" fill-opacity="0.22"/>
+    </pattern>
+    <!-- 条纹网：给暗部一点织理，比纯色块更像印出来的 -->
+    <pattern id="hatch" width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(35)">
+      <line x1="0" y1="0" x2="0" y2="4" stroke="#4a2a1e" stroke-opacity="0.18" stroke-width="1"/>
+    </pattern>
+  </defs>
+
+  <!-- ① 车轮：胎圈（砖红）+ 套印鬼影 + 三档体积 + 辐条 + 花鼓 -->
+  <g id="wheels">
+    <!-- 套印错位的深色鬼影（往左上一档偏移） -->
+    <g stroke="#8f2723" stroke-width="4.5" fill="none" transform="translate(-1.5 1.5)">
+      <circle cx="58" cy="96" r="34"/>
+      <circle cx="182" cy="96" r="34"/>
+    </g>
+    <!-- 胎圈主色 -->
+    <g stroke="#b8322e" stroke-width="4.5" fill="none">
+      <circle cx="58" cy="96" r="34"/>
+      <circle cx="182" cy="96" r="34"/>
+    </g>
+    <!-- 体积：右下暗部 + 左上高光（各一段弧，不用渐变） -->
+    <g stroke="#8f2723" stroke-width="4.5" fill="none">
+      <path d="M92 96a34 34 0 0 1-34 34"/>
+      <path d="M216 96a34 34 0 0 1-34 34"/>
+    </g>
+    <g stroke="#d4685f" stroke-width="4.5" fill="none">
+      <path d="M24 96a34 34 0 0 1 34-34"/>
+      <path d="M148 96a34 34 0 0 1 34-34"/>
+    </g>
+    <!-- 辐条：细线，每轮 8 根（画成 4 条直径） -->
+    <g stroke="#8f2723" stroke-width="1.5" stroke-linecap="round">
+      <path d="M88 96H28M79.2 117.2 36.8 74.8M58 126V66M36.8 117.2 79.2 74.8" fill="none"/>
+      <path d="M212 96h-60M203.2 117.2 160.8 74.8M182 126V66M160.8 117.2 203.2 74.8" fill="none"/>
+    </g>
+    <!-- 花鼓 -->
+    <circle cx="58" cy="96" r="4" fill="#8ba8b5"/>
+    <circle cx="182" cy="96" r="4" fill="#8ba8b5"/>
+  </g>
+
+  <!-- ② 链条：一条细线（不要画密），细虚线示意链节 -->
+  <g id="chain" stroke="#4a2a1e" stroke-width="1.5" stroke-linecap="round">
+    <path d="M58 89.5 108 92" fill="none"/>
+    <path d="M108 112 58 102.5" fill="none" stroke-dasharray="3 2.5"/>
+  </g>
+
+  <!-- ③ 车架：上管 / 下管 / 立管 / 后叉（上叉+下叉）/ 前叉 -->
+  <g id="frame">
+    <!-- 套印鬼影（往右下偏移，与车轮的偏移方向相反 —— 老式套印各色版各偏各的） -->
+    <path d="M92 42h76M108 102 92 42M108 102l60-64M108 102l-50-6M92 42 58 96M168 38l14 58"
+          stroke="#c98f1f" stroke-width="4.5" fill="none" stroke-linecap="round" transform="translate(2 1.5)"/>
+    <!-- 主色 -->
+    <path d="M92 42h76M108 102 92 42M108 102l60-64M108 102l-50-6M92 42 58 96M168 38l14 58"
+          stroke="#f5b82e" stroke-width="4.5" fill="none" stroke-linecap="round"/>
+  </g>
+
+  <!-- ④ 车座（深棕细长马鞍：尾部宽、前端收窄）+ 座管 -->
+  <g id="saddle">
+    <path d="M92 42v-6" stroke="#4a2a1e" stroke-width="4.5" stroke-linecap="round" fill="none"/>
+    <path d="M74 35q5-5 14-5 9 0 20 3-6 4-18 4t-16-2z" fill="#4a2a1e"/>
+  </g>
+
+  <!-- ⑤ 车把：立管 + 蓝绿弯把（带下弯），先鬼影后主色 -->
+  <g id="handlebar">
+    <g stroke-width="4.5" fill="none" stroke-linecap="round">
+      <path d="M168 38 174 31h6a8 8 0 0 1 0 16h-7" stroke="#1f5f6e" transform="translate(-1.5 1.5)"/>
+      <path d="M168 38 174 31h6a8 8 0 0 1 0 16h-7" stroke="#2c7a8c"/>
+    </g>
+  </g>
+
+  <!-- ⑥ 传动：牙盘 + 曲柄 + 脚踏 + 后飞轮（金属浅灰蓝） -->
+  <g id="drivetrain">
+    <circle cx="58" cy="96" r="6.5" fill="#8ba8b5"/>
+    <circle cx="108" cy="102" r="10" fill="#8ba8b5"/>
+    <circle cx="108" cy="102" r="4.5" fill="#4a2a1e" fill-opacity="0.5"/>
+    <path d="M108 102 120 116" stroke="#8ba8b5" stroke-width="4.5" stroke-linecap="round" fill="none"/>
+    <rect x="114" y="113" width="15" height="4.5" rx="2.25" fill="#8ba8b5"/>
+  </g>
+
+  <!-- ⑦ 网纹叠加：只压在结构色块上（不影响透明背景） -->
+  <g id="screen-texture" opacity="0.8">
+    <path d="M92 42h76M108 102 92 42M108 102l60-64M108 102l-50-6M92 42 58 96M168 38l14 58"
+          stroke="url(#screen)" stroke-width="4.5" fill="none" stroke-linecap="round"/>
+    <g stroke="url(#screen)" stroke-width="4.5" fill="none">
+      <circle cx="58" cy="96" r="34"/>
+      <circle cx="182" cy="96" r="34"/>
+    </g>
+    <circle cx="108" cy="102" r="10" fill="url(#hatch)"/>
+  </g>
+</svg>
