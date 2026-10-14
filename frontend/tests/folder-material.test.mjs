@@ -157,8 +157,9 @@ test('⑦ 纸片覆盖层：散落拼贴在契约内，且加载顺序正确', (
   assert.doesNotMatch(collage, /\.folder__body-wrap/, '覆盖层不许碰折叠容器');
   assert.doesNotMatch(collage, /grid-template-rows/, '覆盖层不许碰折叠机制');
 
-  // A. 桌面大纸：米白底 + 柔纸投影（不用硬投影）+ 纸纹理
-  assert.match(collage, /\.folder-shell\s*\{[^}]*background:\s*var\(--surface\)/s, '桌面要用米白纸色');
+  // A. 主体大纸：**棕色牛皮纸**（产品指定）+ 柔纸投影（不用硬投影）+ 纸纹理
+  assert.match(collage, /\.folder-shell\s*\{[^}]*background:\s*var\(--surface-warm\)/s,
+    '主体要用棕色（--surface-warm / kraft）');
   const shellRule = /\.folder-shell\s*\{[^}]*\}/s.exec(collage);
   assert.match(shellRule[0], /box-shadow:\s*0\s+2px\s+3px/s, '桌面要用柔和纸投影（带模糊）');
   assert.doesNotMatch(shellRule[0], /--skeu-shadow/, '桌面不许用 0 模糊的硬投影');
@@ -187,7 +188,10 @@ test('⑦ 纸片覆盖层：散落拼贴在契约内，且加载顺序正确', (
   assert.match(collage, /\.folder\.is-open\s*\{[^}]*z-index:\s*\d/s, '展开的纸片要浮在最上面');
   assert.match(collage, /\.folder:not\(\.is-open\)\s+\.folder__heading\s*\{[^}]*z-index:/s,
     '收起的纸片只露标签边，标签必须仍在最上层（否则点不到）');
-  assert.ok(/margin:\s*-?\d+px[^;]*0[^;]*0/.test(collage), '纸片之间要用负外边距互相压边');
+  // ⚠️ 产品反馈"遮挡过头了、看不清标题"：纸片之间**不许**再用负上边距压住上一张。
+  //    遮挡感由旋转 + 宽度差 + 横向错位 + 纸张投影承担，不靠压标题。
+  assert.doesNotMatch(collage, /\.folder--(?:overview|loci|advice)\s*\{[^}]*margin:\s*-/s,
+    '纸片之间不许用负上边距压住标题');
 
   // D. 档案信息 → 右下角较小的纸片 + 图钉
   assert.match(collage, /\.folder-label\s*\{[^}]*position:\s*absolute/s, '档案信息要贴在桌面上');

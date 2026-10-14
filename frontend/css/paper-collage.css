@@ -249,17 +249,17 @@
       不再是"袋子"隐喻，而是"桌面上的散纸"，所以口袋去掉、纸片允许旋转。
    ⚠️ 折叠机制（.folder__body-wrap 的 grid-template-rows）仍然一个字都不碰。 */
 @media (min-width: 768px) {
-  /* ── A. 桌面大纸：整个拼贴的底 ── */
+  /* ── A. 桌面大纸：整个拼贴的底（**棕色牛皮纸**，产品指定"主体要棕色"）── */
   .folder-shell {
-    background: var(--surface);          /* 米白桌面（不再是牛皮纸封套） */
-    border-color: var(--skeu-line);
+    background: var(--surface-warm);     /* 棕色主体（原来是米白桌面） */
+    border-color: var(--brand-wood-dark);
     border-radius: 3px;
     padding: var(--space-6) var(--space-5) 190px;   /* 底部留出右下角信息纸的位置 */
     min-height: 560px;
     box-shadow:
-      0 2px 3px rgba(36, 26, 20, 0.13),
-      0 12px 24px rgba(36, 26, 20, 0.12),
-      0 30px 44px rgba(36, 26, 20, 0.07);
+      0 2px 3px rgba(36, 26, 20, 0.16),
+      0 12px 24px rgba(36, 26, 20, 0.14),
+      0 30px 44px rgba(36, 26, 20, 0.08);
   }
 
   /* 桌面自己的纸纹理（叠在 .skeu-paper 的噪声之上；横竖都均匀重复会像方格纸，
@@ -299,15 +299,17 @@
     transform: rotate(-2.6deg);
   }
 
-  /* 胶带（半透明复古黄 + 两侧虚线），斜着压在纸条上缘 */
+  /* 胶带（半透明复古黄 + 两侧虚线），斜着压在纸条上缘。
+     用 left + 负 margin 居中，不依赖 translateX（实测那版会偏到左边） */
   .folder-shell__tab::after {
     content: "";
     position: absolute;
     top: -9px;
     left: 50%;
+    margin-left: -27px;
     width: 54px;
     height: 17px;
-    transform: translateX(-50%) rotate(-4deg);
+    transform: rotate(-4deg);
     background: rgba(245, 184, 46, 0.55);
     border-left: 1px dashed rgba(74, 42, 30, 0.30);
     border-right: 1px dashed rgba(74, 42, 30, 0.30);
@@ -334,24 +336,24 @@
   .folder--overview {
     --paper-rot: -1.7deg;
     z-index: 3;
-    width: 93%;
-    margin: var(--space-5) 0 0 1%;
+    width: 92%;
+    margin: var(--space-5) 0 0 0;
   }
 
-  /* 纸片 2：基因位点详情（最重要 → 最宽、压在最上面） */
+  /* 纸片 2：基因位点详情（最重要 → 最宽） */
   .folder--loci {
     --paper-rot: 1.1deg;
     z-index: 5;
     width: 100%;
-    margin: -14px 0 0 0;
+    margin: 4px 0 0 4%;      /* ⚠️ 只留 4px：再压上去就把上一张的标题盖住了 */
   }
 
-  /* 纸片 3：训练建议（次要 → 最窄、压在下面） */
+  /* 纸片 3：训练建议（次要 → 最窄，右移最多） */
   .folder--advice {
     --paper-rot: -2.4deg;
     z-index: 2;
-    width: 88%;
-    margin: -14px 0 0 7%;
+    width: 86%;
+    margin: 4px 0 0 10%;
   }
 
   /* 展开的那张浮到最上面；收起的两张只露标签边，标签必须仍然可点 */
