@@ -41,16 +41,6 @@
       gear: ['snowboard'],
     },
     {
-      id: 'cycling',
-      status: 'reserved',
-      names: { zh: '骑行', en: 'Cycling' },
-      descs: {
-        zh: '自行车的车架几何与齿比决定骑姿与踩踏节奏，是长距离有氧最容易量化的项目。',
-        en: 'Frame geometry and gearing set your posture and cadence, making cycling the easiest aerobic sport to quantify.',
-      },
-      gear: ['bicycle'],
-    },
-    {
       id: 'tennis',
       status: 'reserved',
       names: { zh: '网球', en: 'Tennis' },
@@ -89,6 +79,18 @@
         en: 'Disc weight and rim profile set flight stability; it looks casual but runs on repeated direction changes and short sprints.',
       },
       gear: ['frisbee'],
+    },
+    // 骑行**排在最后**：它是板上最大的一件（自行车，面积 17.5 倍于跑鞋），
+    // 产品要求放在洞洞板下部。渲染顺序 = 这里的数组顺序。
+    {
+      id: 'cycling',
+      status: 'reserved',
+      names: { zh: '骑行', en: 'Cycling' },
+      descs: {
+        zh: '自行车的车架几何与齿比决定骑姿与踩踏节奏，是长距离有氧最容易量化的项目。',
+        en: 'Frame geometry and gearing set your posture and cadence, making cycling the easiest aerobic sport to quantify.',
+      },
+      gear: ['bicycle'],
     },
   ];
 

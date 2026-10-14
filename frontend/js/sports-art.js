@@ -1,86 +1,43 @@
 /**
  * 器材图形的公开 API（洞洞板用）。
  * ----------------------------------------------------------------------------
- * 这里有**两套画法**，本文件是门面：
- *   · js/sports-art-print.js —— 复古印刷插画风（**优先**）。产品选定方向，
- *     自行车/登山包/网球拍已迁过去，其余几件陆续迁。
- *   · 本文件的 GEAR 表 —— 早期简笔画版（描边 + 平涂），作为**未迁移器材**的画法，
- *     并兜底"没加载印刷模块"的情况。
+ * 画法全部在 js/sports-art-print.js（复古印刷插画风）；本文件负责：
+ *   · 对外 API（gear / gearKeys / defs / scale / widthScale / span / isFreestanding）
+ *   · **尺寸口径**与跨列数
+ *   · 挂钩（唯一还是"简笔画 + 深描边"的元件，见下方说明）
  *
- * 约定（改图形前先读）：
- *   · 简笔画版：`viewBox="0 0 64 64"`、平涂 + 深色描边、**颜色全走 CSS 类**
- *     （`.art__*`，定义在 css/pegboard.css），不写死 hex、不用渐变/滤镜。
- *   · 印刷版：颜色走 `.pt-*` 类（css/variables-skeu.css 的 --print-* 色阶），
- *     共享 defs 由 defs() 提供给页面注入一次。
- *   · 尺寸：`SIZES` 表给每件器材一个**线性倍率**（基准 56px），JS 写成行内
- *     --art-scale，CSS 只负责 `--art-size: calc(--art-base × --art-scale)`。
- *     高度按各自 viewBox 比例自适应（不同器材比例不同，不硬塞正方形）。
- *   · 光源统一左上；线条只有两档，且都是 1.5 的倍数。
+ * 尺寸口径（产品按"看起来大几倍"= **面积倍数**提需求，所以这里分两层）：
+ *   SIZES 存的是**线性倍率** = √面积倍数（相对 56px 基准）。
+ *   但印刷插画的 viewBox 比例各不相同（240×140 / 140×180 / 90×160…），
+ *   直接把线性倍率当宽度会让"竖长件"面积暴涨、横长件面积缩水 ——
+ *   所以 widthScale() 会按 viewBox 比例折算：
+ *       目标面积 A = (56 × 线性倍率)²；渲染宽 W 满足 W² × (h/w) = A
+ *       ⇒ W = 56 × 线性倍率 / √(h/w)  ⇒ widthScale = 线性倍率 / √(h/w)
+ *   span() 再按渲染宽度决定跨几列（只有自行车够大）。
  *
- * 尺寸留档（产品按"看起来大几倍"= 面积倍数提需求，线性 = √面积）：
- *   跑鞋/飞盘 1（56px）｜ 登山包·网球·羽毛球 2（112px）｜
- *   雪板 2√2.7 ≈ 3.286 ｜ 自行车 2√7 ≈ 5.291（带底板，且不挂挂钩）
+ * 面积留档：跑鞋/飞盘 1 倍 ｜ 登山包 4 倍 ｜ 网球/羽毛球 4 倍 ｜
+ *          雪板 2.7×4 ｜ 自行车 7×4×2.5（产品三次调整后的结果）
  */
 (function () {
   'use strict';
 
-  /** 统一的 SVG 外壳（简笔画版）：无颜色属性、装饰性、固定 viewBox。 */
-  const svg = (name, inner) =>
-    `<svg class="art art--${name}" viewBox="0 0 64 64" aria-hidden="true" focusable="false">${inner}</svg>`;
-
-  /** 挂钩：固定板 + 弯钩。洞洞板上每个挂件都靠它"挂住"。 */
+  /**
+   * 挂钩：洞洞板上每个挂件都靠它"挂住"。
+   * ⚠️ 它是唯一没迁到印刷插画的元件：金属件本身就是平涂 + 深色描边，
+   *    在两种风格下观感一致；迁它要连 CSS 的 .art__* 一起重做，收益很小。
+   */
   const HOOK =
-    '<rect class="art__metal" x="26" y="3" width="12" height="11" rx="2"/>' +
-    '<path class="art__metal" d="M32 13v18a9 9 0 0 1-18 0v-7h7v7a2 2 0 0 0 4 0V13z"/>' +
-    '<path class="art__gleam" d="M30 17v16"/>' +
-    '<circle class="art__hole" cx="32" cy="8.5" r="2"/>';
-
-  /** 简笔画画法表（未迁移到印刷版的器材）。 */
-  const GEAR = {
-    /** 跑鞋：鞋底 + 鞋面 + 鞋带 */
-    shoe:
-      '<path class="art__accent" d="M6 44h52a4 4 0 0 1 0 8H10a4 4 0 0 1-4-4z"/>' +
-      '<path class="art__body" d="M6 44V33c0-3 2-5 5-5h6l8-11c2-3 5-3 7-1l5 5 9 5c6 3 12 6 12 11v2z"/>' +
-      '<path class="art__gleam" d="M20 30l8-9"/>' +
-      '<path class="art__line" d="M27 31l7-6M31 36l7-6" fill="none"/>',
-
-    /** 飞盘：盘面 + 侧壁（下沿那圈"厚度"）+ 内圈线 */
-    frisbee:
-      '<ellipse class="art__body" cx="32" cy="33" rx="27" ry="12"/>' +
-      '<path class="art__accent" d="M5 33c0 6.6 12.1 12 27 12s27-5.4 27-12v4c0 6.6-12.1 12-27 12S5 44.6 5 37z"/>' +
-      '<ellipse class="art__line" cx="32" cy="33" rx="14" ry="6" fill="none"/>' +
-      '<path class="art__gleam" d="M12 28a23 9 0 0 1 24-6"/>',
-
-    /** 雪板：板身斜挂 + 图案带 + 白色固定器 */
-    snowboard:
-      '<g transform="rotate(-20 32 32)">' +
-      '<rect class="art__body" x="26" y="4" width="12" height="56" rx="6"/>' +
-      '<rect class="art__accent" x="26" y="16" width="12" height="6"/>' +
-      '<rect class="art__accent" x="26" y="42" width="12" height="6"/>' +
-      '<rect class="art__mark" x="23" y="21" width="18" height="6" rx="3"/>' +
-      '<rect class="art__mark" x="23" y="37" width="18" height="6" rx="3"/>' +
-      '<rect class="art__metal" x="26" y="22.5" width="12" height="3" rx="1.5"/>' +
-      '<rect class="art__metal" x="26" y="38.5" width="12" height="3" rx="1.5"/>' +
-      '<path class="art__gleam" d="M29 8v48"/>' +
-      '</g>',
-
-    /** 羽毛球拍 + 羽毛球：窄长拍面 + 细拍杆 + 锥形羽裙的球 */
-    badminton:
-      '<g transform="rotate(22 32 32)">' +
-      '<ellipse class="art__stroke" cx="32" cy="15" rx="9.5" ry="12.5"/>' +
-      '<path class="art__line" d="M27 5v20M32 3.5v23M37 5v20M24 11h16M23 17h18M25 23h14" fill="none"/>' +
-      '<path class="art__stroke" d="M32 28v9"/>' +
-      '<rect class="art__body" x="28" y="36" width="9" height="16" rx="3.5"/>' +
-      '</g>' +
-      '<circle class="art__accent" cx="13" cy="52" r="4.2"/>' +
-      '<path class="art__mark" d="M9 50l-4-9h16l-4 9z"/>' +
-      '<path class="art__line" d="M10.5 49l-2.6-7M13 49v-8M15.5 49l2.6-7" fill="none"/>',
-  };
+    '<svg class="art art--hook" viewBox="0 0 64 64" aria-hidden="true" focusable="false">'
+    + '<rect class="art__metal" x="26" y="3" width="12" height="11" rx="2"/>'
+    + '<path class="art__metal" d="M32 13v18a9 9 0 0 1-18 0v-7h7v7a2 2 0 0 0 4 0V13z"/>'
+    + '<path class="art__gleam" d="M30 17v16"/>'
+    + '<circle class="art__hole" cx="32" cy="8.5" r="2"/>'
+    + '</svg>';
 
   /**
-   * 尺寸表：每件器材相对"基础尺寸"（56px）的**线性**倍率。
-   * ⚠️ 产品按"看起来大几倍"（= 面积倍数）提需求 → 线性 = √(面积倍数)。
-   *    想改大小只动这张表（JS 写成各挂件的 --art-scale），不用碰图形与 CSS。
+   * 尺寸表：**线性倍率**（= √面积倍数），相对 56px 基准。
+   * 产品口径留档：跑鞋 1 ｜ 登山包 2（面积 4 倍）｜ 网球/羽毛球 2 ｜
+   *              雪板 2√2.7 ≈ 3.286 ｜ 自行车 2√7×√2.5 ≈ 8.366（面积 17.5 倍于跑鞋）
    */
   const SIZES = {
     shoe: 1,
@@ -89,13 +46,30 @@
     tennis: 2,
     badminton: 2,
     snowboard: 2 * Math.sqrt(2.7),
-    bicycle: 2 * Math.sqrt(7),
+    bicycle: 2 * Math.sqrt(7) * Math.sqrt(2.5),
   };
 
   /** 不挂挂钩的器材：靠底板站着（目前只有自行车）。 */
   const FREESTANDING = new Set(['bicycle']);
 
+  /** 基础尺寸（与 css/pegboard.css 的 --art-base 默认值保持一致） */
+  const BASE_PX = 56;
+
   const printModule = () => (typeof window !== 'undefined' ? window.SportsArtPrint : null);
+
+  /** viewBox 高宽比缓存：从图形自己身上解析，避免再维护一张表 */
+  const ratios = new Map();
+  function heightOverWidth(key) {
+    if (ratios.has(key)) return ratios.get(key);
+    const print = printModule();
+    const svg = print && typeof print.gear === 'function' ? print.gear(key) : '';
+    const box = /viewBox="0 0 ([\d.]+) ([\d.]+)"/.exec(svg);
+    const w = box ? Number(box[1]) : 0;
+    const h = box ? Number(box[2]) : 0;
+    const value = w > 0 && h > 0 ? h / w : 1;   // 解析不到就按 1（不炸）
+    ratios.set(key, value);
+    return value;
+  }
 
   window.SportsArt = {
     /** 共享 defs（印刷插画依赖）；页面注入一次 */
@@ -104,32 +78,44 @@
       return print && typeof print.defs === 'function' ? print.defs() : '';
     },
     /** 挂件的挂钩 */
-    hook: () => svg('hook', HOOK),
-    /** 器材图形：**印刷插画优先**，未迁移的回落简笔画；未知键返回空串 */
+    hook: () => HOOK,
+    /** 器材图形（印刷插画）；未知键返回空串 */
     gear: (key) => {
       const print = printModule();
-      if (print && typeof print.gear === 'function') {
-        const art = print.gear(key);
-        if (art) return art;
-      }
-      return GEAR[key] ? svg(key, GEAR[key]) : '';
+      if (print && typeof print.gear === 'function') return print.gear(key);
+      return '';
     },
-    /** 支持的器材键（两套画法的并集，守门测试用） */
+    /** 支持的器材键 */
     gearKeys: () => {
-      const keys = new Set(Object.keys(GEAR));
       const print = printModule();
-      if (print && typeof print.gearKeys === 'function') {
-        print.gearKeys().forEach((key) => keys.add(key));
-      }
-      return [...keys];
+      return print && typeof print.gearKeys === 'function' ? print.gearKeys() : [];
     },
-    /** 该器材是否已经迁到印刷插画 */
+    /** 该器材是否已画（没有画法就不上板） */
     isPrint: (key) => {
       const print = printModule();
       return Boolean(print && typeof print.gear === 'function' && print.gear(key));
     },
-    /** 该器材的线性倍率（默认 1） */
+    /** 线性倍率（= √面积倍数），相对 56px */
     scale: (key) => SIZES[key] || 1,
+    /**
+     * **宽度**倍率：把"目标面积"折算到自己的 viewBox 比例上。
+     * 页面把它写成行内 --art-scale，CSS 负责 `width = 56px × 倍率`、高度随比例。
+     */
+    widthScale: (key) => {
+      const ratio = heightOverWidth(key);           // h / w
+      const factor = ratio > 0 ? Math.sqrt(ratio) : 1;
+      return (SIZES[key] || 1) / factor;
+    },
+    /** 渲染宽度（px，按 56px 基准算），用于跨列判定 */
+    width: (key) => BASE_PX * window.SportsArt.widthScale(key),
+    /** 跨几列：宽度超过一列（190px）就跨，避免把单列撑破 */
+    span: (key) => {
+      const width = window.SportsArt.width(key);
+      if (width > 380) return 4;
+      if (width > 250) return 3;
+      if (width > 180) return 2;
+      return 1;
+    },
     /** 是否靠底板站着、不挂挂钩 */
     isFreestanding: (key) => FREESTANDING.has(key),
   };

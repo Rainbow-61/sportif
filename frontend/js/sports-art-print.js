@@ -39,6 +39,7 @@
       + '<pattern id="pt-strings" width="7" height="7" patternUnits="userSpaceOnUse">'
       + '<path d="M0 0v7M0 0h7" class="pt-stroke-brown" stroke-opacity="0.55" stroke-width="1.5" fill="none"/></pattern>'
       + '<clipPath id="pt-head-clip"><ellipse cx="70" cy="62" rx="39" ry="49"/></clipPath>'
+      + '<clipPath id="pt-badminton-clip"><ellipse cx="70" cy="58" rx="33" ry="43"/></clipPath>'
       + '</defs></svg>';
   }
 
@@ -170,6 +171,92 @@
       + '<circle class="pt-fill-brick" cx="26" cy="166" r="15"/>'
       + '<path class="pt-stroke-brick-dark" d="M15 158q9 8 0 16M37 158q-9 8 0 16" fill="none" stroke-width="3" stroke-linecap="round"/>'
       + '<path class="pt-stroke-brick-light" d="M17 155a15 15 0 0 1 9-3.5" fill="none" stroke-width="3" stroke-linecap="round"/>'),
+
+    /** 跑鞋：正侧面。鞋底浅灰蓝、鞋面黄、鞋头/后跟砖红、鞋带与鞋口深棕、侧条蓝绿。 */
+    shoe: svg('shoe', '0 0 140 90',
+      // 鞋底（鬼影 + 主色）
+      + '<path class="pt-fill-brown" d="M8 70h124a6 6 0 0 1 0 12H14a6 6 0 0 1-6-6z" transform="translate(2 1.5)"/>'
+      + '<path class="pt-fill-steel" d="M6 68h128a6 6 0 0 1 0 12H12a6 6 0 0 1-6-6z"/>'
+      // 鞋面（鬼影 + 主色）：后跟在左、鞋头在右
+      + '<path class="pt-fill-yellow-dark" d="M14 68V54c0-6 4-10 10-10h14l13-16c3-4 9-4 12-1l8 8 30 12c10 4 16 9 16 17v4z" transform="translate(2 1.5)"/>'
+      + '<path class="pt-fill-yellow" d="M14 68V54c0-6 4-10 10-10h14l13-16c3-4 9-4 12-1l8 8 30 12c10 4 16 9 16 17v4z"/>'
+      // 鞋头包边 + 后跟提手
+      + '<path class="pt-fill-brick" d="M92 49l19 8c9 4 14 8 14 15v4H96c0-12-2-21-4-27z"/>'
+      + '<path class="pt-fill-brick" d="M14 68V54c0-6 4-10 10-10h6v24z"/>'
+      + '<path class="pt-fill-brown" d="M30 30h9v10h-9z"/>'
+      // 侧条（蓝绿）+ 鞋带（深棕细线）
+      + '<path class="pt-stroke-teal" d="M44 60c14-6 26-4 36 3" fill="none" stroke-width="6" stroke-linecap="round"/>'
+      + '<path class="pt-stroke-brown" d="M46 40l14 10M54 34l14 10M62 28l13 10" fill="none" stroke-width="1.5" stroke-linecap="round"/>'
+      // 鞋底高光 + 网纹
+      + '<path class="pt-stroke-steel" d="M14 74h104" fill="none" stroke-width="1.5" stroke-linecap="round"/>'
+      + '<g opacity="0.75">'
+      + '<path d="M14 68V54c0-6 4-10 10-10h14l13-16c3-4 9-4 12-1l8 8 30 12c10 4 16 9 16 17v4z" fill="url(#pt-screen)"/>'
+      + '<path d="M6 68h128a6 6 0 0 1 0 12H12a6 6 0 0 1-6-6z" fill="url(#pt-hatch)"/>'
+      + '</g>'),
+
+    /** 飞盘：斜视角。盘面黄、侧壁砖红、内圈蓝绿、左上高光。 */
+    frisbee: svg('frisbee', '0 0 140 90',
+      // 侧壁（鬼影 + 主色）：盘面下沿那圈"厚度"
+      + '<path class="pt-fill-brick-dark" d="M8 42c0 15 28 27 62 27s62-12 62-27v10c0 15-28 27-62 27S8 67 8 52z" transform="translate(-1.5 1.5)"/>'
+      + '<path class="pt-fill-brick" d="M8 42c0 15 28 27 62 27s62-12 62-27v10c0 15-28 27-62 27S8 67 8 52z"/>'
+      // 盘面（鬼影 + 主色）
+      + '<ellipse class="pt-fill-yellow-dark" cx="70" cy="42" rx="62" ry="27" transform="translate(2 1.5)"/>'
+      + '<ellipse class="pt-fill-yellow" cx="70" cy="42" rx="62" ry="27"/>'
+      // 内圈（蓝绿）+ 中心点 + 左上高光
+      + '<ellipse class="pt-stroke-teal" cx="70" cy="42" rx="34" ry="14" fill="none" stroke-width="4.5"/>'
+      + '<ellipse class="pt-fill-steel" cx="70" cy="42" rx="9" ry="4"/>'
+      + '<path class="pt-stroke-yellow-light" d="M22 34a52 22 0 0 1 54-16" fill="none" stroke-width="4.5" stroke-linecap="round"/>'
+      // 网纹
+      + '<ellipse cx="70" cy="42" rx="62" ry="27" fill="url(#pt-screen)" opacity="0.75"/>'),
+
+    /** 雪板：板身竖挂 + 图案带 + 两只浅色固定器 + 绑带。 */
+    snowboard: svg('snowboard', '0 0 90 160',
+      // 板身（鬼影 + 主色）
+      + '<rect class="pt-fill-yellow-dark" x="26" y="6" width="38" height="148" rx="17" transform="translate(2 1.5)"/>'
+      + '<rect class="pt-fill-yellow" x="26" y="6" width="38" height="148" rx="17"/>'
+      // 图案带（砖红 ×2 + 蓝绿 ×1）
+      + '<rect class="pt-fill-brick" x="26" y="24" width="38" height="14"/>'
+      + '<rect class="pt-fill-teal" x="26" y="74" width="38" height="10"/>'
+      + '<rect class="pt-fill-brick" x="26" y="122" width="38" height="14"/>'
+      // 两只固定器（浅灰蓝）+ 绑带（深棕）+ 扣
+      + '<rect class="pt-fill-steel" x="18" y="42" width="54" height="20" rx="8"/>'
+      + '<rect class="pt-fill-brown" x="24" y="48" width="42" height="7" rx="3.5"/>'
+      + '<rect class="pt-fill-steel" x="18" y="98" width="54" height="20" rx="8"/>'
+      + '<rect class="pt-fill-brown" x="24" y="104" width="42" height="7" rx="3.5"/>'
+      // 左侧高光 + 板身边线
+      + '<path class="pt-stroke-yellow-light" d="M32 16v128" fill="none" stroke-width="4.5" stroke-linecap="round"/>'
+      + '<path class="pt-stroke-brown" d="M26 60h38M26 118h38" fill="none" stroke-width="1.5"/>'
+      // 网纹
+      + '<g opacity="0.75">'
+      + '<rect x="26" y="6" width="38" height="148" rx="17" fill="url(#pt-screen)"/>'
+      + '<rect x="18" y="42" width="54" height="20" rx="8" fill="url(#pt-hatch)"/>'
+      + '<rect x="18" y="98" width="54" height="20" rx="8" fill="url(#pt-hatch)"/>'
+      + '</g>'),
+
+    /** 羽毛球拍 + 羽毛球：拍面比网球更窄长、拍杆细；球是软木底 + 锥形羽裙。 */
+    badminton: svg('badminton', '0 0 140 200',
+      // 拍框（鬼影 + 主色）
+      + '<ellipse class="pt-stroke-yellow-dark" cx="70" cy="58" rx="36" ry="46" fill="none" stroke-width="6" transform="translate(2 1.5)"/>'
+      + '<ellipse class="pt-stroke-yellow" cx="70" cy="58" rx="36" ry="46" fill="none" stroke-width="6"/>'
+      // 线床（淡底 + 交叉网 + 点阵）
+      + '<rect x="34" y="12" width="72" height="92" class="pt-fill-steel" fill-opacity="0.16" clip-path="url(#pt-badminton-clip)"/>'
+      + '<rect x="34" y="12" width="72" height="92" fill="url(#pt-strings)" clip-path="url(#pt-badminton-clip)"/>'
+      + '<rect x="34" y="12" width="72" height="92" fill="url(#pt-screen)" clip-path="url(#pt-badminton-clip)" opacity="0.55"/>'
+      + '<path class="pt-stroke-yellow-light" d="M44 28q12-16 30-18" fill="none" stroke-width="4.5" stroke-linecap="round"/>'
+      // T 型接头 + 细拍杆（蓝绿）
+      + '<path class="pt-stroke-teal-dark" d="M70 104v36" fill="none" stroke-width="4.5" stroke-linecap="round" transform="translate(-1.5 1.5)"/>'
+      + '<path class="pt-stroke-teal" d="M70 104v36" fill="none" stroke-width="4.5" stroke-linecap="round"/>'
+      + '<path class="pt-stroke-teal" d="M58 102h24" fill="none" stroke-width="4.5" stroke-linecap="round"/>'
+      // 握把 + 缠带 + 底盖
+      + '<rect class="pt-fill-brown" x="63" y="140" width="14" height="46" rx="6"/>'
+      + '<path class="pt-stroke-steel" d="M63 152h14M63 164h14" fill="none" stroke-width="1.5"/>'
+      + '<rect class="pt-fill-steel" x="60" y="184" width="20" height="6" rx="3"/>'
+      // 羽毛球：软木底（砖红）+ 羽裙（浅灰蓝）+ 羽片分隔（深棕）
+      + '<circle class="pt-fill-brick-dark" cx="24" cy="170" r="10" transform="translate(1.5 -1.5)"/>'
+      + '<circle class="pt-fill-brick" cx="24" cy="170" r="10"/>'
+      + '<path class="pt-fill-steel" d="M16 164 6 136h36l-10 28z"/>'
+      + '<path class="pt-stroke-brown" d="M16 162l-5-22M22 162l-2-24M28 162l3-24M33 162l6-22" fill="none" stroke-width="1.5" stroke-linecap="round"/>'
+      + '<path class="pt-stroke-steel" d="M7 136h34" fill="none" stroke-width="4.5" stroke-linecap="round"/>'),
   };
 
   window.SportsArtPrint = {

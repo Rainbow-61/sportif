@@ -214,12 +214,14 @@ test('⑧ 印刷插画：颜色走类不走 hex、共享 defs、无宽高、几�
     assert.match(skeuCss, new RegExp(`${token}:\\s*#[0-9a-fA-F]{6}`), `缺少色阶 ${token}`);
   }
 
-  // ⑤ 门面：印刷版优先、简笔画兜底
-  assert.ok(art.isPrint('bicycle') && art.isPrint('backpack') && art.isPrint('tennis'),
-    '已迁移的三件应走印刷插画');
-  assert.ok(!art.isPrint('shoe'), '未迁移的仍走简笔画');
-  assert.match(art.gear('bicycle'), /art--print/, '印刷版要带 art--print 标记');
+  // ⑤ 门面：所有器材都已迁到印刷插画（简笔画表已删除，只留挂钩）
+  assert.ok(keys.length === art.gearKeys().length, '门面必须覆盖印刷版的全部键');
+  for (const key of art.gearKeys()) {
+    assert.ok(art.isPrint(key), `${key} 还没迁到印刷插画`);
+    assert.match(art.gear(key), /art--print/, `${key} 要带 art--print 标记`);
+  }
   assert.ok(art.defs().length > 0, '门面要透传 defs()');
+  assert.match(art.hook(), /art--hook/, '挂钩仍由门面提供（它是唯一没迁移的元件）');
 
   // ⑥ 几何与 design-refs/*.svg 同步（改了一边忘了另一边会被这条抓到）
   //    参考版可能**少**东西（如自行车参考版没有底板），所以只查单向包含。
@@ -283,18 +285,40 @@ test('⑦ 尺寸表在图形库里（单一来源），大件跨两列，自行�
   // 产品口径：按"看起来大几倍"（= 面积倍数）提需求 → 线性 = √面积
   const bag = art.scale('backpack');
   assert.equal(bag, 2, '登山包是参照物：面积 4 倍于跑鞋 → 线性 2');
-  assert.ok(Math.abs(art.scale('bicycle') / bag - Math.sqrt(7)) < 1e-6,
-    '自行车：面积应是**包**的 7 倍（线性 = √7 × 包）');
+  assert.ok(Math.abs(art.scale('bicycle') / bag - Math.sqrt(7 * 2.5)) < 1e-6,
+    '自行车：面积先按**包**的 7 倍，之后产品又要求"改到现在的 2.5 倍" → 7 × 2.5');
   assert.ok(Math.abs(art.scale('snowboard') / bag - Math.sqrt(2.7)) < 1e-6,
     '雪板：面积应是**包**的 2.7 倍（线性 = √2.7 × 包）');
   assert.equal(art.scale('tennis'), bag, '网球拍应与包差不多大');
   assert.equal(art.scale('badminton'), bag, '羽毛球拍应与包差不多大');
 
-  // 倍率由 JS 写成行内 --art-scale（CSS 只负责算边长），大件跨两列
+  // 宽度倍率必须按各自 viewBox 比例折算：
+  // 直接把线性倍率当宽度，会让"竖长件"面积暴涨（雪板曾算出 327px 高）
+  const ratioOf = (key) => {
+    const box = /viewBox="0 0 ([\d.]+) ([\d.]+)"/.exec(art.gear(key));
+    return Number(box[2]) / Number(box[1]);
+  };
+  for (const key of art.gearKeys()) {
+    const expected = art.scale(key) / Math.sqrt(ratioOf(key));
+    assert.ok(Math.abs(art.widthScale(key) - expected) < 1e-9,
+      `${key} 的宽度倍率没按 viewBox 比例折算（期望 ${expected.toFixed(3)}，实际 ${art.widthScale(key).toFixed(3)}）`);
+    // 折算后"实际面积"应等于目标面积 (56 × 线性倍率)²
+    const width = art.width(key);
+    const actual = width * width * ratioOf(key);
+    const target = (56 * art.scale(key)) ** 2;
+    assert.ok(Math.abs(actual - target) / target < 0.01,
+      `${key} 实际面积与目标面积差太多（${actual.toFixed(0)} vs ${target.toFixed(0)}）`);
+  }
+
+  // 倍率由 JS 写成行内 --art-scale（CSS 只负责算边长），大件跨列
   const bike = cardHTML(repo.getById('cycling'));
   assert.match(bike, /style="--art-scale: [\d.]+"/, '倍率要由 JS 写成行内变量');
-  assert.match(bike, /data-span="2"/, '大件（自行车）要跨两列');
+  assert.match(bike, /data-span="4"/, '自行车 613px 宽，要跨 4 列（不然会把单列撑破）');
   assert.doesNotMatch(cardHTML(repo.getById('running')), /data-span/, '跑鞋这种小件不跨列');
+
+  // 板面顺序：自行车排最后（产品要求放在洞洞板下部；渲染顺序 = 数据数组顺序）
+  const gearOrder = repo.getOnBoard().map((s) => s.gear[0]);
+  assert.equal(gearOrder[gearOrder.length - 1], 'bicycle', '自行车应排在最后');
 
   // 自行车靠底板站着：不挂挂钩；其它器材照常挂
   assert.doesNotMatch(bike, /art--hook/, '自行车不该再有挂钩（它站在底板上）');
@@ -307,12 +331,14 @@ test('⑦ 尺寸表在图形库里（单一来源），大件跨两列，自行�
   const body = stripComments(PEG_CSS);
   assert.match(body, /--art-size:\s*calc\(var\(--art-base[^)]*\)\s*\*\s*var\(--art-scale/s,
     '尺寸要由 base × scale 算出');
-  assert.match(body, /\.peg-sport\[data-span="2"\]\s*\{[^}]*grid-column:\s*span 2/, '跨列规则要在');
+  assert.match(body, /height:\s*auto/, '高度要按 viewBox 比例自适应（印刷插画比例各不相同）');
+  for (const span of [2, 3, 4]) {
+    assert.match(body, new RegExp(`\\.peg-sport\\[data-span="${span}"\\]\\s*\\{[^}]*grid-column:\\s*span ${span}`),
+      `缺少跨 ${span} 列的规则`);
+  }
   assert.doesNotMatch(body, /\.art--backpack/, '倍率已移到图形库的尺寸表，不该再写死在 CSS');
 
-  // 包体上的印刷标不能写成文字（这个尺寸下字会糊）
-  assert.match(body, /\.art__mark\s*\{/, '印刷/品牌标要有 art__mark 类（只用白条，不写文字）');
-  const artSource = read('js/sports-art.js');
-  assert.match(artSource, /class="art__mark"/, '登山包要用 art__mark 画印刷标');
-  assert.doesNotMatch(artSource, /<text|font-family/, '图形里不写文字（缩放后会糊，也不便于换语言）');
+  // 图形里不写文字（缩放后会糊，也不便于换语言）
+  assert.doesNotMatch(read('js/sports-art.js'), /<text|font-family/);
+  assert.doesNotMatch(read('js/sports-art-print.js'), /<text|font-family/);
 });

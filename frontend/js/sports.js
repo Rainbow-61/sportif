@@ -88,12 +88,14 @@
       + '</span>';
 
     const rack = `<span class="peg-rack">${unit}</span>`;
-    // 尺寸表在图形库里（单一来源）：写成 --art-scale 交给 CSS 算实际边长。
-    // 大件（自行车那档）跨两列，否则 296px 的车会把所在列撑破、和邻格挤在一起。
-    const scale = typeof window.SportsArt?.scale === 'function' ? window.SportsArt.scale(gearKey) : 1;
-    const span = scale >= 3.5 ? ' data-span="2"' : '';
+    // 尺寸：**宽度**倍率（已按 viewBox 比例折算过目标面积）+ 跨列数。
+    // 两者都来自图形库，页面只负责写成行内变量与 data 属性。
+    const art = window.SportsArt;
+    const widthScale = art && typeof art.widthScale === 'function' ? art.widthScale(gearKey) : 1;
+    const span = art && typeof art.span === 'function' ? art.span(gearKey) : 1;
+    const spanAttr = span > 1 ? ` data-span="${span}"` : '';
     const common = `class="peg-sport" data-sport="${escapeHtml(sport.id)}" data-status="${escapeHtml(sport.status)}"`
-      + `${span} style="--art-scale: ${scale.toFixed(4)}"`;
+      + `${spanAttr} style="--art-scale: ${widthScale.toFixed(4)}"`;
 
     // 已上线：真链接；待上线：可聚焦的 group（不是链接，但键盘也能看到卡片）
     return isActive
