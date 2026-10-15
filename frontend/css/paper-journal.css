@@ -1,0 +1,448 @@
+/**
+ * 手帐拼贴 · 纸片堆叠（独立文件，不覆盖 styles.css）
+ * ----------------------------------------------------------------------------
+ * 服务于「账户设置和数据管理」页（my.html）。只做**外观覆盖**，不改任何 DOM 结构、
+ * 不改文案、不动 data-i18n。依赖 frontend/css/paper-stack.css（提供 .tape/.clip/.pin
+ * 等基础零件与柔和纸投影变量）；本文件补的是"这一页每个模块怎么拼"。
+ *
+ * ⚠️ 两条硬约束（决定了为什么下面有 :has() 和 !important）：
+ *   1. my.html 的**统计容器**与**资料卡**用的是**内联样式**
+ *      （`style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px,1fr))"`）
+ *      —— 内联样式只能靠 `!important` 覆盖。若愿意在 HTML 里加一个类名
+ *      （如 `class="my-stats"` / `class="my-profile"`），就可以去掉全部 !important。
+ *   2. 页面没有给这两个模块类名，所以用 `:has()` 选父级
+ *      （`.panel:has(.user-avatar)` / `div:has(> .stat-card)`）。
+ *      `:has()` 需要 Edge/Chrome 105+、Safari 15.4+、Firefox 121+；
+ *      若必须兼容更老的浏览器，就改用上面那条"加类名"的方案。
+ *
+ * 保留的既有设计语言：左上光源（阴影一律偏右下）、暖米白/深棕/复古黄/蓝绿/砖红；
+ * 纸张用**柔和分层投影**（不是全站拟物件的 0 模糊硬投影）；五金件（回形针/图钉）
+ * 仍用硬投影，与拟物件一致。
+ */
+
+/* ── 一、纸片基类 ─────────────────────────────────────────────── */
+.paper {
+  position: relative;
+  background: var(--surface);                 /* #f7f2e6 一类米白纸 */
+  border: var(--skeu-line-width) solid var(--skeu-line);
+  border-radius: 2px;
+  box-shadow:
+    0 1px 2px rgba(36, 26, 20, 0.15),
+    0 4px 8px rgba(36, 26, 20, 0.10),
+    0 14px 22px rgba(36, 26, 20, 0.06);       /* 第三层：像离开桌面更高 */
+  transform: rotate(var(--paper-rot, 0deg));
+  transition:
+    transform var(--duration-fast) var(--ease-out),
+    box-shadow var(--duration-fast) var(--ease-out);
+}
+
+/* 纸色变体（全部取现有色板） */
+.paper--note { background: var(--accent-dim); }          /* 复古黄便签 */
+.paper--kraft { background: var(--surface-warm); }        /* 牛皮纸 */
+.paper--label { background: var(--surface-strong); }      /* 小标签 */
+
+/* 悬停轻抬（只动 transform/阴影，动画 120ms，轻缓） */
+.paper--lift:hover,
+.paper--lift:focus-within {
+  transform: rotate(var(--paper-rot, 0deg)) translateY(-2px);
+  box-shadow:
+    0 2px 3px rgba(36, 26, 20, 0.15),
+    0 9px 18px rgba(36, 26, 20, 0.13),
+    0 20px 30px rgba(36, 26, 20, 0.07);
+}
+
+/* 撕下来的纸页：左侧锯齿边（两片 45° 渐变上下平铺，颜色与纸一致） */
+.paper--torn::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -7px;
+  width: 7px;
+  background:
+    linear-gradient(-45deg, var(--surface) 4px, transparent 0) 0 0 / 14px 14px repeat-y,
+    linear-gradient(45deg, var(--surface) 4px, transparent 0) 0 0 / 14px 14px repeat-y;
+  filter: none;                              /* 明确不用滤镜 */
+}
+
+/* ── 二、固定件（胶带 / 图钉 / 回形针 / 长尾夹）────────────────────
+   都走伪元素或既有零件，**不加 DOM 节点**；一张纸只用一个，避免抢戏。 */
+.paper-tape::before {
+  content: "";
+  position: absolute;
+  top: -10px;
+  left: 50%;
+  width: 64px;
+  height: 20px;
+  margin-left: -32px;                        /* 不用 translateX：与 rotate 叠加更稳 */
+  transform: rotate(-3deg);
+  background: rgba(245, 184, 46, 0.6);
+  border-left: 1px dashed rgba(74, 42, 30, 0.3);
+  border-right: 1px dashed rgba(74, 42, 30, 0.3);
+  box-shadow: 0 1px 2px rgba(36, 26, 20, 0.1);
+  pointer-events: none;
+  z-index: 4;
+}
+
+/* 贴左上角（标题小纸条、资料卡用；不是居中而是偏左，像随手一按） */
+.paper-tape--left::before {
+  left: 34px;
+  margin-left: 0;
+}
+
+.paper-pin::after {
+  content: "";
+  position: absolute;
+  top: -7px;
+  left: 50%;
+  width: 15px;
+  height: 15px;
+  margin-left: -7.5px;
+  border-radius: 50%;
+  background: var(--danger);
+  border: var(--skeu-line-width) solid var(--skeu-line);
+  box-shadow: var(--skeu-shadow-1);          /* 五金件：硬投影 */
+  pointer-events: none;
+  z-index: 4;
+}
+
+.paper-pin--brown::after { background: var(--print-brown); }
+
+/* 回形针（data-URI 线材图形，不加 DOM、不用 filter） */
+.paper-clip::after {
+  content: "";
+  position: absolute;
+  top: -16px;
+  right: 22px;
+  width: 26px;
+  height: 46px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 72'%3E%3Cpath d='M15 66V15a7 7 0 0 1 14 0v37a11 11 0 0 1-22 0V24' fill='none' stroke='%238ba8b5' stroke-width='3.4' stroke-linecap='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-size: 26px 46px;
+  pointer-events: none;
+  z-index: 5;
+}
+
+/* ── 三、应用到 my.html 的五个模块（选择器按真实结构写）──────────── */
+
+/* ① 顶部标题 → 左上角斜贴的小纸条（胶带固定） */
+h1[data-i18n="my_title"] {
+  display: inline-block;
+  padding: var(--space-2) var(--space-4);
+  background: var(--surface-strong);
+  border: var(--skeu-line-width) solid var(--skeu-line);
+  border-radius: 2px;
+  box-shadow:
+    0 1px 2px rgba(36, 26, 20, 0.15),
+    0 4px 8px rgba(36, 26, 20, 0.10);
+  transform: rotate(-2.2deg);
+  transform-origin: 20% 50%;
+}
+
+h1[data-i18n="my_title"]::before {
+  content: "";
+  position: absolute;
+  top: -11px;
+  left: 16px;
+  width: 62px;
+  height: 19px;
+  transform: rotate(-6deg);
+  background: rgba(245, 184, 46, 0.6);
+  border-left: 1px dashed rgba(74, 42, 30, 0.3);
+  border-right: 1px dashed rgba(74, 42, 30, 0.3);
+  box-shadow: 0 1px 2px rgba(36, 26, 20, 0.1);
+  pointer-events: none;
+}
+
+/* ② 个人信息 → 一张大纸片（米白）+ 左上胶带；头像做成"贴上去的照片" */
+.panel:has(.user-avatar) {
+  background: var(--surface);
+  border: var(--skeu-line-width) solid var(--skeu-line);
+  border-radius: 2px;
+  padding: var(--space-5) var(--space-6) var(--space-6);
+  box-shadow:
+    0 2px 3px rgba(36, 26, 20, 0.15),
+    0 9px 16px rgba(36, 26, 20, 0.11),
+    0 20px 30px rgba(36, 26, 20, 0.06);
+  transform: rotate(-0.8deg);
+}
+
+.panel:has(.user-avatar)::before {
+  content: "";
+  position: absolute;
+  top: -11px;
+  left: 30px;
+  width: 72px;
+  height: 20px;
+  transform: rotate(-4deg);
+  background: rgba(245, 184, 46, 0.6);
+  border-left: 1px dashed rgba(74, 42, 30, 0.3);
+  border-right: 1px dashed rgba(74, 42, 30, 0.3);
+  pointer-events: none;
+  z-index: 4;
+}
+
+/* 头像 = 照片：白边相纸 + 轻卷角 + 微斜 */
+.user-avatar {
+  position: relative;
+  border: 6px solid #fffdf7;                 /* 相纸留白 */
+  border-radius: 2px;
+  box-shadow:
+    0 1px 2px rgba(36, 26, 20, 0.18),
+    0 5px 10px rgba(36, 26, 20, 0.12);
+  transform: rotate(-1.6deg);
+}
+
+.user-avatar::after {                        /* 右下角轻微卷起 */
+  content: "";
+  position: absolute;
+  right: -1px;
+  bottom: -1px;
+  width: 16px;
+  height: 16px;
+  border-top-left-radius: 8px;
+  background: linear-gradient(315deg, var(--surface-strong) 0 46%, rgba(36, 26, 20, 0.12) 47% 100%);
+  pointer-events: none;
+}
+
+/* 会员等级标签 = 一张斜贴的小黄标签纸 */
+.membership-badge {
+  display: inline-block;
+  padding: 2px var(--space-3);
+  background: var(--print-yellow);
+  color: var(--print-brown);
+  border: var(--skeu-line-width) solid var(--skeu-line);
+  border-radius: 2px;
+  box-shadow:
+    0 1px 2px rgba(36, 26, 20, 0.16),
+    0 3px 6px rgba(36, 26, 20, 0.10);
+  transform: rotate(2deg);
+}
+
+/* ③ 四个数据卡 → 大小不一的散纸片（互相压边 20~40px）*/
+div:has(> .stat-card) {
+  display: flex !important;                  /* 覆盖内联 grid */
+  flex-wrap: wrap !important;
+  align-items: flex-start !important;
+  gap: 0 !important;
+  overflow: visible !important;
+  padding: var(--space-4) 0 var(--space-6);
+}
+
+div:has(> .stat-card) > .stat-card {
+  position: relative;
+  flex: 0 0 auto;
+  text-align: left;
+  padding: var(--space-4) var(--space-5);
+  background: var(--surface);
+  border: var(--skeu-line-width) solid var(--skeu-line);
+  border-radius: 2px;
+  box-shadow:
+    0 1px 2px rgba(36, 26, 20, 0.15),
+    0 5px 10px rgba(36, 26, 20, 0.11),
+    0 14px 20px rgba(36, 26, 20, 0.06);
+  transform: rotate(var(--paper-rot, 0deg));
+  transition: transform var(--duration-fast) var(--ease-out),
+              box-shadow var(--duration-fast) var(--ease-out);
+}
+
+/* ①45 稍大、左倾 1.5°、左上胶带 */
+div:has(> .stat-card) > .stat-card:nth-child(1) {
+  --paper-rot: -1.5deg;
+  z-index: 1;
+  min-width: 168px;
+  margin: 12px 0 0 0;
+}
+
+div:has(> .stat-card) > .stat-card:nth-child(1)::before {
+  content: "";
+  position: absolute;
+  top: -10px;
+  left: 22px;
+  width: 58px;
+  height: 18px;
+  transform: rotate(-5deg);
+  background: rgba(245, 184, 46, 0.6);
+  border-left: 1px dashed rgba(74, 42, 30, 0.3);
+  border-right: 1px dashed rgba(74, 42, 30, 0.3);
+  pointer-events: none;
+  z-index: 4;
+}
+
+/* ②68 压在上一张右侧、右倾 1°、顶部红色图钉 */
+div:has(> .stat-card) > .stat-card:nth-child(2) {
+  --paper-rot: 1deg;
+  z-index: 3;
+  min-width: 150px;
+  margin: -6px 0 0 -34px;                    /* ← 压住上一张右缘 */
+}
+
+div:has(> .stat-card) > .stat-card:nth-child(2)::after {
+  content: "";
+  position: absolute;
+  top: -7px;
+  left: 50%;
+  width: 15px;
+  height: 15px;
+  margin-left: -7.5px;
+  border-radius: 50%;
+  background: var(--danger);
+  border: var(--skeu-line-width) solid var(--skeu-line);
+  box-shadow: var(--skeu-shadow-1);
+  pointer-events: none;
+  z-index: 4;
+}
+
+/* ③82h 稍小的黄色便签，被第二张压住一部分 */
+div:has(> .stat-card) > .stat-card:nth-child(3) {
+  --paper-rot: -1deg;
+  z-index: 2;
+  min-width: 138px;
+  margin: 16px 0 0 -26px;
+  background: var(--accent-dim);
+}
+
+/* ④7 最右、向外偏移、不与前三张对齐 */
+div:has(> .stat-card) > .stat-card:nth-child(4) {
+  --paper-rot: 1.8deg;
+  z-index: 4;
+  min-width: 132px;
+  margin: 2px 0 0 -18px;
+  background: var(--surface-strong);
+}
+
+/* 数字直接印在纸上：大号衬线 + 不做背景框 */
+div:has(> .stat-card) > .stat-card .stat-value {
+  font-family: var(--font-serif);
+  font-size: clamp(30px, 3.4vw, 44px);
+  line-height: 1;
+  letter-spacing: -0.01em;
+  color: var(--title);
+  white-space: nowrap;
+  margin-bottom: var(--space-2);
+}
+
+div:has(> .stat-card) > .stat-card .stat-label {
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  color: var(--text-muted);
+}
+
+/* ④ Tab → 三张叠在一起的小纸片：选中的在最上（蓝色），其余只露标签 */
+.mode-toggle {
+  position: relative !important;
+  display: block !important;
+  height: 104px !important;                  /* 给绝对定位的三张纸留位置 */
+  margin-bottom: var(--space-5) !important;
+}
+
+.mode-toggle .mode-btn {
+  position: absolute;
+  left: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: 34px;
+  padding: 0 var(--space-5);
+  background: var(--surface);
+  color: var(--text);
+  border: var(--skeu-line-width) solid var(--skeu-line);
+  border-radius: 2px;
+  box-shadow:
+    0 1px 2px rgba(36, 26, 20, 0.15),
+    0 4px 8px rgba(36, 26, 20, 0.10);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  cursor: pointer;
+  transition: transform var(--duration-fast) var(--ease-out);
+}
+
+.mode-toggle .mode-btn:nth-child(1) { top: 44px; z-index: 2; transform: rotate(-1.4deg); }
+.mode-toggle .mode-btn:nth-child(2) { top: 22px; left: 14px; z-index: 1; transform: rotate(1.2deg); }
+.mode-toggle .mode-btn:nth-child(3) { top: 0; left: 6px; z-index: 3; transform: rotate(-0.8deg); }
+
+/* 选中的那张：浮到最上、完整露出、用现有的蓝 */
+.mode-toggle .mode-btn.active {
+  top: 0 !important;
+  left: 0 !important;
+  z-index: 9 !important;
+  background: var(--accent-2);
+  color: var(--text-inverse);
+  box-shadow:
+    0 2px 3px rgba(36, 26, 20, 0.16),
+    0 9px 16px rgba(36, 26, 20, 0.12);
+  transform: rotate(-1deg);
+}
+
+.mode-toggle .mode-btn:not(.active):hover { transform: translateY(-2px) rotate(0deg); }
+
+/* ⑤ 「当前权益 / Free」→ 从笔记本撕下来的纸页（左侧锯齿 + 回形针 + 手绘短线）*/
+#free-tier-section {
+  position: relative;
+  margin-left: 10px !important;              /* 给锯齿边留出位置 */
+  background: var(--surface);
+  border: var(--skeu-line-width) solid var(--skeu-line);
+  border-radius: 0 2px 2px 0;
+  box-shadow:
+    0 1px 2px rgba(36, 26, 20, 0.15),
+    0 5px 10px rgba(36, 26, 20, 0.11);
+  transform: rotate(-0.6deg);
+}
+
+/* 锯齿边（两片 45° 渐变上下平铺；颜色必须与纸一致，否则会露出"缺口"）*/
+#free-tier-section::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -8px;
+  width: 8px;
+  background:
+    linear-gradient(-45deg, var(--surface) 5px, transparent 0) 0 0 / 16px 16px repeat-y,
+    linear-gradient(45deg, var(--surface) 5px, transparent 0) 0 0 / 16px 16px repeat-y;
+  pointer-events: none;
+}
+
+/* 回形针别在右上 */
+#free-tier-section::after {
+  content: "";
+  position: absolute;
+  top: -16px;
+  right: 26px;
+  width: 26px;
+  height: 46px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 72'%3E%3Cpath d='M15 66V15a7 7 0 0 1 14 0v37a11 11 0 0 1-22 0V24' fill='none' stroke='%238ba8b5' stroke-width='3.4' stroke-linecap='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-size: 26px 46px;
+  pointer-events: none;
+  z-index: 5;
+}
+
+/* 列表项：不要规整圆点 → 手绘短横线 */
+#free-tier-section li {
+  list-style: none;
+  position: relative;
+  padding-left: var(--space-5);
+}
+
+#free-tier-section li::before {
+  content: "";
+  position: absolute;
+  left: 2px;
+  top: 0.72em;
+  width: 12px;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--print-brown);
+  opacity: 0.55;
+  transform: rotate(-4deg);
+}
+
+/* 尊重"减少动态效果" */
+@media (prefers-reduced-motion: reduce) {
+  .paper,
+  div:has(> .stat-card) > .stat-card,
+  .mode-toggle .mode-btn {
+    transition: none;
+  }
+}

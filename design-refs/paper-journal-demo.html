@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>预览：账户设置页的手帐拼贴（design-ref，不进产品）</title>
+  <link rel="stylesheet" href="../frontend/styles.css" />
+  <link rel="stylesheet" href="../frontend/css/variables-skeu.css" />
+  <link rel="stylesheet" href="../frontend/css/paper-stack.css" />
+  <link rel="stylesheet" href="../frontend/css/paper-journal.css" />
+  <style>
+    body { background: var(--bg); }
+    .shot { max-width: 940px; margin: 0 auto; padding: var(--space-7) var(--space-5) var(--space-8); }
+  </style>
+</head>
+<body class="profile-page training-page">
+<div class="shot">
+  <!-- ① 标题（真实结构：h1 + training-subtitle） -->
+  <div class="training-header" style="margin-bottom: 2rem;">
+    <div>
+      <h1 data-i18n="my_title">我的</h1>
+      <p class="training-subtitle" data-i18n="my_desc">账户设置和数据管理</p>
+    </div>
+  </div>
+
+  <!-- ② 个人信息卡（真实结构 + 真实内联样式） -->
+  <div class="panel" style="margin-bottom: 2rem;">
+    <div style="display: flex; align-items: center; gap: 1.5rem;">
+      <div class="user-avatar" id="userAvatar"><span id="avatarText">A</span></div>
+      <div style="flex: 1;">
+        <h2 id="userName" style="margin: 0 0 0.5rem;">Alex</h2>
+        <div style="display: flex; align-items: center; gap: 1rem;">
+          <span class="membership-badge" id="membershipBadge">PREMIUM</span>
+          <span style="color: var(--muted); font-size: 0.875rem;" id="userEmail">alex@example.com</span>
+          <button id="logoutBtn" class="sketch-btn" style="padding: 0.25rem 0.75rem; font-size: 0.875rem;">退出登录</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ③ 四个数据卡（真实结构 + 真实内联 grid，用来验证 !important 覆盖） -->
+  <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem; margin-bottom: 2rem;">
+    <div class="panel stat-card"><div class="stat-value" id="totalDays">45</div><div class="stat-label">训练天数</div></div>
+    <div class="panel stat-card"><div class="stat-value" id="totalSessions">68</div><div class="stat-label">完成训练</div></div>
+    <div class="panel stat-card"><div class="stat-value" id="totalHours">82h</div><div class="stat-label">累计时长</div></div>
+    <div class="panel stat-card"><div class="stat-value" id="currentStreak">7</div><div class="stat-label">连续天数</div></div>
+  </div>
+
+  <!-- ④ Tab（真实结构） -->
+  <div class="mode-toggle" style="margin-bottom: 1.5rem;">
+    <button class="mode-btn active" data-tab="membership"><span>权益管理</span></button>
+    <button class="mode-btn" data-tab="settings"><span>账户设置</span></button>
+    <button class="mode-btn" data-tab="privacy"><span>隐私安全</span></button>
+  </div>
+
+  <!-- ⑤ 当前权益（真实结构：tab-panel + panel#free-tier-section + 列表） -->
+  <div id="membershipTab" class="tab-panel">
+    <div class="panel" id="free-tier-section">
+      <div class="membership-header" style="display: flex; align-items: center; justify-content: space-between;">
+        <h3 style="margin: 0;" data-i18n="my_current_plan">当前权益</h3>
+        <span class="tier-current-marker" id="freeTierMarker">当前</span>
+      </div>
+      <p style="color: var(--muted); margin: 0.75rem 0 1rem;">Free · 基础训练计划与动作库</p>
+      <ul style="margin: 0; padding: 0; display: grid; gap: 0.5rem;">
+        <li>每周 3 次训练计划生成</li>
+        <li>动作库浏览与训练记录</li>
+        <li>基础身体画像</li>
+        <li>基因分析报告查看</li>
+      </ul>
+    </div>
+  </div>
+</div>
+</body>
+</html>
