@@ -14,6 +14,7 @@
  *     ② **加大未重叠范围**：位移 24/48 → **68/136px**、缩放 96/92 → 97/94%、
  *        横向偏移 10/20 → **26/52px**（顶部与右侧都露得更多，能看清后面是什么卡）；
  *     ③ 宽卡片上 1° 的倾斜看着是"歪"不是"松散" → 收到 ±0.4°；
+ *   v3（本版）**去掉后卡的横向偏移**（产品反馈整摞"错位"）+ 切换方式改为**点击卡片**。
  *        另外去掉压在后卡上的那层墨（`rgba(36,26,20,.06)`），它把主题色弄脏了。
  *
  * 依赖：css/membership-tiers.css（三套主题色、"当前"印章）。本文件**不碰**印章图形，
@@ -81,15 +82,19 @@ body.profile-page .tier-stack .membership-card::before {
 
 /* ── 三档位置（字面量，一目了然）─────────────────────────────
    depth 0 = 最前：原位、原尺寸；
-   depth 1 = 第二张：上移 68px、右偏 26px、缩到 97%；
-   depth 2 = 第三张：上移 136px、右偏 52px、缩到 94%。
-   容器顶部留了 136px 内边距，所以上移后仍然在容器内（不会顶到上一块内容）。 */
+   depth 1 = 第二张：上移 68px、缩到 97%；
+   depth 2 = 第三张：上移 136px、缩到 94%。
+   ⚠️ **横向不再偏移**：v2 给后卡加了 26/52px 右偏（想露出右侧边缘），
+      实测在真实页面上整摞是"歪"的 —— 后卡比前卡突出 52px，看着像错位，
+      还会顶出面板右边界。现在只靠"上移 + 缩小"表达层次：
+      缩放的原点在顶部中间，所以后卡的左右两边都收在前卡之内，干净利落。
+   容器顶部留了 136px 内边距，所以上移后仍在容器内（不会顶到上一块内容）。 */
 .tier-stack .membership-card[data-depth="1"] {
-  transform: translate(26px, -68px) scale(0.97) rotate(var(--stack-rot, 0deg));
+  transform: translate(0, -68px) scale(0.97) rotate(var(--stack-rot, 0deg));
 }
 
 .tier-stack .membership-card[data-depth="2"] {
-  transform: translate(52px, -136px) scale(0.94) rotate(var(--stack-rot, 0deg));
+  transform: translate(0, -136px) scale(0.94) rotate(var(--stack-rot, 0deg));
 }
 
 /* 手帐的松散感：宽卡片上角度要很小，否则看着是"歪"而不是"散" */
@@ -132,6 +137,6 @@ body.profile-page .tier-stack .membership-card::before {
   }
 
   /* 窄屏：位移与偏移各收一档 */
-  .tier-stack .membership-card[data-depth="1"] { transform: translate(12px, -46px) scale(0.98) rotate(var(--stack-rot, 0deg)); }
-  .tier-stack .membership-card[data-depth="2"] { transform: translate(24px, -92px) scale(0.96) rotate(var(--stack-rot, 0deg)); }
+  .tier-stack .membership-card[data-depth="1"] { transform: translate(0, -46px) scale(0.98) rotate(var(--stack-rot, 0deg)); }
+  .tier-stack .membership-card[data-depth="2"] { transform: translate(0, -92px) scale(0.96) rotate(var(--stack-rot, 0deg)); }
 }

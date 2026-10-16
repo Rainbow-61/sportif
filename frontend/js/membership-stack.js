@@ -25,14 +25,11 @@
 
   /** 一次切换后的冷却时间（ms）：产品要求 400~500ms 的动画，冷却与之相当 */
   const THROTTLE_MS = 460;
-  /** 触摸滑动多少像素算"翻一张" */
-  const SWIPE_MIN = 28;
 
   let stack = null;
   let cards = [];
   let index = 0;
   let lastAt = 0;          // 上次成功切换的时间戳（节流用）
-  let touchStartY = null;
   let rafId = 0;
 
   function readPeek() {
@@ -108,30 +105,23 @@
     return true;
   }
 
-  function onWheel(event) {
-    const dy = Number(event.deltaY) || 0;
-    if (Math.abs(dy) < 1) return;
-    // 同一帧里的多次 wheel 只处理一次（惯性滚动会连着来好几发）
-    if (rafId) return;
-    rafId = window.requestAnimationFrame(() => { rafId = 0; });
-    if (step(dy > 0 ? 1 : -1)) event.preventDefault();
-  }
-
-  function onTouchStart(event) {
-    const touch = event.touches && event.touches[0];
-    touchStartY = touch ? touch.clientY : null;
-  }
-
-  function onTouchMove(event) {
-    if (touchStartY == null) return;
-    const touch = event.touches && event.touches[0];
-    if (!touch) return;
-    const dy = touchStartY - touch.clientY;            // 向下滑 = 正数 = 翻下一张
-    if (Math.abs(dy) < SWIPE_MIN) return;
-    if (step(dy > 0 ? 1 : -1)) {
-      event.preventDefault();
-      touchStartY = null;                              // 一张滑一次
+  /**
+   * 点卡片 → 切到下一张（到最后一张再点回到第一张，像翻一副牌）。
+   * ⚠️ 卡里有真按钮（升级 / 退出登录…），点在它们身上**不算翻牌** ——
+   *    否则用户点"升级"会同时把卡片翻走。
+   */
+  function onClick(event) {
+    const target = event.target;
+    if (target && target.closest) {
+      const interactive = target.closest('button, a, input, select, textarea, label');
+      if (interactive && stack.contains(interactive)) return;
     }
+    const card = target && target.closest ? target.closest('.membership-card') : null;
+    if (!card || !stack.contains(card)) return;
+    const i = cards.indexOf(card);
+    // 只有点"最前面那张"才翻牌：点后面露出来的边缘，直接把那张摆到前面（更符合直觉）
+    if (i > -1 && i !== index) { goTo(i); return; }
+    goTo((index + 1) % cards.length);
   }
 
   function onKeyDown(event) {
@@ -167,10 +157,10 @@
     if (!stack.hasAttribute('tabindex')) stack.setAttribute('tabindex', '0');
     if (!stack.hasAttribute('role')) stack.setAttribute('role', 'group');
 
-    // ⚠️ 必须 passive: false —— 只有"真的切了"才 preventDefault，否则页面滚不动
-    stack.addEventListener('wheel', onWheel, { passive: false });
-    stack.addEventListener('touchstart', onTouchStart, { passive: true });
-    stack.addEventListener('touchmove', onTouchMove, { passive: false });
+    // v3：切换方式改为**点击卡片**（产品要求）。
+    // ⚠️ 去掉 wheel / touchmove 后，页面滚动不再被接管 ——
+    //    这是顺带修掉的隐患：滚动切换会把整页滚轮吞掉，体验很怪。
+    stack.addEventListener('click', onClick);
     stack.addEventListener('keydown', onKeyDown);
     stack.addEventListener('focusin', onFocusIn);
 
@@ -190,7 +180,6 @@
 
   window.MembershipStack = {
     THROTTLE_MS,
-    SWIPE_MIN,
     init,
     apply,
     next,
