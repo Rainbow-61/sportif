@@ -225,11 +225,10 @@ body.profile-page .tier-stack .membership-card:has(.tier-current-marker:not([sty
 
 /* ── 三套主题色（产品给定色值，2026-10 定稿）─────────────────────────
      等级          底色              文字色            边框
-     Free          #4e7a3c 橄榄绿    #f7f2e6 米白      #3d5530
-     Premium       #f5b82e 复古黄    #3a2a1a 深棕      #7a5a14
-     Professional  #b8322e 砖红      #f7f2e6 米白      #3a1414
-   ℹ️ 砖红/复古黄与印刷插画那套 --print-brick / --print-yellow 是同一组值，
-      和洞洞板的器材色调统一。
+     Free          #7C9467 灰绿      #f7f2e6 米白      #3d5530
+     Premium       #E6B94E 复古黄    #3a2a1a 深棕      #7a5a14
+     Professional  #7C3024 砖红      #f7f2e6 米白      #3a1414
+   ⚠️ 产品给的值里"米白 #7C3024"与红相同（应为笔误），米白仍用 #f7f2e6。
    ⚠️ 这是"**深底 + 浅字**"，与 CLAUDE.md 里记的旧决定（浅纸面 + 深同色系文字）
       方向相反 —— 按产品这次的明确色值执行；旧决定若仍成立，改回这四行即可。
    深底必须连带改三项，否则会"看不见"：
@@ -245,7 +244,7 @@ body.profile-page .tier-stack .membership-card:has(.tier-current-marker:not([sty
       Premium 的复古黄偏亮（米白对它是 1.6:1），印章在那一张上仍然偏淡
       —— 要更清楚需要把印章线稿改成深色（那是 membership-tiers.css 的 data-URI）。 */
 body.profile-page .tier-stack #free-tier-card {
-  --t-surface: #4e7a3c;
+  --t-surface: #7C9467;
   --t-text: #f7f2e6;
   --t-muted: rgba(247, 242, 230, 0.82);
   --t-accent: #f7f2e6;
@@ -253,7 +252,7 @@ body.profile-page .tier-stack #free-tier-card {
 }
 
 body.profile-page .tier-stack #premium-tier-card {
-  --t-surface: #f5b82e;
+  --t-surface: #E6B94E;
   --t-text: #3a2a1a;
   --t-muted: rgba(58, 42, 26, 0.82);
   --t-accent: #3a2a1a;
@@ -261,7 +260,7 @@ body.profile-page .tier-stack #premium-tier-card {
 }
 
 body.profile-page .tier-stack #professional-tier-card {
-  --t-surface: #b8322e;
+  --t-surface: #7C3024;
   --t-text: #f7f2e6;
   --t-muted: rgba(247, 242, 230, 0.82);
   --t-accent: #f7f2e6;
