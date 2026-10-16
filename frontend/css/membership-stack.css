@@ -223,49 +223,7 @@ body.profile-page .tier-stack .membership-card:has(.tier-current-marker:not([sty
   }
 }
 
-/* ── 三套主题色（产品给定色值，2026-10 定稿）─────────────────────────
-     等级          底色              文字色            边框
-     Free          #7C9467 灰绿      #f7f2e6 米白      #3d5530
-     Premium       #E6B94E 复古黄    #3a2a1a 深棕      #7a5a14
-     Professional  #7C3024 砖红      #f7f2e6 米白      #3a1414
-   ⚠️ 产品给的值里"米白 #7C3024"与红相同（应为笔误），米白仍用 #f7f2e6。
-   ⚠️ 这是"**深底 + 浅字**"，与 CLAUDE.md 里记的旧决定（浅纸面 + 深同色系文字）
-      方向相反 —— 按产品这次的明确色值执行；旧决定若仍成立，改回这四行即可。
-   深底必须连带改三项，否则会"看不见"：
-     · --t-muted：原来是"深色 + 0.8 透明"，深底上等于消失 → 换成浅色；
-     · --t-accent：等级名/价格/按钮描边都取它，深底上要用米白；
-     · --t-line：边框（本次按要求加深成实色深墨，不再是 0.2 透明的淡线）。
-   对比度（口径同 membership-tiers.css：正文 ≥4.5:1、强调件 ≥3:1）：
-     Free         正文 4.51:1
-     Premium      正文 7.70:1
-     Professional 正文 5.31:1
-   （边框都比底色深一档，色相各自保持。）
-   ℹ️ 右下角"当前"印章是米白线稿：在砖红(5.3:1)/橄榄绿(4.5:1)上读得清；
-      Premium 的复古黄偏亮（米白对它是 1.6:1），印章在那一张上仍然偏淡
-      —— 要更清楚需要把印章线稿改成深色（那是 membership-tiers.css 的 data-URI）。 */
-body.profile-page .tier-stack #free-tier-card {
-  --t-surface: #7C9467;
-  --t-text: #f7f2e6;
-  --t-muted: rgba(247, 242, 230, 0.82);
-  --t-accent: #f7f2e6;
-  --t-line: #3d5530;                /* 边框：深墨绿 */
-}
 
-body.profile-page .tier-stack #premium-tier-card {
-  --t-surface: #E6B94E;
-  --t-text: #3a2a1a;
-  --t-muted: rgba(58, 42, 26, 0.82);
-  --t-accent: #3a2a1a;
-  --t-line: #7a5a14;
-}
-
-body.profile-page .tier-stack #professional-tier-card {
-  --t-surface: #7C3024;
-  --t-text: #f7f2e6;
-  --t-muted: rgba(247, 242, 230, 0.82);
-  --t-accent: #f7f2e6;
-  --t-line: #3a1414;
-}
 
 /* 悬停：只加一点阴影（位移交给上面的 [data-depth]，避免与 :hover 的 transform 打架） */
 body.profile-page .tier-stack .membership-card:hover {
@@ -274,24 +232,52 @@ body.profile-page .tier-stack .membership-card:hover {
     0 14px 26px rgba(36, 26, 20, 0.16);
 }
 
-/* ── Free 亮底：整组换深色 + 亮底卡片的印章转深墨（2026-10 定稿）──────────
-   产品把 Free 改成 #9cb586（比上一版更亮，L≈0.42）：
-   米白文字对它只有 **2.01:1**（读不了），所以这一档的文字/辅助/强调件**整组换深色** →
-   深棕 #3a2a1a = **6.14:1** ✓。
-   同时：印章是米白线稿、颜色写死在 membership-tiers.css 的 data-URI 里（CSS 变量改不了），
-   在两张亮底卡上米白对底只有 2.0 / 1.65:1，几乎看不见 ——
-   用 `invert(1)` 翻成近黑的墨色（砖红那张深底保持原色）。
-   对比度总表：Free 6.14:1 / Premium 7.48:1 / Professional 8.15:1，三档正文全达标。
-   ⚠️ 本块追加在文件末尾：与上面同特异度的声明相比，**源码靠后者胜**，所以这里生效。 */
-body.profile-page .tier-stack #free-tier-card {
-  --t-surface: #9cb586;
-  --t-text: #3a2a1a;
-  --t-muted: rgba(58, 42, 26, 0.82);
-  --t-accent: #3a2a1a;
-  --t-line: #4a2a1e;                /* 深墨棕边框，比底色暗得多 */
+/* ── 三档配色（产品令牌，2026-10 定稿；本块是**唯一生效值**）──────────────
+   令牌（与产品给的写法一致，定义在 .tier-stack 作用域内）：
+     --tier-pro #b8322e 砖红 / --tier-premium #f5b82e 复古黄 / --tier-free #4e7a3c 橄榄绿
+     --text-on-tier #f7f2e6 米白（深底卡片用）/ --text-on-light #2e2418 深棕（只用在黄卡）
+   深底卡片（Free / Professional）：文字、辅助、强调件都用米白；
+   亮底卡片（Premium 黄）：三者都用深棕。
+   连带的 --t-muted / --t-accent 必须跟文字色一致，否则深底上会"看不见"。
+   对比度（正文 ≥4.5:1）：Free 4.50:1 ✓ / Premium 8.52:1 ✓ / Professional 5.32:1 ✓
+   ℹ️ 砖红与复古黄即印刷插画那套 --print-brick / --print-yellow，与洞洞板同色系。
+   ℹ️ 若要把这几个令牌提到全局 :root，请放到 styles.css（本文件只管这三张卡）。 */
+.tier-stack {
+  --tier-pro: #b8322e;
+  --tier-premium: #f5b82e;
+  --tier-free: #4e7a3c;
+  --text-on-tier: #f7f2e6;
+  --text-on-light: #2e2418;
 }
 
-body.profile-page .tier-stack #free-tier-card .tier-current-marker,
+body.profile-page .tier-stack #free-tier-card {
+  --t-surface: var(--tier-free);
+  --t-text: var(--text-on-tier);
+  --t-muted: rgba(247, 242, 230, 0.82);
+  --t-accent: var(--text-on-tier);
+  --t-line: #3d5530;                /* 边框：深墨绿 */
+}
+
+body.profile-page .tier-stack #premium-tier-card {
+  --t-surface: var(--tier-premium);
+  --t-text: var(--text-on-light);
+  --t-muted: rgba(46, 36, 24, 0.82);
+  --t-accent: var(--text-on-light);
+  --t-line: #7a5a14;                /* 边框：深墨黄 */
+}
+
+body.profile-page .tier-stack #professional-tier-card {
+  --t-surface: var(--tier-pro);
+  --t-text: var(--text-on-tier);
+  --t-muted: rgba(247, 242, 230, 0.82);
+  --t-accent: var(--text-on-tier);
+  --t-line: #3a1414;                /* 边框：深墨红 */
+}
+
+/* 「当前」印章只在**亮底**那张（Premium 黄）转深墨：
+   印章是米白线稿、颜色写死在 membership-tiers.css 的 data-URI 里（CSS 变量改不了），
+   米白对复古黄只有 1.65:1，几乎看不见 → invert(1) 翻成近黑墨。
+   Free(橄榄绿 4.5:1) 与 Professional(砖红 5.3:1) 是深底，保持米白原色。 */
 body.profile-page .tier-stack #premium-tier-card .tier-current-marker {
-  filter: invert(1);                /* 米白印章 → 近黑墨（亮底才看得见） */
+  filter: invert(1);
 }
