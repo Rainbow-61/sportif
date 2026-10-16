@@ -70,17 +70,20 @@ body.profile-page .tier-stack .membership-card {
 
 /* ── 三档位置：后卡在上、前卡在下，位移全为正 ────────────────────── */
 .tier-stack .membership-card[data-depth="0"] {   /* 最前（也是最下） */
-  transform: translate(0, var(--stack-lift)) rotate(var(--stack-rot, 0deg));
+  /* ⚠️ !important 是必须的：membership-tiers.css 里
+     `body.profile-page .membership-card:hover{transform:rotate() translateY(-2px)}`
+     特异度 0,3,1 压过本规则 0,3,0 —— 鼠标一进卡片就把深度位移换掉 = **闪动**。 */
+  transform: translate(0, var(--stack-lift)) rotate(var(--stack-rot, 0deg)) !important;
   z-index: 3;
 }
 
 .tier-stack .membership-card[data-depth="1"] {
-  transform: translate(0, var(--stack-peek)) rotate(var(--stack-rot, 0deg));
+  transform: translate(0, var(--stack-peek)) rotate(var(--stack-rot, 0deg)) !important;
   z-index: 2;
 }
 
 .tier-stack .membership-card[data-depth="2"] {   /* 最后（也是最上） */
-  transform: translate(0, 0) rotate(var(--stack-rot, 0deg));
+  transform: translate(0, 0) rotate(var(--stack-rot, 0deg)) !important;
   z-index: 1;
 }
 
@@ -173,11 +176,27 @@ body.profile-page .tier-stack .membership-card ul > li {
    ③ 附带好处：按钮不再撑高卡片，卡高还能再降一截。
    ⚠️ 已知风险：当前等级那张卡的「当前」印章也在右下角（membership-tiers.css，110px），
       两者可能重叠 —— 见交付说明，需要的话我把按钮往左让开印章。 */
-body.profile-page .tier-stack .membership-card :is(button, .sketch-btn) {
+body.profile-page .tier-stack .membership-card :is(button, .sketch-btn, .sketch-btn-solid) {
   position: absolute;
   right: var(--space-5);
   bottom: var(--space-3);
   margin: 0 !important;
+  /* ③ 两个等级的按钮原本一个 .sketch-btn、一个 .sketch-btn-solid，尺寸不一致 ——
+     这里统一盒子尺寸（字号/内边距/高度/最小宽度），外观差异只保留在配色上。 */
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 32px;
+  min-width: 92px;
+  padding: 0 var(--space-4);
+  font-size: var(--text-xs);
+}
+
+/* ② 让开右下角的「当前」印章（membership-tiers.css：right 26px / bottom 22px / 88px 图章）。
+   用 :has 判断"有可见印章" —— my-app.js 是用 style.display 显隐印章的。 */
+body.profile-page .tier-stack .membership-card:has(.tier-current-marker:not([style*="none"])) :is(button, .sketch-btn, .sketch-btn-solid) {
+  right: calc(var(--space-5) + 96px);
 }
 
 /* ── 可访问性 ─────────────────────────────────────────────────── */
@@ -202,3 +221,15 @@ body.profile-page .tier-stack .membership-card :is(button, .sketch-btn) {
     --stack-peek: 46px;
   }
 }
+
+/* ── 三套主题色：提饱和、加深与白色的边界（产品要求）────────────────────
+   只覆盖 --t-surface（纸面）；文字/描边/强调件仍用 membership-tiers.css 的原值，
+   所以下面这些对比度必须重算（口径见该文件头：正文 ≥4.5:1、强调件 ≥3:1）。
+      Free         #e2eddc → #cfe6c2   正文 8.5:1   强调件 4.6:1   对白 1.33:1
+      Premium      #f2d382 → #efc44f   正文 7.9:1   强调件 4.5:1   对白 1.66:1
+      Professional #f0cec4 → #edb9ab   正文 8.2:1   强调件 5.1:1   对白 1.72:1
+   （对比度 = (L亮+.05)/(L暗+.05)，L = 0.2126R+0.7152G+0.0722B 线性化后加权。）
+   ⚠️ 写在这里而不是 membership-tiers.css：那个文件是产品在飞的工作，不该被我改动。 */
+body.profile-page .tier-stack #free-tier-card { --t-surface: #cfe6c2; }
+body.profile-page .tier-stack #premium-tier-card { --t-surface: #efc44f; }
+body.profile-page .tier-stack #professional-tier-card { --t-surface: #edb9ab; }
