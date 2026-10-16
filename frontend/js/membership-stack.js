@@ -72,7 +72,7 @@
     if (needsFit) {
       needsFit = false;
       const ceiling = 470;          // 上限：与 CSS 的 --stack-card-h 一致
-      const floor = 360;            // 下限：内容再短也别薄成一条
+      const floor = 220;            // 下限（产品要求再降一档）
       // ⚠️⚠️ 必须用 **inline !important**：本文件里有
       //   `height: var(--stack-card-h) !important`（为了压过 membership-tiers.css），
       //   而普通的 `card.style.height = 'auto'` 是**非 important 的内联样式** ——
