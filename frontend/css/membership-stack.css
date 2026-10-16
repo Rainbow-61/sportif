@@ -106,7 +106,8 @@ body.profile-page .tier-stack .membership-card::before {
   position: absolute;
   inset: 0;
   border-radius: inherit;
-  background: rgba(247, 242, 230, 0.22);
+  /* 后卡压一层极淡的墨（深底上用纸白会洗白颜色）；色相不变，只是『退后』 */
+  background: rgba(36, 26, 20, 0.16);
   pointer-events: none;
   z-index: 5;
 }
@@ -222,14 +223,50 @@ body.profile-page .tier-stack .membership-card:has(.tier-current-marker:not([sty
   }
 }
 
-/* ── 三套主题色：提饱和、加深与白色的边界（产品要求）────────────────────
-   只覆盖 --t-surface（纸面）；文字/描边/强调件仍用 membership-tiers.css 的原值，
-   所以下面这些对比度必须重算（口径见该文件头：正文 ≥4.5:1、强调件 ≥3:1）。
-      Free         #e2eddc → #cfe6c2   正文 8.5:1   强调件 4.6:1   对白 1.33:1
-      Premium      #f2d382 → #efc44f   正文 7.9:1   强调件 4.5:1   对白 1.66:1
-      Professional #f0cec4 → #edb9ab   正文 8.2:1   强调件 5.1:1   对白 1.72:1
-   （对比度 = (L亮+.05)/(L暗+.05)，L = 0.2126R+0.7152G+0.0722B 线性化后加权。）
-   ⚠️ 写在这里而不是 membership-tiers.css：那个文件是产品在飞的工作，不该被我改动。 */
-body.profile-page .tier-stack #free-tier-card { --t-surface: #cfe6c2; }
-body.profile-page .tier-stack #premium-tier-card { --t-surface: #efc44f; }
-body.profile-page .tier-stack #professional-tier-card { --t-surface: #edb9ab; }
+/* ── 三套主题色（产品给定色值，2026-10 定稿）─────────────────────────
+     等级          底色              文字色            边框（本次加深）
+     Free          #6a8a5a 灰绿      #f7f2e6 米白      #3d5530
+     Premium       #d4a83a 复古黄    #3a2a1a 深棕      #7a5a14
+     Professional  #6b2a2a 深砖红    #f7f2e6 米白      #3a1414
+   ⚠️ 这是"**深底 + 浅字**"，与 CLAUDE.md 里记的旧决定（浅纸面 + 深同色系文字）
+      方向相反 —— 按产品这次的明确色值执行；旧决定若仍成立，改回这四行即可。
+   深底必须连带改三项，否则会"看不见"：
+     · --t-muted：原来是"深色 + 0.8 透明"，深底上等于消失 → 换成浅色；
+     · --t-accent：等级名/价格/按钮描边都取它，深底上要用米白；
+     · --t-line：边框（本次按要求加深成实色深墨，不再是 0.2 透明的淡线）。
+   对比度（口径同 membership-tiers.css：正文 ≥4.5:1、强调件 ≥3:1）：
+     Free         正文 3.47:1  ← ⚠️ 不足 4.5:1（见交付说明，可把绿压到 #527244 = 4.84:1）
+     Premium      正文 6.19:1  强调件 5.16:1
+     Professional 正文 9.43:1  强调件 8.03:1
+   ℹ️ 附带好处：右下角"当前"印章是米白线稿，在深底上终于读得清了
+      （旧版在浅纸面上对比很弱，见 CLAUDE.md 的"已知代价"）。 */
+body.profile-page .tier-stack #free-tier-card {
+  --t-surface: #6a8a5a;
+  --t-text: #f7f2e6;
+  --t-muted: rgba(247, 242, 230, 0.82);
+  --t-accent: #f7f2e6;
+  --t-line: #3d5530;
+}
+
+body.profile-page .tier-stack #premium-tier-card {
+  --t-surface: #d4a83a;
+  --t-text: #3a2a1a;
+  --t-muted: rgba(58, 42, 26, 0.82);
+  --t-accent: #3a2a1a;
+  --t-line: #7a5a14;
+}
+
+body.profile-page .tier-stack #professional-tier-card {
+  --t-surface: #6b2a2a;
+  --t-text: #f7f2e6;
+  --t-muted: rgba(247, 242, 230, 0.82);
+  --t-accent: #f7f2e6;
+  --t-line: #3a1414;
+}
+
+/* 悬停：只加一点阴影（位移交给上面的 [data-depth]，避免与 :hover 的 transform 打架） */
+body.profile-page .tier-stack .membership-card:hover {
+  box-shadow:
+    0 3px 5px rgba(36, 26, 20, 0.20),
+    0 14px 26px rgba(36, 26, 20, 0.16);
+}
