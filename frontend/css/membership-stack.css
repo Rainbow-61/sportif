@@ -224,12 +224,12 @@ body.profile-page .tier-stack .membership-card:has(.tier-current-marker:not([sty
 }
 
 /* ── 三套主题色（产品给定色值，2026-10 定稿）─────────────────────────
-     等级          底色              文字色            边框（本次加深）
-     Free          #527244 灰绿      #f7f2e6 米白      #3d5530
-                   （产品原值 #6a8a5a 与米白正文只有 3.48:1，不到正文 AA 的 4.5:1；
-                     经产品同意压深到 #527244 = **4.84:1**，色相不变）
-     Premium       #d4a83a 复古黄    #3a2a1a 深棕      #7a5a14
-     Professional  #6b2a2a 深砖红    #f7f2e6 米白      #3a1414
+     等级          底色              文字色            边框
+     Free          #4e7a3c 橄榄绿    #f7f2e6 米白      #3d5530
+     Premium       #f5b82e 复古黄    #3a2a1a 深棕      #7a5a14
+     Professional  #b8322e 砖红      #f7f2e6 米白      #3a1414
+   ℹ️ 砖红/复古黄与印刷插画那套 --print-brick / --print-yellow 是同一组值，
+      和洞洞板的器材色调统一。
    ⚠️ 这是"**深底 + 浅字**"，与 CLAUDE.md 里记的旧决定（浅纸面 + 深同色系文字）
       方向相反 —— 按产品这次的明确色值执行；旧决定若仍成立，改回这四行即可。
    深底必须连带改三项，否则会"看不见"：
@@ -237,13 +237,15 @@ body.profile-page .tier-stack .membership-card:has(.tier-current-marker:not([sty
      · --t-accent：等级名/价格/按钮描边都取它，深底上要用米白；
      · --t-line：边框（本次按要求加深成实色深墨，不再是 0.2 透明的淡线）。
    对比度（口径同 membership-tiers.css：正文 ≥4.5:1、强调件 ≥3:1）：
-     Free         正文 4.84:1
-     Premium      正文 6.19:1  强调件 5.16:1
-     Professional 正文 9.43:1  强调件 8.03:1
-   ℹ️ 附带好处：右下角"当前"印章是米白线稿，在深底上终于读得清了
-      （旧版在浅纸面上对比很弱，见 CLAUDE.md 的"已知代价"）。 */
+     Free         正文 4.51:1
+     Premium      正文 7.70:1
+     Professional 正文 5.31:1
+   （边框都比底色深一档，色相各自保持。）
+   ℹ️ 右下角"当前"印章是米白线稿：在砖红(5.3:1)/橄榄绿(4.5:1)上读得清；
+      Premium 的复古黄偏亮（米白对它是 1.6:1），印章在那一张上仍然偏淡
+      —— 要更清楚需要把印章线稿改成深色（那是 membership-tiers.css 的 data-URI）。 */
 body.profile-page .tier-stack #free-tier-card {
-  --t-surface: #527244;
+  --t-surface: #4e7a3c;
   --t-text: #f7f2e6;
   --t-muted: rgba(247, 242, 230, 0.82);
   --t-accent: #f7f2e6;
@@ -251,7 +253,7 @@ body.profile-page .tier-stack #free-tier-card {
 }
 
 body.profile-page .tier-stack #premium-tier-card {
-  --t-surface: #d4a83a;
+  --t-surface: #f5b82e;
   --t-text: #3a2a1a;
   --t-muted: rgba(58, 42, 26, 0.82);
   --t-accent: #3a2a1a;
@@ -259,7 +261,7 @@ body.profile-page .tier-stack #premium-tier-card {
 }
 
 body.profile-page .tier-stack #professional-tier-card {
-  --t-surface: #6b2a2a;
+  --t-surface: #b8322e;
   --t-text: #f7f2e6;
   --t-muted: rgba(247, 242, 230, 0.82);
   --t-accent: #f7f2e6;
