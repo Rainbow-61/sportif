@@ -50,6 +50,9 @@
       const value = Math.max(0, offset);
       card.style.setProperty('--stack-offset', String(value));
       card.style.setProperty('--stack-z', String(10 - value));
+      // 位置由 CSS 的 [data-depth] 决定（字面量三档），这里只打属性
+      card.setAttribute('data-depth', String(value));
+      card.setAttribute('aria-level', String(value + 1));
       card.classList.toggle('is-front', value === 0);
       // 只有最前面那张可以被 Tab 到（后面的卡仍可读屏，但不会被键盘"抓"到看不见的按钮上）
       card.querySelectorAll('button, a, input, select, textarea').forEach((el) => {
