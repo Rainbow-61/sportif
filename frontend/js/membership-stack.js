@@ -58,9 +58,13 @@
       });
     });
 
-    const front = cards[index];
-    if (front && front.offsetHeight) {
-      stack.style.minHeight = `${front.offsetHeight + readPeek()}px`;
+    // ⚠️ 容器高度按**最高那张**一次算定，**不随切换变化** ——
+    //    原来取"当前最前面那张"的高度，切换时容器忽高忽低、下面的内容跟着跳，
+    //    看起来就是"闪烁"。这里取所有卡的最大高度，切换时高度恒定。
+    const tallest = cards.reduce((max, card) => Math.max(max, card.offsetHeight || 0), 0);
+    if (tallest) {
+      const wanted = `${tallest + readPeek()}px`;
+      if (stack.style.minHeight !== wanted) stack.style.minHeight = wanted;
     }
     return index;
   }
