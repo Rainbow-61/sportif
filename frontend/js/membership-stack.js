@@ -58,13 +58,26 @@
       });
     });
 
-    // ⚠️ 容器高度按**最高那张**一次算定，**不随切换变化** ——
-    //    原来取"当前最前面那张"的高度，切换时容器忽高忽低、下面的内容跟着跳，
-    //    看起来就是"闪烁"。这里取所有卡的最大高度，切换时高度恒定。
-    const tallest = cards.reduce((max, card) => Math.max(max, card.offsetHeight || 0), 0);
-    if (tallest) {
-      const wanted = `${tallest + readPeek()}px`;
+    // ── 三张卡**等高**（产品要求：卡片大小一致）─────────────────────
+    // 卡片是绝对定位 + 高度自适应，而三张的内容行数不同 →
+    // 矮卡在最前时，高卡会从它**下面**露出一截，既像"大小不一"也像错位。
+    // 做法：量出"自然高度"的最大值，再把三张都钉成这个高度。
+    // ⚠️ 量之前必须先把内联高度清掉（否则量到的是上一轮钉的高度，越量越死）。
+    const previous = cards.map((card) => card.style.height);
+    cards.forEach((card) => { card.style.height = 'auto'; });
+    const natural = cards.reduce((max, card) => Math.max(max, card.offsetHeight || 0), 0);
+    if (natural) {
+      const fixed = `${natural}px`;
+      cards.forEach((card, i) => {
+        if (card.style.height !== fixed) card.style.height = fixed;
+      });
+      // 容器高度 = 顶部内边距（后卡上移占用的那段）+ 卡高，**不多不少**：
+      // 少了后卡会压到上面的内容，多了下面会空一块。
+      const padTop = parseFloat(window.getComputedStyle(stack).paddingTop) || 0;
+      const wanted = `${Math.round(padTop + natural)}px`;
       if (stack.style.minHeight !== wanted) stack.style.minHeight = wanted;
+    } else {
+      previous.forEach((h, i) => { cards[i].style.height = h; });
     }
     return index;
   }

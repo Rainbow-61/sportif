@@ -33,7 +33,7 @@
   /* ⚠️ 容器必须**自己留出顶部空间**：后卡是向上位移的，没有这段内边距它们会跑到
      容器外面（矮卡片尤其明显 —— 会顶到上一块内容上去）。位移量正好等于内边距。 */
   padding-top: 136px;          /* = 第三张上移的量，后卡不会跑出容器 */
-  min-height: 480px;
+  min-height: 480px;     /* JS 会精确覆盖成「内边距 + 卡高」；这条只兜底 */
   margin: 0 0 var(--space-6);
   touch-action: pan-y;
 }
@@ -44,6 +44,9 @@
   top: 0;
   left: 0;
   width: 100%;
+  /* 三张卡**等高**：JS 量出最高那张的自然高度后钉给三张（见 js 里的注释），
+     这里给个下限，保证脚本还没跑时不至于参差 */
+  min-height: 360px;
   margin: 0 !important;               /* 覆盖 my.html 的内联 margin-bottom */
   /* 位置不用 calc 现算：三档全部写死（见下面的 [data-depth]）。
      ⚠️ 教训：`calc(offset * var(--step))` 这条链在实测里没有生效，
