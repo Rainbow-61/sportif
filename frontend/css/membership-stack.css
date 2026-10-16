@@ -26,14 +26,15 @@
  *        实测会在窄宽度下量偏、把卡钉得过高。
  *
  * ── 几何契约（改动请先看这三条，它们由 design-refs 的几何探针守着）────────
- *   · 三张卡 **严格等高**（border-box + height: var(--stack-card-h)）
+ *   · 三张卡 **严格等高**，且高度 = 最高那张的**内容高度**（JS 收紧，下限 --stack-card-tight）
  *   · 每次切换，卡片包围盒 **完全不变**（深度是循环的：(i-index+n)%n）
  *   · 包围盒 **不越出容器**（位移全为正；旋转角部的外扩靠容器 margin-top 吸收）
  */
 
 .tier-stack {
   position: relative;
-  --stack-card-h: 470px;      /* 卡片高度：三张严格等高（JS 只在内容更高时向上修一次） */
+  --stack-card-h: 470px;      /* 卡高上限；实际高度由 JS 收紧到「最高那张的内容高度」 */
+  --stack-card-tight: 360px;   /* 收紧下限：内容再短也别薄成一条 */
   --stack-lift: 136px;        /* 前卡相对容器顶下移多少 = 两张后卡露出的总高度 */
   --stack-peek: 68px;         /* 相邻两张的露出量 */
   padding-top: 0;             /* ⚠️ 对绝对定位子元素无效，留 0 以免误导 */
@@ -64,7 +65,7 @@ body.profile-page .tier-stack .membership-card {
      三张卡高度就会差 1~3px（实测 479/477/476）。 */
   box-sizing: border-box !important;       /* height 作用于**边框盒** → 才可能严格等高 */
   height: var(--stack-card-h) !important;
-  overflow: hidden;                        /* 内容超出宁可裁掉，也不要去压别的区块 */
+  overflow: hidden;                        /* 高度由 JS 量准，正常不会裁到内容 */
 }
 
 /* ── 三档位置：后卡在上、前卡在下，位移全为正 ────────────────────── */
@@ -128,6 +129,46 @@ body.profile-page .tier-stack .membership-card::before {
 
 .tier-stack .membership-card:not(.is-front) .tier-current-marker {
   opacity: 0;
+}
+
+/* ── 等级标题放大（产品要求：标题字要大）────────────────────────────
+   三张卡的等级名都是 h3（Free / Premium / Professional）。
+   ⚠️ 选择器要带 body.profile-page：不然会被 membership-tiers.css 的字号压住。 */
+body.profile-page .tier-stack .membership-card h3 {
+  font-size: 1.5rem;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+}
+
+/* ── 收紧卡片内部留白（产品要求"缩小到字基本占满卡片"）──────────────
+   探针实测：三张卡的自然高度都 ≥ 470px（也就是卡高的上限），说明"太空"不是
+   高度写死造成的，而是卡片**自己内部的留白**（padding + 段间距）太大。
+   这里把内边距与段落间距各收一档，随后 JS 会把卡高收紧到实测的自然高度
+   （--stack-card-h 会被写成实测值，下限 360px），于是文字基本占满卡片。
+   ⚠️ 选择器带 body.profile-page：membership-tiers.css 用的是 `body.profile-page .membership-card`。 */
+body.profile-page .tier-stack .membership-card {
+  padding: var(--space-4) var(--space-5) !important;
+}
+
+body.profile-page .tier-stack .membership-card p {
+  margin: 0 0 var(--space-3) !important;
+  line-height: 1.5;
+}
+
+body.profile-page .tier-stack .membership-card ul {
+  margin: var(--space-2) 0 0 !important;
+  display: grid;
+  gap: var(--space-1);
+}
+
+body.profile-page .tier-stack .membership-card ul > li {
+  margin: 0 !important;
+  padding: 0 !important;
+  line-height: 1.45;
+}
+
+body.profile-page .tier-stack .membership-card :is(button, .sketch-btn) {
+  margin-top: var(--space-3) !important;
 }
 
 /* ── 可访问性 ─────────────────────────────────────────────────── */

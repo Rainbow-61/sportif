@@ -31,7 +31,8 @@
   let index = 0;
   let lastAt = 0;          // 上次成功切换的时间戳（节流用）
   let rafId = 0;
-  let fitted = false;         // 卡高只向上修一次
+  let resizeTimer = 0;
+  let needsFit = true;        // 需要重新量卡高（load / 换语言 / 改窗口）
 
   function readPeek() {
     if (!stack || typeof window.getComputedStyle !== 'function') return 56;
@@ -62,19 +63,28 @@
       });
     });
 
-    // 卡高由 CSS 的 --stack-card-h 保证"三张等高"；这里只在内容**真的更高**时向上修一次。
-    // ⚠️ 一次性、向上修：不随切换变化（否则每次切换容器高度都变 = 闪烁）。
-    if (!fitted) {
-      fitted = true;
-      const varName = '--stack-card-h';
-      const base = 470;
-      cards.forEach((card) => { card.style.height = 'auto'; });
+    // ── 卡高：收紧到"最高那张的内容高度"───────────────────────────
+    // 产品要求"卡片不要太大，字基本占满卡片"。写死高度会有两个坏结果：
+    // 偏大 → 底部一片空白；偏小 → overflow:hidden 把内容裁掉。
+    // 所以按内容量：把三张的高度临时放开、量出最大自然高度，再连同容器一起定死。
+    // ⚠️ 只在 load / 换语言 / 改窗口时重算（**不随切换**，否则每次翻牌容器都跳）；
+    //    量之前先清掉内联高度，否则量到的是上一轮钉死的值（越量越死）。
+    if (needsFit) {
+      needsFit = false;
+      const ceiling = 470;          // 上限：与 CSS 的 --stack-card-h 一致
+      const floor = 360;            // 下限：内容再短也别薄成一条
+      // ⚠️⚠️ 必须用 **inline !important**：本文件里有
+      //   `height: var(--stack-card-h) !important`（为了压过 membership-tiers.css），
+      //   而普通的 `card.style.height = 'auto'` 是**非 important 的内联样式** ——
+      //   它输给那条 !important 规则，于是量出来的永远是上一轮的高度（470），
+      //   卡高永远收不紧（实测踩到过这个坑）。
+      cards.forEach((card) => { card.style.setProperty('height', 'auto', 'important'); });
       const natural = cards.reduce((max, card) => Math.max(max, card.offsetHeight || 0), 0);
-      cards.forEach((card) => { card.style.height = ''; });
-      if (natural > base + 2) {   // base 见 CSS 的 --stack-card-h
-        stack.style.setProperty(varName, `${Math.ceil(natural)}px`);
-        stack.style.height = `calc(${Math.ceil(natural)}px + var(--stack-lift, 136px))`;
-      }
+      cards.forEach((card) => { card.style.removeProperty('height'); });
+      const wanted = Math.max(floor, Math.min(ceiling, Math.ceil(natural) || floor));
+      stack.style.setProperty('--stack-card-h', `${wanted}px`);
+      const lift = parseFloat(window.getComputedStyle(stack).getPropertyValue('--stack-lift')) || 136;
+      stack.style.height = `${wanted + lift}px`;
     }
 
     return index;
@@ -188,7 +198,12 @@
     //    没有这条，首屏会按『还没有印章』的状态停在第一张。
     document.addEventListener('sportif:user', () => window.setTimeout(apply, 140));
     // 语言切换后文案长度会变，允许重新适配一次卡高
-    document.addEventListener('languageChanged', () => { fitted = false; apply(); });
+    document.addEventListener('languageChanged', () => { needsFit = true; apply(); });
+    // 改窗口会让文案换行、内容变高变矮，重新收紧一次（防抖）
+    window.addEventListener('resize', () => {
+      window.clearTimeout(resizeTimer);
+      resizeTimer = window.setTimeout(() => { needsFit = true; apply(); }, 180);
+    });
 
     return { cards, index };
   }

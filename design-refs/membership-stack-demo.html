@@ -71,20 +71,20 @@
       var below = document.getElementById('below').getBoundingClientRect();
       var top = Math.min.apply(null, boxes.map(function (b) { return b.top; }));
       var bottom = Math.max.apply(null, boxes.map(function (b) { return b.bottom; }));
-      var left = Math.min.apply(null, boxes.map(function (b) { return b.left; }));
-      var right = Math.max.apply(null, boxes.map(function (b) { return b.right; }));
+      // NOTE: height must use offsetHeight. getBoundingClientRect().height is inflated by
+      // the +/-0.4deg rotation (1000px * sin(0.4deg) ~ 7px) and would report "unequal".
+      var hs = cards.map(function (c) { return c.offsetHeight; });
+      var same = hs.every(function (h) { return h === hs[0]; });
       var lines = [
-        '卡片包围盒: top=' + Math.round(top) + ' bottom=' + Math.round(bottom)
-          + ' left=' + Math.round(left) + ' right=' + Math.round(right),
-        '上方邻居 bottom=' + Math.round(above.bottom) + ' → 间距 ' + Math.round(top - above.bottom) + 'px'
-          + (top >= above.bottom ? '  [OK 未重叠]' : '  [BAD 压到上方]'),
-        '下方邻居 top=' + Math.round(below.top) + ' → 间距 ' + Math.round(below.top - bottom) + 'px'
-          + (bottom <= below.top ? '  [OK 未重叠]' : '  [BAD 压到下方]'),
-        '卡片高度: ' + boxes.map(function (b) { return Math.round(b.height); }).join(' / ')
-          + '  ' + (new Set(boxes.map(function (b) { return Math.round(b.height); })).size === 1 ? '[OK 等高]' : '[BAD 不等高]'),
-        '深度: ' + cards.map(function (c) { return c.getAttribute('data-depth'); }).join(','),
+        'box: top=' + Math.round(top) + ' bottom=' + Math.round(bottom),
+        'above-gap=' + Math.round(top - above.bottom) + 'px '
+          + (top >= above.bottom ? '[OK no-overlap]' : '[BAD overlaps above]'),
+        'below-gap=' + Math.round(below.top - bottom) + 'px '
+          + (bottom <= below.top ? '[OK no-overlap]' : '[BAD overlaps below]'),
+        'card-heights(offsetHeight)=' + hs.join('/') + ' ' + (same ? '[OK equal]' : '[BAD unequal]'),
+        'depths=' + cards.map(function (c) { return c.getAttribute('data-depth'); }).join(','),
       ];
-      document.getElementById('probe').textContent = lines.join('\n');
+      document.getElementById('probe').textContent = lines.join(String.fromCharCode(10));
       document.body.setAttribute('data-probe', lines.join(' | '));
     }
     measure();
