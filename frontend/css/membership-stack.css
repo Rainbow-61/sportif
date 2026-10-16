@@ -1,0 +1,141 @@
+/**
+ * 权益等级「堆叠卡片」组件（独立文件，不覆盖 styles.css / membership-tiers.css）
+ * ----------------------------------------------------------------------------
+ * 用途：「账户设置」页（my.html）的三张权益卡（Free / Premium / Professional）
+ *       从"垂直排列"改成"一副牌"：当前那张完整在最前，其余两张在后面露顶部边缘，
+ *       滚轮 / 触摸滑动 / 方向键切换。
+ *
+ * 依赖：css/membership-tiers.css（三套主题色、左上角胶带、"当前"印章）——本文件
+ *       **不碰**那两处的伪元素：胶带是 `.membership-card::before`（`--tier-strip`），
+ *       印章挂在 `.tier-current-marker` 上。这里只负责"位置、层级、进出场"。
+ *
+ * 实现要点（对应产品给的五个坑）：
+ *   · 不用滚动容器：三张卡绝对定位在同一容器里，**由 JS 监听 wheel/touch 手动切换**
+ *     （见 js/membership-stack.js），页面滚动只在"已经到头"时才交还；
+ *   · 层级与位移全部由**一个变量** `--stack-offset`（0=最前、1=第二、2=第三）算出，
+ *     JS 只写这个变量 + `is-front` 类，样式规则不重复出现在 JS 里；
+ *   · 容器高度由 JS 按最前面那张卡实测（`--stack-peek` 留出后面露出的部分），
+ *     CSS 里另给 min-height 兜底 —— 卡片变矮时后面的卡会露不出来（产品提醒过）；
+ *   · 印章只在最前面那张显示（`.is-front`），切换时淡入淡出，不是 display 硬切。
+ */
+
+/* ── 容器：一副牌的"桌面" ─────────────────────────────────────── */
+.tier-stack {
+  position: relative;
+  /* 后面两张各露出的高度：24px 位移 + 一点点余量 */
+  --stack-peek: 56px;
+  min-height: 420px;                  /* JS 会按实测覆盖；这条只兜底 */
+  margin: 0 0 var(--space-6);
+  /* 触摸设备上不要把纵向滑动判成页面滚动（JS 里配合 preventDefault） */
+  touch-action: pan-y;
+}
+
+/* ── 每张卡：绝对定位叠在一起，位置由 --stack-offset 推出 ───────── */
+.tier-stack .membership-card {
+  position: absolute !important;
+  top: 0;
+  left: 0;
+  width: 100%;
+  margin: 0 !important;               /* 覆盖 my.html 的内联 margin-bottom */
+  /* 0 → 1 → 2：上移 24/48px、缩到 96%/92%、**向右偏 10/20px**（让右侧边缘也露出来）；
+     越靠后越先被压住 */
+  --stack-y: calc(var(--stack-offset, 0) * -24px);
+  --stack-x: calc(var(--stack-offset, 0) * 10px);
+  --stack-s: calc(1 - var(--stack-offset, 0) * 0.04);
+  transform:
+    translate(var(--stack-x), var(--stack-y))
+    scale(var(--stack-s))
+    rotate(var(--stack-rot, 0deg));
+  transform-origin: 50% 0;
+  z-index: calc(10 - var(--stack-offset, 0));
+  /* 平滑的"抽出/推回"：位移 440ms、缓动 ease-out（产品指定 400~500ms） */
+  transition:
+    transform 440ms var(--ease-out),
+    box-shadow 440ms var(--ease-out),
+    opacity 320ms var(--ease-out);
+}
+
+/* 后面两张的投影要柔和、别糊成一片（产品要求"不要让后面的卡片完全看不见"） */
+.tier-stack .membership-card:not(.is-front) {
+  box-shadow:
+    0 1px 2px rgba(36, 26, 20, 0.12),
+    0 6px 14px rgba(36, 26, 20, 0.10);
+}
+
+/* 最前面那张：抬起来一点，阴影更实 */
+.tier-stack .membership-card.is-front {
+  box-shadow:
+    0 2px 4px rgba(36, 26, 20, 0.16),
+    0 12px 24px rgba(36, 26, 20, 0.13),
+    0 26px 40px rgba(36, 26, 20, 0.08);
+}
+
+/* 手帐拼贴的松散感：每张各自一点倾角（-1°~+1°），不整齐 */
+.tier-stack .membership-card:nth-child(1) { --stack-rot: -1deg; }
+.tier-stack .membership-card:nth-child(2) { --stack-rot: 0.8deg; }
+.tier-stack .membership-card:nth-child(3) { --stack-rot: -0.6deg; }
+
+/* ── 「当前」印章：只在最前面那张显示（淡入淡出，不是硬切）──────────
+   ⚠️ 印章由 membership-tiers.css 画在 .tier-current-marker 上；
+      这里只动它的 opacity，不碰图形、不碰 display（display 归 my-app.js 管：
+      只有"用户当前等级"那张才渲染印章）。 */
+.tier-stack .tier-current-marker {
+  transition: opacity 280ms var(--ease-out);
+}
+
+.tier-stack .membership-card:not(.is-front) .tier-current-marker {
+  opacity: 0;
+}
+
+/* ── 后面的卡片整体压暗一点点，层次更清楚（不改变配色，只叠一层极淡的墨）── */
+.tier-stack .membership-card:not(.is-front)::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: rgba(36, 26, 20, 0.06);
+  pointer-events: none;
+  z-index: 5;
+}
+
+.tier-stack .membership-card.is-front::after {
+  content: none;
+}
+
+/* ── 切换提示（可选）：底部一行小字 + 上/下箭头 ───────────────── */
+.tier-stack__hint {
+  position: absolute;
+  right: var(--space-2);
+  bottom: calc(var(--space-5) * -1);
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  color: var(--text-muted);
+  letter-spacing: 0.02em;
+  user-select: none;
+}
+
+/* ── 可访问性 ─────────────────────────────────────────────────── */
+.tier-stack:focus-visible {
+  outline: 2px solid var(--accent-2-text);
+  outline-offset: 6px;
+  border-radius: var(--radius-lg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tier-stack .membership-card,
+  .tier-stack .tier-current-marker {
+    transition: none;                 /* 位置直接跳变，不做抽牌动画 */
+  }
+}
+
+/* 窄屏：后面两张露出的高度收一点，避免容器过高 */
+@media (max-width: 640px) {
+  .tier-stack {
+    --stack-peek: 44px;
+  }
+
+  .tier-stack .membership-card {
+    --stack-y: calc(var(--stack-offset, 0) * -18px);
+    --stack-s: calc(1 - var(--stack-offset, 0) * 0.03);
+  }
+}

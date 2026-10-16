@@ -1,0 +1,198 @@
+/**
+ * 权益等级「堆叠卡片」控制器（独立文件，无框架、无依赖）
+ * ----------------------------------------------------------------------------
+ * 与 css/membership-stack.css 配套：样式负责"怎么摆"，这里只负责"摆第几张" ——
+ * 每张卡只写一个变量 `--stack-offset`（0=最前、1=后面第一张、2=最后），
+ * 位移/缩放/层级全部由 CSS 的 calc 推出，JS 里不重复写几何数值。
+ *
+ * 交互契约（对应产品列的五个坑）：
+ *   ① **节流**：一次滚轮只切一张。用 460ms 时间锁 + requestAnimationFrame 合并同一帧的重复事件，
+ *      否则惯性滚动会把三张"飞过去"。
+ *   ② **到头不拦截**：已经在第一张时向上滚、最后一张时向下滚 —— **不响应也不 preventDefault**，
+ *      让页面照常滚动（把整页滚轮吞掉是最容易挨骂的实现）。
+ *   ③ **不用滚动容器**：监听的是这张卡区域上的 wheel/touch，不创建 scroll 容器，
+ *      所以不会出现"卡片在动、页面也在动"的双重滚动。
+ *   ④ **触摸与滚轮分开写**：wheel 判 deltaY，touch 用 touchstart/touchmove 判纵向位移
+ *      （阈值 28px），两者共用同一套节流与边界判断。
+ *   ⑤ **键盘也能切**（产品没提，但只有滚轮就没法用键盘操作）：容器可聚焦，
+ *      ↑/↓ 或 PageUp/PageDown 切换；卡内的按钮获得焦点时，把那张卡带到最前。
+ *
+ * 暴露 window.MembershipStack：init / next / prev / goTo / getIndex / apply ——
+ * 供守门测试直接驱动（不需要合成滚轮事件）。
+ */
+(function () {
+  'use strict';
+
+  /** 一次切换后的冷却时间（ms）：产品要求 400~500ms 的动画，冷却与之相当 */
+  const THROTTLE_MS = 460;
+  /** 触摸滑动多少像素算"翻一张" */
+  const SWIPE_MIN = 28;
+
+  let stack = null;
+  let cards = [];
+  let index = 0;
+  let lastAt = 0;          // 上次成功切换的时间戳（节流用）
+  let touchStartY = null;
+  let rafId = 0;
+
+  function readPeek() {
+    if (!stack || typeof window.getComputedStyle !== 'function') return 56;
+    const value = parseFloat(window.getComputedStyle(stack).getPropertyValue('--stack-peek'));
+    return Number.isFinite(value) && value > 0 ? value : 56;
+  }
+
+  /** 把 index 落到 DOM 上：只写 --stack-offset 与 is-front，并按最前面那张定容器高度 */
+  function apply() {
+    if (!cards.length) return index;
+
+    cards.forEach((card, i) => {
+      const offset = i - index;                        // 负数（已经翻过去）夹到 0：它们藏在最前面那张底下
+      const value = Math.max(0, offset);
+      card.style.setProperty('--stack-offset', String(value));
+      card.style.setProperty('--stack-z', String(10 - value));
+      card.classList.toggle('is-front', value === 0);
+      // 只有最前面那张可以被 Tab 到（后面的卡仍可读屏，但不会被键盘"抓"到看不见的按钮上）
+      card.querySelectorAll('button, a, input, select, textarea').forEach((el) => {
+        if (value === 0) el.removeAttribute('tabindex');
+        else el.setAttribute('tabindex', '-1');
+      });
+    });
+
+    const front = cards[index];
+    if (front && front.offsetHeight) {
+      stack.style.minHeight = `${front.offsetHeight + readPeek()}px`;
+    }
+    return index;
+  }
+
+  /** 越界判断：返回 -1 / 0 / +1，0 表示"到头了" */
+  function clampStep(delta) {
+    const next = index + delta;
+    if (next < 0 || next > cards.length - 1) return 0;
+    return delta;
+  }
+
+  /** 冷却中？ */
+  function cooling() {
+    return Date.now() - lastAt < THROTTLE_MS;
+  }
+
+  /**
+   * 尝试切换。
+   * @returns {boolean} 真的切了才返回 true（调用方据此决定要不要 preventDefault）
+   */
+  function step(delta) {
+    if (!cards.length || !delta || cooling()) return false;
+    const allowed = clampStep(delta);
+    if (!allowed) return false;                        // 到头：不拦页面滚动
+    index += allowed;
+    lastAt = Date.now();
+    apply();
+    return true;
+  }
+
+  const next = () => step(1);
+  const prev = () => step(-1);
+
+  /** 直接跳到某一张（点标签、测试用） */
+  function goTo(target) {
+    if (!cards.length) return false;
+    const bounded = Math.max(0, Math.min(cards.length - 1, Number(target) || 0));
+    if (bounded === index) return false;
+    index = bounded;
+    lastAt = Date.now();
+    apply();
+    return true;
+  }
+
+  function onWheel(event) {
+    const dy = Number(event.deltaY) || 0;
+    if (Math.abs(dy) < 1) return;
+    // 同一帧里的多次 wheel 只处理一次（惯性滚动会连着来好几发）
+    if (rafId) return;
+    rafId = window.requestAnimationFrame(() => { rafId = 0; });
+    if (step(dy > 0 ? 1 : -1)) event.preventDefault();
+  }
+
+  function onTouchStart(event) {
+    const touch = event.touches && event.touches[0];
+    touchStartY = touch ? touch.clientY : null;
+  }
+
+  function onTouchMove(event) {
+    if (touchStartY == null) return;
+    const touch = event.touches && event.touches[0];
+    if (!touch) return;
+    const dy = touchStartY - touch.clientY;            // 向下滑 = 正数 = 翻下一张
+    if (Math.abs(dy) < SWIPE_MIN) return;
+    if (step(dy > 0 ? 1 : -1)) {
+      event.preventDefault();
+      touchStartY = null;                              // 一张滑一次
+    }
+  }
+
+  function onKeyDown(event) {
+    const down = { ArrowDown: 1, PageDown: 1, ArrowRight: 1 }[event.key];
+    const up = { ArrowUp: -1, PageUp: -1, ArrowLeft: -1 }[event.key];
+    const delta = down || up;
+    if (!delta) return;
+    if (step(delta)) event.preventDefault();
+  }
+
+  /** 卡内控件获得焦点时把那张卡带到最前（否则键盘会停在看不见的卡片上） */
+  function onFocusIn(event) {
+    const card = event.target && event.target.closest ? event.target.closest('.membership-card') : null;
+    if (!card) return;
+    const i = cards.indexOf(card);
+    if (i > -1 && i !== index) goTo(i);
+  }
+
+  function init(root) {
+    stack = root || document.querySelector('.tier-stack');
+    if (!stack) return null;
+
+    cards = Array.prototype.slice.call(stack.querySelectorAll('.membership-card'));
+    if (!cards.length) return null;
+
+    // 初始：哪一张是"用户当前等级"就摆哪张（印章在那张上）；没有就摆第一张
+    const marked = cards.findIndex((card) => {
+      const marker = card.querySelector('.tier-current-marker');
+      return marker && marker.offsetParent !== null;   // 可见 = my-app.js 判定为当前等级
+    });
+    index = Math.max(0, Math.min(cards.length - 1, marked === -1 ? 0 : marked));
+
+    if (!stack.hasAttribute('tabindex')) stack.setAttribute('tabindex', '0');
+    if (!stack.hasAttribute('role')) stack.setAttribute('role', 'group');
+
+    // ⚠️ 必须 passive: false —— 只有"真的切了"才 preventDefault，否则页面滚不动
+    stack.addEventListener('wheel', onWheel, { passive: false });
+    stack.addEventListener('touchstart', onTouchStart, { passive: true });
+    stack.addEventListener('touchmove', onTouchMove, { passive: false });
+    stack.addEventListener('keydown', onKeyDown);
+    stack.addEventListener('focusin', onFocusIn);
+
+    apply();
+    // 字体/内容加载完高度会变，重新量一次
+    window.addEventListener('load', apply);
+    window.addEventListener('resize', apply);
+
+    return { cards, index };
+  }
+
+  document.addEventListener('DOMContentLoaded', () => { init(); });
+
+  window.MembershipStack = {
+    THROTTLE_MS,
+    SWIPE_MIN,
+    init,
+    apply,
+    next,
+    prev,
+    goTo,
+    step,
+    getIndex: () => index,
+    getCards: () => cards.slice(),
+    /** 测试用：清掉节流锁 */
+    resetLock: () => { lastAt = 0; },
+  };
+}());
