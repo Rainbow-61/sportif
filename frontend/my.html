@@ -4,10 +4,24 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title data-i18n="title_me">sportif | 我的</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&family=Noto+Serif+SC:wght@400;600&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="styles.css">
+  <!-- 三张权益卡片的三套主题色（只作用于下面那三张卡；独立文件，不覆盖 styles.css） -->
+  <link rel="stylesheet" href="css/membership-tiers.css">
+  <link rel="stylesheet" href="css/membership-stack.css">
   <script src="data/api-client.js"></script>
 </head>
 <body class="profile-page training-page">
+<div class="splash-screen" id="splashScreen" aria-hidden="true">
+      <div class="splash-screen__inner">
+          <p class="splash-screen__eyebrow">gene-guided athletic insight</p>
+          <h1 class="splash-screen__wordmark" aria-label="sportif">
+              <span class="splash-screen__sport">sport</span><span class="splash-screen__if">if</span>
+          </h1>
+      </div>
+  </div>
   <div class="page-shell profile-shell home-shell">
     <!-- 顶部栏 -->
     <header class="topbar profile-topbar">
@@ -42,38 +56,43 @@
       <div class="panel" style="margin-bottom: 2rem;">
         <div style="display: flex; align-items: center; gap: 1.5rem;">
           <div class="user-avatar" id="userAvatar">
-            <span id="avatarText">A</span>
+            <span id="avatarText">—</span>
           </div>
           <div style="flex: 1;">
-            <h2 id="userName" style="margin: 0 0 0.5rem;">Alex</h2>
+            <!-- 占位一律用中性的 —（不是 Alex / alex@example.com / Free）：
+                 接口没回来之前，任何具体值都会被读成"这确实是我的账户"。 -->
+            <h2 id="userName" style="margin: 0 0 0.5rem;">—</h2>
             <div style="display: flex; align-items: center; gap: 1rem;">
-              <span class="membership-badge" id="membershipBadge">Free</span>
-              <span style="color: var(--muted); font-size: 0.875rem;" id="userEmail">alex@example.com</span>
+              <span class="membership-badge" id="membershipBadge">—</span>
+              <span style="color: var(--muted); font-size: 0.875rem;" id="userEmail">—</span>
               <button id="logoutBtn" class="sketch-btn" style="padding: 0.25rem 0.75rem; font-size: 0.875rem;" data-i18n="my_logout">退出登录</button>
             </div>
           </div>
         </div>
       </div>
 
-      <!-- 统计数据 -->
+      <!-- 统计数据：四个数字全部来自 GET /training/stats（此前是写死的 mock）。
+           初值是 "—" 而不是 "0"：在读回来之前，"0" 会被读成"你确实没练过"。 -->
       <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem; margin-bottom: 2rem;">
         <div class="panel stat-card">
-          <div class="stat-value" id="totalDays">0</div>
+          <div class="stat-value" id="totalDays">—</div>
           <div class="stat-label" data-i18n="my_total_days">训练天数</div>
         </div>
         <div class="panel stat-card">
-          <div class="stat-value" id="totalSessions">0</div>
+          <div class="stat-value" id="totalSessions">—</div>
           <div class="stat-label" data-i18n="my_total_sessions">完成训练</div>
         </div>
         <div class="panel stat-card">
-          <div class="stat-value" id="totalHours">0h</div>
+          <div class="stat-value" id="totalHours">—</div>
           <div class="stat-label" data-i18n="my_total_hours">累计时长</div>
         </div>
         <div class="panel stat-card">
-          <div class="stat-value" id="currentStreak">0</div>
+          <div class="stat-value" id="currentStreak">—</div>
           <div class="stat-label" data-i18n="my_current_streak">连续天数</div>
         </div>
       </div>
+      <p id="statsError" style="display: none; color: var(--muted); font-size: 0.875rem; margin: -1rem 0 2rem;"
+         data-i18n="my_stats_error">暂时读不到训练统计，请刷新重试。</p>
 
       <!-- Tab 导航 -->
       <div class="mode-toggle" style="margin-bottom: 1.5rem;">
@@ -90,16 +109,22 @@
 
       <!-- Tab 内容 -->
       <div id="tabContent">
-        <!-- 权益管理 -->
+        <!-- 权益管理：三张卡片直接排下来，**页面上不再有小标题**（原来的两个 h3 已删）——
+             卡片自己已经说清等级、价格与功能，两个标题只是把同一块内容切成两半。
+             等级标记统一由 my-app.js 幂等显隐，见 `updateMembershipDisplay()` 的注释。 -->
         <div id="membershipTab" class="tab-panel">
-          <h3 data-i18n="my_membership_title">当前权益</h3>
-          <div class="panel" id="free-tier-section" style="margin-bottom: 2rem;">
+                  <!-- 三张权益卡叠成一副牌（滚动/触摸/方向键切换）：外层容器由
+             css/membership-stack.css + js/membership-stack.js 接管 -->
+        <div class="tier-stack" id="tierStack" role="group" aria-label="权益等级">
+<div class="panel membership-card" id="free-tier-card" style="margin-bottom: 2rem;">
             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
               <div>
                 <h4 style="margin: 0 0 0.5rem;">Free</h4>
                 <p style="margin: 0; color: var(--muted); font-size: 0.875rem;" data-i18n="my_free_desc">基础训练功能</p>
               </div>
-              <!-- 等级标记由 my-app.js 按当前 tier 显隐（默认隐藏，避免升级后仍显示"当前"） -->
+              <!-- 当前等级的唯一标记。以前升级到 Premium 后这里还写着"当前"，
+                   而且 Premium 按钮也变成"当前" → 同一张卡上出现两个"当前"。
+                   现在三张卡都只有这一个标记会显示，当前等级的按钮则整体隐藏。 -->
               <span class="tier-current-marker" id="freeTierMarker"
                     style="display: none; color: var(--accent); font-weight: 500;"
                     data-i18n="my_current">当前</span>
@@ -110,8 +135,6 @@
               <li data-i18n="my_free_feature_3">训练记录</li>
             </ul>
           </div>
-
-          <h3 data-i18n="my_upgrade_title">升级权益</h3>
 
           <!-- Premium 卡片 -->
           <div class="panel membership-card" id="premium-tier-card" style="margin-bottom: 1rem;">
@@ -131,10 +154,10 @@
               <li data-i18n="my_premium_feature_3">训练数据可视化</li>
               <li data-i18n="my_premium_feature_4">无限训练记录</li>
             </ul>
-            <div style="display: flex; justify-content: space-between; align-items: center; gap: 1rem;">
+            <div class="membership-actions">
               <button class="sketch-btn" id="premiumUpgradeBtn" data-i18n="my_upgrade">升级</button>
               <span class="tier-current-marker" id="premiumTierMarker"
-                    style="display: none; color: #10b981; font-weight: 600; font-size: 0.875rem;"
+                    style="display: none; color: var(--success-text); font-weight: 600; font-size: 0.875rem;"
                     data-i18n="my_current_badge">✓ 当前</span>
             </div>
           </div>
@@ -159,13 +182,15 @@
               <li data-i18n="my_professional_feature_4">优先客服支持</li>
               <li data-i18n="my_professional_feature_5">数据导出功能</li>
             </ul>
-            <div style="display: flex; justify-content: space-between; align-items: center; gap: 1rem;">
+            <div class="membership-actions">
               <button class="sketch-btn-solid" id="professionalUpgradeBtn" data-i18n="my_upgrade">升级</button>
               <span class="tier-current-marker" id="professionalTierMarker"
-                    style="display: none; color: #10b981; font-weight: 600; font-size: 0.875rem;"
+                    style="display: none; color: var(--success-text); font-weight: 600; font-size: 0.875rem;"
                     data-i18n="my_current_badge">✓ 当前</span>
             </div>
           </div>
+        </div>
+
         </div>
 
         <!-- 账户设置 -->
@@ -174,11 +199,14 @@
             <h3 data-i18n="my_account_info">账户信息</h3>
             <div class="form-group">
               <label data-i18n="my_nickname">昵称</label>
-              <input type="text" id="nicknameInput" class="sketch-input" value="Alex">
+              <input type="text" id="nicknameInput" class="sketch-input" maxlength="40"
+                     placeholder="输入昵称" data-i18n-placeholder="my_nickname_placeholder">
+              <p style="font-size: 0.875rem; color: var(--muted); margin-top: 0.25rem;"
+                 data-i18n="my_nickname_note">不填写时显示邮箱前缀。</p>
             </div>
             <div class="form-group">
               <label data-i18n="my_email_label">邮箱</label>
-              <input type="email" id="emailInput" class="sketch-input" value="alex@example.com" disabled>
+              <input type="email" id="emailInput" class="sketch-input" disabled>
               <p style="font-size: 0.875rem; color: var(--muted); margin-top: 0.25rem;" data-i18n="my_email_note">邮箱地址无法修改</p>
             </div>
             <button class="sketch-btn" id="saveAccountBtn" data-i18n="my_save">保存</button>
@@ -251,10 +279,14 @@
             <button class="sketch-btn" id="savePrivacyBtn" data-i18n="my_save">保存</button>
           </div>
 
-          <div class="panel" style="border: 1px solid #f87171;">
-            <h3 style="color: #f87171;" data-i18n="my_danger_zone">危险区域</h3>
+          <div class="panel" style="border: 1px solid var(--danger);">
+            <h3 style="color: var(--danger-text);" data-i18n="my_danger_zone">危险区域</h3>
             <p data-i18n="my_delete_account_desc">删除账户将永久删除您的所有数据，此操作无法撤销。</p>
-            <button class="sketch-btn" id="deleteAccountBtn" style="background: #f87171; color: white;" data-i18n="my_delete_account">删除账户</button>
+            <div class="form-group">
+              <label for="deleteAccountPassword" data-i18n="my_delete_password_label">当前密码（用于确认身份）</label>
+              <input type="password" id="deleteAccountPassword" autocomplete="current-password" class="sketch-input">
+            </div>
+            <button class="sketch-btn" id="deleteAccountBtn" style="background: var(--danger); color: var(--text-inverse);" data-i18n="my_delete_account">删除账户</button>
           </div>
         </div>
       </div>
@@ -266,6 +298,9 @@
   <script src="script.js"></script>
   <script src="nav-component.js"></script>
   <script src="data/storage.js"></script>
+  <!-- 权益卡堆叠：滚轮 / 触摸 / 方向键切换。必须在 my-app.js 之前 ——
+       它只做交互，不依赖 my-app；等级异步到达后会收到 sportif:user 重新摆牌。 -->
+  <script src="js/membership-stack.js"></script>
   <script src="my-app.js"></script>
 </body>
 </html>
