@@ -108,6 +108,7 @@
    */
   function step(delta) {
     if (!cards.length || !delta || cooling()) return false;
+    userChose = true;          // 键盘翻牌也算用户选择
     const allowed = clampStep(delta);
     if (!allowed) return false;                        // 到头：不拦页面滚动
     index += allowed;
@@ -143,6 +144,7 @@
     }
     const card = target && target.closest ? target.closest('.membership-card') : null;
     if (!card || !stack.contains(card)) return;
+    userChose = true;         // 用户点了卡片：之后不再自动纠正前卡
     const i = cards.indexOf(card);
     // 只有点"最前面那张"才翻牌：点后面露出来的边缘，直接把那张摆到前面（更符合直觉）
     if (i > -1 && i !== index) { goTo(i); return; }
@@ -165,6 +167,27 @@
     if (i > -1 && i !== index) goTo(i);
   }
 
+  /** 用户手动翻过牌之后，就不再自动纠正前卡（否则等级一刷新就把用户翻到的卡顶掉） */
+  let userChose = false;
+
+  /**
+   * 把"最前面那张"对齐到"用户当前等级"那张（= 唯一有可见印章的那张）。
+   * ⚠️ 只在用户没手动翻过牌时生效。
+   * 为什么需要它：印章只在最前面那张显示（产品要求），而等级是异步到的 ——
+   * 如果不同步，等级不是第一档时印章就会落在非前卡上、被规则藏掉，看起来"没有印章"。
+   */
+  function syncFrontToCurrentTier() {
+    if (userChose || !cards.length) return false;
+    const marked = cards.findIndex((card) => {
+      const marker = card.querySelector('.tier-current-marker');
+      return Boolean(marker) && marker.offsetParent !== null;   // 可见 = 当前等级
+    });
+    if (marked === -1 || marked === index) return false;
+    index = marked;
+    apply();
+    return true;
+  }
+
   function init(root) {
     stack = root || document.querySelector('.tier-stack');
     if (!stack) return null;
@@ -172,12 +195,13 @@
     cards = Array.prototype.slice.call(stack.querySelectorAll('.membership-card'));
     if (!cards.length) return null;
 
-    // 初始：哪一张是"用户当前等级"就摆哪张（印章在那张上）；没有就摆第一张
-    const marked = cards.findIndex((card) => {
-      const marker = card.querySelector('.tier-current-marker');
-      return marker && marker.offsetParent !== null;   // 可见 = my-app.js 判定为当前等级
-    });
-    index = Math.max(0, Math.min(cards.length - 1, marked === -1 ? 0 : marked));
+    // 初始：哪一张是"用户当前等级"就摆哪张（印章在那张上）。
+    // ⚠️ 但等级是**异步**来的：DOMContentLoaded 时所有印章还是 display:none
+    //    （my-app.js 的 updateMembershipDisplay 要等 /auth/me），
+    //    所以这里多半找不到"有印章"的卡 → 先摆第一张；
+    //    等用户数据到了（sportif:user）再调 syncFrontToCurrentTier() 纠正。
+    index = 0;
+    syncFrontToCurrentTier();
 
     if (!stack.hasAttribute('tabindex')) stack.setAttribute('tabindex', '0');
     if (!stack.hasAttribute('role')) stack.setAttribute('role', 'group');
@@ -196,7 +220,12 @@
     // ⚠️ 等级是**异步**来的：api-client 拿到用户后会广播 sportif:user，
     //    my-app.js 在那一刻更新等级标记（印章会换卡）→ 这里随后重新摆牌。
     //    没有这条，首屏会按『还没有印章』的状态停在第一张。
-    document.addEventListener('sportif:user', () => window.setTimeout(apply, 140));
+    document.addEventListener('sportif:user', () => window.setTimeout(() => {
+      // 等级到了：先把前卡对齐到当前等级，再按新内容量一次卡高
+      syncFrontToCurrentTier();
+      needsFit = true;
+      apply();
+    }, 140));
     // 语言切换后文案长度会变，允许重新适配一次卡高
     document.addEventListener('languageChanged', () => { needsFit = true; apply(); });
     // 改窗口会让文案换行、内容变高变矮，重新收紧一次（防抖）
@@ -219,6 +248,7 @@
     goTo,
     step,
     getIndex: () => index,
+    syncFrontToCurrentTier,
     getCards: () => cards.slice(),
     /** 测试用：清掉节流锁 */
     resetLock: () => { lastAt = 0; },
