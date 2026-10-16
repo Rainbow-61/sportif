@@ -178,6 +178,10 @@
     // 字体/内容加载完高度会变，重新量一次
     window.addEventListener('load', apply);
     window.addEventListener('resize', apply);
+    // ⚠️ 等级是**异步**来的：api-client 拿到用户后会广播 sportif:user，
+    //    my-app.js 在那一刻更新等级标记（印章会换卡）→ 这里随后重新摆牌。
+    //    没有这条，首屏会按『还没有印章』的状态停在第一张。
+    document.addEventListener('sportif:user', () => window.setTimeout(apply, 140));
 
     return { cards, index };
   }
