@@ -167,7 +167,11 @@ body.profile-page .tier-stack .membership-card ul {
 
 body.profile-page .tier-stack .membership-card ul > li {
   margin: 0 !important;
-  padding: 0 !important;
+  /* ⚠️ 横向内边距**不能清**：项目符号是 `li::before` 绝对定位在 `left: 0` 的，
+     原本靠 `padding-left: var(--space-5)` 给文字让位（membership-tiers.css:178）。
+     之前为了紧凑写成 `padding: 0`，把横向也让掉 → 符号压到文字上（产品截图）。
+     这里只清纵向，横向恢复成他们的原值。 */
+  padding: 0 0 0 var(--space-5) !important;
   line-height: 1.4;
 }
 
