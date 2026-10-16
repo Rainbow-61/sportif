@@ -106,8 +106,9 @@ body.profile-page .tier-stack .membership-card::before {
   position: absolute;
   inset: 0;
   border-radius: inherit;
-  /* 后卡压一层极淡的墨（深底上用纸白会洗白颜色）；色相不变，只是『退后』 */
-  background: rgba(36, 26, 20, 0.16);
+  /* 后卡往白里褪一点（产品要求：**变淡**，不要变暗）——
+     深底卡片上压淡墨会显得脏/暗，压纸白才是『退到后面』的观感。 */
+  background: rgba(247, 242, 230, 0.20);
   pointer-events: none;
   z-index: 5;
 }
