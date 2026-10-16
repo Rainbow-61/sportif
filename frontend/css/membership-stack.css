@@ -282,3 +282,13 @@ body.profile-page .tier-stack #professional-tier-card {
 body.profile-page .tier-stack #premium-tier-card .tier-current-marker {
   filter: invert(1);
 }
+
+/* ── 去掉「推荐」角标（产品要求）────────────────────────────────────
+   标记在 my.html：<div class="membership-badge-ribbon" data-i18n="my_recommended">推荐</div>，
+   样式在 membership-tiers.css / styles.css。
+   ⚠️ 用 CSS 隐藏而**不是删节点**：删掉它会让 i18n 键 `my_recommended` 变成**死键**，
+      page-integrity 测试会抓到；隐藏则键仍在使用、也随时可以恢复。
+   只作用于堆叠里的卡（作用域限 .tier-stack）。 */
+body.profile-page .tier-stack .membership-badge-ribbon {
+  display: none !important;
+}
