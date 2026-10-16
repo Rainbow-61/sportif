@@ -3,69 +3,92 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>预览：权益卡堆叠组件（design-ref，不进产品）</title>
+  <title>预览：权益卡堆叠（含上下邻居，用于检查遮挡）</title>
   <link rel="stylesheet" href="../frontend/styles.css" />
   <link rel="stylesheet" href="../frontend/css/variables-skeu.css" />
   <link rel="stylesheet" href="../frontend/css/membership-tiers.css" />
   <link rel="stylesheet" href="../frontend/css/membership-stack.css" />
   <style>
     body { background: var(--bg); }
-    .shot { max-width: 880px; margin: 0 auto; padding: var(--space-7) var(--space-5) var(--space-8); }
-    /* 预览用：把三张卡的内容压短，方便一屏看清堆叠关系 */
-    .membership-card ul { margin: var(--space-2) 0 0; padding: 0; }
+    .shot { max-width: 880px; margin: 0 auto; padding: var(--space-6) var(--space-5) var(--space-8); }
+    /* 上下邻居：专门用来验"堆叠有没有压到别的内容" */
+    .neighbor {
+      border: 1px dashed var(--brand-brown);
+      background: var(--surface-strong);
+      padding: var(--space-4);
+      font-family: var(--font-mono);
+      font-size: var(--text-xs);
+    }
+    #probe { margin-top: var(--space-5); font-family: var(--font-mono); font-size: var(--text-2xs); white-space: pre; }
   </style>
 </head>
 <body class="profile-page">
 <div class="shot">
-  <div class="tier-stack" id="tierStack" aria-label="权益等级">
-    <!-- Free -->
+  <div class="neighbor" id="above">↑ 上方邻居（四个统计卡的位置）：任何卡片都不许压到我</div>
+
+  <div class="tier-stack" id="tierStack" role="group" aria-label="权益等级">
     <div class="panel membership-card" id="free-tier-card">
-      <div class="membership-header" style="display:flex;align-items:center;justify-content:space-between;">
-        <h3 style="margin:0;">Free</h3>
-      </div>
+      <div class="membership-header" style="display:flex;align-items:center;justify-content:space-between;"><h3 style="margin:0;">Free</h3></div>
       <p>基础训练功能</p>
       <ul><li>基础训练计划</li><li>动作教学库</li><li>训练记录</li></ul>
       <span class="tier-current-marker" id="freeTierMarker">当前</span>
     </div>
-
-    <!-- Premium（预览：把印章放在这张，初始就摆在最前） -->
     <div class="panel membership-card" id="premium-tier-card">
-      <div class="membership-header" style="display:flex;align-items:center;justify-content:space-between;">
-        <h3 style="margin:0;">Premium</h3>
-        <div style="text-align:right;"><strong>¥99</strong><span> /月</span></div>
-      </div>
+      <div class="membership-header" style="display:flex;align-items:center;justify-content:space-between;"><h3 style="margin:0;">Premium</h3><div style="text-align:right;"><strong>¥99</strong><span> /月</span></div></div>
       <p>个性化训练</p>
       <ul><li>智能训练计划调整</li><li>体质画像分析</li><li>训练数据可视化</li><li>无限训练记录</li></ul>
       <span class="tier-current-marker" id="premiumTierMarker">当前</span>
     </div>
-
-    <!-- Professional -->
     <div class="panel membership-card" id="professional-tier-card" style="border: 2px solid var(--accent);">
-      <div class="membership-header" style="display:flex;align-items:center;justify-content:space-between;">
-        <h3 style="margin:0;">Professional</h3>
-        <div style="text-align:right;"><strong>¥299</strong><span> /月</span></div>
-      </div>
+      <div class="membership-header" style="display:flex;align-items:center;justify-content:space-between;"><h3 style="margin:0;">Professional</h3><div style="text-align:right;"><strong>¥299</strong><span> /月</span></div></div>
       <p>基因优化训练</p>
-      <ul><li>基因数据分析</li><li>个性化基因建议</li><li>Premium 所有功能</li></ul>
+      <ul><li>基因数据分析</li><li>个性化基因建议</li><li>Premium 所有功能</li><li>优先客服支持</li><li>数据导出功能</li></ul>
+      <button class="sketch-btn" style="margin-top: var(--space-3);">升级</button>
       <span class="tier-current-marker" id="professionalTierMarker">当前</span>
     </div>
   </div>
+
+  <div class="neighbor" id="below">↓ 下方邻居（Tab 面板的位置）：任何卡片都不许压到我</div>
+  <pre id="probe">measuring…</pre>
 </div>
 
 <script src="../frontend/js/membership-stack.js"></script>
 <script>
-  // 预览用：按 #front=N 指定最前面那张（真实页面由 init() 自动认"当前等级"）
   document.addEventListener('DOMContentLoaded', function () {
     var m = /front=(\d)/.exec(window.location.hash || '');
-    window.MembershipStack.init(document.getElementById('tierStack'));
-    if (m) window.MembershipStack.goTo(Number(m[1]));
-    // 预览里三张都显示"当前"印章（真实页面只有用户当前等级那张有），
-    // 这样能同时看到"印章只在最前面那张显示"的效果
     ['freeTierMarker', 'premiumTierMarker', 'professionalTierMarker'].forEach(function (id) {
       var el = document.getElementById(id);
       if (el) el.style.display = 'inline-flex';
     });
-    window.MembershipStack.goTo(m ? Number(m[1]) : 1);
+    window.MembershipStack.init(document.getElementById('tierStack'));
+    window.MembershipStack.goTo(m ? Number(m[1]) : 0);
+
+    // 几何探针：量"卡片最上/最下"与上下邻居的关系（用数字判定有没有遮挡）
+    function measure() {
+      var cards = window.MembershipStack.getCards();
+      var boxes = cards.map(function (c) { return c.getBoundingClientRect(); });
+      var above = document.getElementById('above').getBoundingClientRect();
+      var below = document.getElementById('below').getBoundingClientRect();
+      var top = Math.min.apply(null, boxes.map(function (b) { return b.top; }));
+      var bottom = Math.max.apply(null, boxes.map(function (b) { return b.bottom; }));
+      var left = Math.min.apply(null, boxes.map(function (b) { return b.left; }));
+      var right = Math.max.apply(null, boxes.map(function (b) { return b.right; }));
+      var lines = [
+        '卡片包围盒: top=' + Math.round(top) + ' bottom=' + Math.round(bottom)
+          + ' left=' + Math.round(left) + ' right=' + Math.round(right),
+        '上方邻居 bottom=' + Math.round(above.bottom) + ' → 间距 ' + Math.round(top - above.bottom) + 'px'
+          + (top >= above.bottom ? '  [OK 未重叠]' : '  [BAD 压到上方]'),
+        '下方邻居 top=' + Math.round(below.top) + ' → 间距 ' + Math.round(below.top - bottom) + 'px'
+          + (bottom <= below.top ? '  [OK 未重叠]' : '  [BAD 压到下方]'),
+        '卡片高度: ' + boxes.map(function (b) { return Math.round(b.height); }).join(' / ')
+          + '  ' + (new Set(boxes.map(function (b) { return Math.round(b.height); })).size === 1 ? '[OK 等高]' : '[BAD 不等高]'),
+        '深度: ' + cards.map(function (c) { return c.getAttribute('data-depth'); }).join(','),
+      ];
+      document.getElementById('probe').textContent = lines.join('\n');
+      document.body.setAttribute('data-probe', lines.join(' | '));
+    }
+    measure();
+    window.addEventListener('resize', function () { setTimeout(measure, 60); });
   });
 </script>
 </body>

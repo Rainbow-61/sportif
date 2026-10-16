@@ -31,6 +31,7 @@
   let index = 0;
   let lastAt = 0;          // 上次成功切换的时间戳（节流用）
   let rafId = 0;
+  let fitted = false;         // 卡高只向上修一次
 
   function readPeek() {
     if (!stack || typeof window.getComputedStyle !== 'function') return 56;
@@ -43,8 +44,11 @@
     if (!cards.length) return index;
 
     cards.forEach((card, i) => {
-      const offset = i - index;                        // 负数（已经翻过去）夹到 0：它们藏在最前面那张底下
-      const value = Math.max(0, offset);
+      // ⚠️ **循环深度**：`(i - index + n) % n`。
+      //    旧写法 `max(0, i - index)` 会让"排在最前面那张之前"的卡深度被夹成 0，
+      //    于是当最前面不是第一张时，那几张不再露在上面 —— 表现就是
+      //    "每次切换露出量都不一样"（产品反馈的那个问题）。
+      const value = (i - index + cards.length) % cards.length;
       card.style.setProperty('--stack-offset', String(value));
       card.style.setProperty('--stack-z', String(10 - value));
       // 位置由 CSS 的 [data-depth] 决定（字面量三档），这里只打属性
@@ -58,27 +62,21 @@
       });
     });
 
-    // ── 三张卡**等高**（产品要求：卡片大小一致）─────────────────────
-    // 卡片是绝对定位 + 高度自适应，而三张的内容行数不同 →
-    // 矮卡在最前时，高卡会从它**下面**露出一截，既像"大小不一"也像错位。
-    // 做法：量出"自然高度"的最大值，再把三张都钉成这个高度。
-    // ⚠️ 量之前必须先把内联高度清掉（否则量到的是上一轮钉的高度，越量越死）。
-    const previous = cards.map((card) => card.style.height);
-    cards.forEach((card) => { card.style.height = 'auto'; });
-    const natural = cards.reduce((max, card) => Math.max(max, card.offsetHeight || 0), 0);
-    if (natural) {
-      const fixed = `${natural}px`;
-      cards.forEach((card, i) => {
-        if (card.style.height !== fixed) card.style.height = fixed;
-      });
-      // 容器高度 = 顶部内边距（后卡上移占用的那段）+ 卡高，**不多不少**：
-      // 少了后卡会压到上面的内容，多了下面会空一块。
-      const padTop = parseFloat(window.getComputedStyle(stack).paddingTop) || 0;
-      const wanted = `${Math.round(padTop + natural)}px`;
-      if (stack.style.minHeight !== wanted) stack.style.minHeight = wanted;
-    } else {
-      previous.forEach((h, i) => { cards[i].style.height = h; });
+    // 卡高由 CSS 的 --stack-card-h 保证"三张等高"；这里只在内容**真的更高**时向上修一次。
+    // ⚠️ 一次性、向上修：不随切换变化（否则每次切换容器高度都变 = 闪烁）。
+    if (!fitted) {
+      fitted = true;
+      const varName = '--stack-card-h';
+      const base = 470;
+      cards.forEach((card) => { card.style.height = 'auto'; });
+      const natural = cards.reduce((max, card) => Math.max(max, card.offsetHeight || 0), 0);
+      cards.forEach((card) => { card.style.height = ''; });
+      if (natural > base + 2) {   // base 见 CSS 的 --stack-card-h
+        stack.style.setProperty(varName, `${Math.ceil(natural)}px`);
+        stack.style.height = `calc(${Math.ceil(natural)}px + var(--stack-lift, 136px))`;
+      }
     }
+
     return index;
   }
 
@@ -189,6 +187,8 @@
     //    my-app.js 在那一刻更新等级标记（印章会换卡）→ 这里随后重新摆牌。
     //    没有这条，首屏会按『还没有印章』的状态停在第一张。
     document.addEventListener('sportif:user', () => window.setTimeout(apply, 140));
+    // 语言切换后文案长度会变，允许重新适配一次卡高
+    document.addEventListener('languageChanged', () => { fitted = false; apply(); });
 
     return { cards, index };
   }

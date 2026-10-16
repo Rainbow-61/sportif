@@ -1,106 +1,102 @@
 /**
  * 权益等级「堆叠卡片」组件（独立文件，不覆盖 styles.css / membership-tiers.css）
  * ----------------------------------------------------------------------------
- * 用途：「账户设置」页（my.html）的三张权益卡（Free / Premium / Professional）
- *       从"垂直排列"改成"一副牌"：当前那张完整在最前，其余两张在后面露出来，
- *       滚轮 / 触摸滑动 / 方向键切换。
+ * 「账户设置」页（my.html）的三张权益卡（Free / Premium / Professional）叠成一副牌：
+ * 当前那张完整在最前，另外两张在后面各露 68px 顶边；**点击卡片**切换。
  *
- * 迭代记录（产品反馈）：
- *   v1：crc 位置 24/48px、缩放 96/92%、胶带保留 → **"好丑"**。
- *   v2（本版）三处调整：
- *     ① **去掉卡片上的胶带**（原 `membership-tiers.css` 的 `.membership-card::before`
- *        在叠起来之后三张胶带糊在一起，最丑的就是它）—— 用 `display: none` 在
- *        **本组件作用域内**关掉：只影响 `.tier-stack` 里的卡，独立文件、可随时回滚；
- *     ② **加大未重叠范围**：位移 24/48 → **68/136px**、缩放 96/92 → 97/94%、
- *        横向偏移 10/20 → **26/52px**（顶部与右侧都露得更多，能看清后面是什么卡）；
- *     ③ 宽卡片上 1° 的倾斜看着是"歪"不是"松散" → 收到 ±0.4°；
- *   v3（本版）**去掉后卡的横向偏移**（产品反馈整摞"错位"）+ 切换方式改为**点击卡片**。
- *        另外去掉压在后卡上的那层墨（`rgba(36,26,20,.06)`），它把主题色弄脏了。
+ * 依赖 css/membership-tiers.css（三套主题色、"当前"印章）。本文件不碰印章图形，
+ * 只动它的透明度；左上角胶带是那份文件的 `.membership-card::before`，这里整卡关掉。
  *
- * 依赖：css/membership-tiers.css（三套主题色、"当前"印章）。本文件**不碰**印章图形，
- *       只动它的透明度；也不碰 `styles.css`。
+ * ── 迭代记录（每一条都是实测踩出来的，别再退回去）────────────────────────
+ * v1  位移 24/48px、缩放 96/92%、留胶带 → 观感"错位/好丑"
+ * v2  去掉横向偏移（26/52px 会让整摞看着歪）
+ * v3  `scale(0.97)` 也不行：默认 origin 是 `50% 0`，后卡左右各内收 1.5%，
+ *     于是"后卡左边缘落在前卡左边"，同样读成错位 → 后卡**不缩放**
+ * v4  容器高度按"最前那张"算 → 切换时高度跳变 = 闪烁；改成按最高那张算定
+ * v5  三张卡等高（卡片绝对定位 + 高度自适应，矮卡在前时高卡会从下面露出一截）
+ * v6（本版）三个真因：
+ *     ① **绝对定位子元素的 `top: 0` 相对 padding box** —— 用 padding-top 给卡片
+ *        留空间是无效的（上一版"压到上方 4px"就是栽在这）。改成"后卡在上、前卡在下"，
+ *        位移**全为正**，卡片永远在容器内。
+ *     ② **选择器优先级**：`body.profile-page .membership-card`（0,2,1）压得过
+ *        `.tier-stack .membership-card`（0,2,0）→ `box-sizing`/`height` 被它盖掉，
+ *        三张卡高度差 1~3px（肉眼就是"大小不一致"）。关键声明带 `body.profile-page`
+ *        并加 `!important`。
+ *     ③ 卡高改成 **CSS 固定值**（不靠 JS 量）：量高度依赖首帧宽度稳定，
+ *        实测会在窄宽度下量偏、把卡钉得过高。
+ *
+ * ── 几何契约（改动请先看这三条，它们由 design-refs 的几何探针守着）────────
+ *   · 三张卡 **严格等高**（border-box + height: var(--stack-card-h)）
+ *   · 每次切换，卡片包围盒 **完全不变**（深度是循环的：(i-index+n)%n）
+ *   · 包围盒 **不越出容器**（位移全为正；旋转角部的外扩靠容器 margin-top 吸收）
  */
 
-/* ── 容器：一副牌的"桌面" ─────────────────────────────────────── */
 .tier-stack {
   position: relative;
-  /* 每向后退一张，上移多少（后卡露出的高度 = 这个值的绝对值）。
-     ⚠️ 写成**负值**：这样位移只需 `offset * step` 一段乘法。
-        教训：`calc(offset * var(--step) * -1)` 这种"连续两段乘法"在实测里没生效，
-        卡片会全叠在一起（看起来像效果没写）。 */
-  --stack-step: 68px;          /* 仅窄屏覆盖时参考，位置见 [data-depth] */
-  --stack-peek: 150px;
-  /* ⚠️ 容器必须**自己留出顶部空间**：后卡是向上位移的，没有这段内边距它们会跑到
-     容器外面（矮卡片尤其明显 —— 会顶到上一块内容上去）。位移量正好等于内边距。 */
-  padding-top: 136px;          /* = 第三张上移的量，后卡不会跑出容器 */
-  min-height: 480px;     /* JS 会精确覆盖成「内边距 + 卡高」；这条只兜底 */
-  margin: 0 0 var(--space-6);
+  --stack-card-h: 470px;      /* 卡片高度：三张严格等高（JS 只在内容更高时向上修一次） */
+  --stack-lift: 136px;        /* 前卡相对容器顶下移多少 = 两张后卡露出的总高度 */
+  --stack-peek: 68px;         /* 相邻两张的露出量 */
+  padding-top: 0;             /* ⚠️ 对绝对定位子元素无效，留 0 以免误导 */
+  margin-top: 8px;            /* 给 ±0.4° 旋转的角部留余量，别蹭到上方内容 */
+  margin-bottom: var(--space-6);
+  /* 卡片绝对定位、不会撑开容器，所以高度必须写死：不多（下面不留空）不少（不压下方） */
+  height: calc(var(--stack-card-h) + var(--stack-lift));
   touch-action: pan-y;
 }
 
-/* ── 每张卡：绝对定位叠在一起，位置由 --stack-offset 推出 ───────── */
+/* ── 卡片：绝对定位叠在一起；尺寸/边框盒这些"必须赢"的声明单独提权 ────── */
 .tier-stack .membership-card {
   position: absolute !important;
   top: 0;
   left: 0;
   width: 100%;
-  /* 三张卡**等高**：JS 量出最高那张的自然高度后钉给三张（见 js 里的注释），
-     这里给个下限，保证脚本还没跑时不至于参差 */
-  min-height: 360px;
-  margin: 0 !important;               /* 覆盖 my.html 的内联 margin-bottom */
-  /* 位置不用 calc 现算：三档全部写死（见下面的 [data-depth]）。
-     ⚠️ 教训：`calc(offset * var(--step))` 这条链在实测里没有生效，
-        卡片全都叠在同一位置、看起来像"效果没写"。字面量最稳，也好读。 */
-  transform: translate(0, 0) scale(1) rotate(var(--stack-rot, 0deg));
+  margin: 0 !important;                    /* 覆盖 my.html 的内联 margin-bottom */
   transform-origin: 50% 0;
-  z-index: calc(10 - var(--stack-offset, 0));
   transition:
     transform 440ms var(--ease-out),
     box-shadow 440ms var(--ease-out),
     opacity 320ms var(--ease-out);
 }
 
-/* ── 卡片上的胶带：这一版去掉 ────────────────────────────────────
+body.profile-page .tier-stack .membership-card {
+  /* ⚠️ 必须带 body.profile-page + !important：membership-tiers.css 用的是
+     `body.profile-page .membership-card`（0,2,1），不然这两条会被它压掉，
+     三张卡高度就会差 1~3px（实测 479/477/476）。 */
+  box-sizing: border-box !important;       /* height 作用于**边框盒** → 才可能严格等高 */
+  height: var(--stack-card-h) !important;
+  overflow: hidden;                        /* 内容超出宁可裁掉，也不要去压别的区块 */
+}
+
+/* ── 三档位置：后卡在上、前卡在下，位移全为正 ────────────────────── */
+.tier-stack .membership-card[data-depth="0"] {   /* 最前（也是最下） */
+  transform: translate(0, var(--stack-lift)) rotate(var(--stack-rot, 0deg));
+  z-index: 3;
+}
+
+.tier-stack .membership-card[data-depth="1"] {
+  transform: translate(0, var(--stack-peek)) rotate(var(--stack-rot, 0deg));
+  z-index: 2;
+}
+
+.tier-stack .membership-card[data-depth="2"] {   /* 最后（也是最上） */
+  transform: translate(0, 0) rotate(var(--stack-rot, 0deg));
+  z-index: 1;
+}
+
+/* 手帐的松散感：宽卡片上角度要很小，否则看着是"歪" */
+.tier-stack .membership-card:nth-child(1) { --stack-rot: -0.4deg; }
+.tier-stack .membership-card:nth-child(2) { --stack-rot: 0.35deg; }
+.tier-stack .membership-card:nth-child(3) { --stack-rot: -0.25deg; }
+
+/* ── 卡片上的胶带：这一版去掉 ──────────────────────────────────────
    原装饰来自 membership-tiers.css 的 `body.profile-page .membership-card::before`。
-   叠成一摞之后，三张不同颜色、不同位置的胶带会挤在同一个角落 —— 视觉最乱的就是它。
-   ⚠️ 只在本组件作用域内关闭（`.tier-stack` 里），不动那个文件、也不影响别处用法。 */
+   叠成一摞后，三张不同颜色、不同位置的胶带挤在同一个角落 —— 视觉最乱的就是它。
+   只在本组件作用域内关掉（移出 .tier-stack 即恢复），不动那份文件。 */
 body.profile-page .tier-stack .membership-card::before {
   display: none;
 }
 
-/* 后面两张：阴影收柔（层次差靠它 + 上面的纸白纱，不靠压暗） */
-.tier-stack .membership-card:not(.is-front) {
-  box-shadow:
-    0 1px 2px rgba(36, 26, 20, 0.10),
-    0 6px 14px rgba(36, 26, 20, 0.08);
-}
-
-/* 最前面那张：抬起来一点，阴影更实 */
-.tier-stack .membership-card.is-front {
-  box-shadow:
-    0 2px 4px rgba(36, 26, 20, 0.16),
-    0 12px 24px rgba(36, 26, 20, 0.13),
-    0 26px 40px rgba(36, 26, 20, 0.08);
-}
-
-/* ── 三档位置（字面量，一目了然）─────────────────────────────
-   depth 0 = 最前：原位；depth 1 = 上移 68px；depth 2 = 上移 136px。
-   ⚠️ **不缩放、不横向偏移**（v2/v3 的两次教训）：
-     · 横向偏移 26/52px → 后卡比前卡突出，整摞看着歪；
-     · `scale(0.97)` 也不行 —— 默认 `transform-origin: 50% 0` 会让后卡**左右各内收**，
-       于是"后卡的左边缘落在前卡左边"，同样读成错位（产品两次反馈的都是这个观感）。
-   所以三张卡**边缘完全对齐**，层次只靠：z-index + 阴影强弱 + 后卡上一层极淡的纸白纱
-   （`rgba(247,242,230,.22)`，往纸色方向压一点，不是压暗）。
-   容器顶部留了 136px 内边距，所以上移后仍在容器内（不会顶到上一块内容）。 */
-.tier-stack .membership-card[data-depth="1"] {
-  transform: translate(0, -68px) rotate(var(--stack-rot, 0deg));
-}
-
-.tier-stack .membership-card[data-depth="2"] {
-  transform: translate(0, -136px) rotate(var(--stack-rot, 0deg));
-}
-
-/* 后卡的纸白纱：只把颜色往纸色方向压一点，不改变色相（产品要求配色不变） */
+/* ── 层次：z-index + 阴影强弱 + 后卡一层极淡的纸白纱（不压暗，色相不变）── */
 .tier-stack .membership-card:not(.is-front)::after {
   content: "";
   position: absolute;
@@ -111,14 +107,21 @@ body.profile-page .tier-stack .membership-card::before {
   z-index: 5;
 }
 
-/* 手帐的松散感：宽卡片上角度要很小，否则看着是"歪"而不是"散" */
-.tier-stack .membership-card:nth-child(1) { --stack-rot: -0.4deg; }
-.tier-stack .membership-card:nth-child(2) { --stack-rot: 0.35deg; }
-.tier-stack .membership-card:nth-child(3) { --stack-rot: -0.25deg; }
+.tier-stack .membership-card:not(.is-front) {
+  box-shadow:
+    0 1px 2px rgba(36, 26, 20, 0.10),
+    0 6px 14px rgba(36, 26, 20, 0.08);
+}
 
-/* ── 「当前」印章：只在最前面那张显示（淡入淡出，不是硬切）──────────
-   ⚠️ 印章图形由 membership-tiers.css 画在 .tier-current-marker 上；
-      这里只动透明度，不碰图形、不碰 display（display 归 my-app.js） */
+.tier-stack .membership-card.is-front {
+  box-shadow:
+    0 2px 4px rgba(36, 26, 20, 0.16),
+    0 12px 24px rgba(36, 26, 20, 0.13),
+    0 26px 40px rgba(36, 26, 20, 0.08);
+}
+
+/* ── 「当前」印章：只在最前面那张显示（淡入淡出，不硬切）─────────────
+   印章图形归 membership-tiers.css，display 归 my-app.js；这里只动透明度。 */
 .tier-stack .tier-current-marker {
   transition: opacity 280ms var(--ease-out);
 }
@@ -141,16 +144,11 @@ body.profile-page .tier-stack .membership-card::before {
   }
 }
 
-/* 窄屏：位移与横向偏移各收一档，避免容器过高、右侧溢出 */
+/* 窄屏：卡高与露出量各收一档 */
 @media (max-width: 640px) {
   .tier-stack {
-    --stack-step: 46px;
-    --stack-peek: 104px;
-    min-height: 400px;
-    padding-top: 92px;
+    --stack-card-h: 420px;
+    --stack-lift: 92px;
+    --stack-peek: 46px;
   }
-
-  /* 窄屏：位移与偏移各收一档 */
-  .tier-stack .membership-card[data-depth="1"] { transform: translate(0, -46px) rotate(var(--stack-rot, 0deg)); }
-  .tier-stack .membership-card[data-depth="2"] { transform: translate(0, -92px) rotate(var(--stack-rot, 0deg)); }
 }
