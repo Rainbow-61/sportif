@@ -93,6 +93,13 @@ class ErrorCode:
     MISSING_FIELD = ("MISSING_FIELD", "缺少必需字段", 400)
     INVALID_EMAIL = ("INVALID_EMAIL", "邮箱格式无效", 400)
     PASSWORD_TOO_SHORT = ("PASSWORD_TOO_SHORT", "密码长度至少为8位", 400)
+    PASSWORD_UNCHANGED = ("PASSWORD_UNCHANGED", "新密码不能与当前密码相同", 400)
+    #: One code for "no such address" and "wrong password" on purpose: distinct
+    #: answers let an attacker enumerate which emails are registered.
+    INVALID_CREDENTIALS = ("INVALID_CREDENTIALS", "邮箱或密码错误", 401)
+    INVALID_TOKEN = ("INVALID_TOKEN", "链接无效或已过期，请重新获取", 400)
+    #: SMTP_HOST is empty, so a reset/verification mail cannot be delivered.
+    MAIL_NOT_CONFIGURED = ("MAIL_NOT_CONFIGURED", "邮件通道未配置，请联系管理员", 503)
 
     # Permission errors
     PERMISSION_DENIED = ("PERMISSION_DENIED", "没有权限访问该资源", 403)

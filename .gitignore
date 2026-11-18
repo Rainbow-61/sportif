@@ -54,6 +54,9 @@ frontend/assets/
 # Local safety backups（删除文件前的快照）
 .backup-deleted-*/
 
+# 测试 VCF（派生文件，ackend/generate_test_panel_vcf.py 生成，测试会自建）
+test_panel_hg38.vcf
+
 # Reports (keep only essential docs)
 *_REPORT.md
 *_CHECKLIST.md

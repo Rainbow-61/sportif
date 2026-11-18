@@ -21,6 +21,7 @@ import {
   settle,
 } from './helpers/svg-dom-stub.mjs';
 import { EMPTY_MUSCLE_COLOR } from '../data/muscle-map-mapping.js';
+import { BODY_PALETTE } from '../body-map-musclemap.js';
 import { FRONTEND_DIR } from './helpers/dom-stub.mjs';
 
 const SESSIONS = [
@@ -219,7 +220,7 @@ test('页面：悬停出卡片（含基因信息），点击固定并高亮', as
   assert.match(card.innerHTML, /已选中/);
   assert.match(card.innerHTML, /muscle-card-close/);
   assert.ok(chest.classList.contains('is-selected'), '被选中的肌肉要突出显示');
-  assert.equal(chest.attrs.stroke, '#f46c0b');
+  assert.equal(chest.attrs.stroke, BODY_PALETTE.selectedStroke);
 
   // 移开鼠标时固定卡片不应消失
   chest.dispatch('mouseleave');

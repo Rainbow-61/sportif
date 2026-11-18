@@ -24,6 +24,16 @@ Call semantics
   at that position; the engine refuses to interpret instead of inventing a
   genotype.
 * ``error`` - the record could not be interpreted (e.g. unusable GT).
+
+Findings
+--------
+Every finding carries ``category`` (what the locus is about) **and**
+``classification`` (what the result means *for this user*):
+``risk`` / ``caution`` / ``neutral`` / ``advantage``, or ``not_tested`` when no
+genotype could be established.  The value is copied from the panel's
+``genotype_effects[X].classification`` - never recomputed here or in the
+frontend - and `genes.html` uses the pair to group cards by category and colour
+them by outcome.  See :data:`gene_panel.CLASSIFICATIONS` for the wording contract.
 """
 
 from __future__ import annotations
@@ -31,7 +41,12 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from typing import Dict, List, Optional
 
-from gene_panel import GenePanel, SUPPORTED_REFERENCE_GENOME, load_gene_panel
+from gene_panel import (
+    CLASSIFICATION_NOT_TESTED,
+    GenePanel,
+    SUPPORTED_REFERENCE_GENOME,
+    load_gene_panel,
+)
 from genotype_classifier import (
     HAPLOID,
     HOM_ALT,
@@ -303,6 +318,7 @@ class GeneticAnalysisEngine:
             "display_genotype": codes,
             "vcf_genotype": _vcf_genotype(call, record),
             "genotype_class": call.genotype_class,
+            "classification": _classification(effect),
             "allele_orientation": orientation.to_dict(),
             "alt_requires_homozygous": bool(snp.get("alt_requires_homozygous")),
             "effect_applies": effect.get("effect_applies", True),
@@ -351,6 +367,7 @@ class GeneticAnalysisEngine:
             "display_genotype": _display_genotype(genotype_key, snp),
             "vcf_genotype": f"{snp['ref_allele']}/{snp['ref_allele']} (推定)",
             "genotype_class": HOM_REF,
+            "classification": _classification(effect),
             "allele_orientation": None,
             "alt_requires_homozygous": bool(snp.get("alt_requires_homozygous")),
             "effect_applies": effect.get("effect_applies", True),
@@ -401,6 +418,7 @@ class GeneticAnalysisEngine:
             "display_genotype": None,
             "vcf_genotype": _vcf_genotype(call, record) if call is not None else None,
             "genotype_class": call.genotype_class if call is not None else None,
+            "classification": CLASSIFICATION_NOT_TESTED,
             "allele_orientation": orientation.to_dict() if orientation is not None else None,
             "alt_requires_homozygous": bool(snp.get("alt_requires_homozygous")),
             "effect_applies": False,
@@ -610,6 +628,23 @@ def _display_genotype(genotype_key: Optional[str], snp: Dict) -> Optional[str]:
     if not genotype_key or len(genotype_key) != 2:
         return genotype_key
     return f"{genotype_key[0]}/{genotype_key[1]}"
+
+
+def _classification(effect: Dict) -> str:
+    """Read the panel's per-genotype 结论倾向 (``risk``/``caution``/``neutral``/``advantage``).
+
+    The panel is the only authority for this value: `genes.html` groups the locus
+    cards by category and then colours each card from this field, so recomputing
+    it on the frontend (keyword matching, or the 0-5 favourability used by the
+    radar) would let the card's colour disagree with its own text.
+
+    Missing values fall back to ``neutral`` rather than raising: the surface that
+    guards curation quality is :meth:`gene_panel.GenePanel.problems`, which every
+    panel-touching test asserts is empty, and a report must never be lost over a
+    presentation field.
+    """
+    value = (effect or {}).get("classification")
+    return value if value in ("risk", "caution", "neutral", "advantage") else "neutral"
 
 
 def _gt_for_key(genotype_key: str, snp: Dict) -> str:

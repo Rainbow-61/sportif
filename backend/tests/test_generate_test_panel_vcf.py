@@ -26,7 +26,6 @@ KNOWN_ORIENTATIONS = {
     "forward",
     "swapped",
     "reverse_complement",
-    "id_polymorphism",
 }
 
 
@@ -39,7 +38,7 @@ def panel():
 def fixture(tmp_path_factory, panel):
     """Generate the fixture once and return (path, entries)."""
     content, entries = generator.generate(panel, generator.DEFAULT_DECOYS)
-    path = tmp_path_factory.mktemp("panel_fixture") / "test_panel_29_hg38.vcf"
+    path = tmp_path_factory.mktemp("panel_fixture") / "test_panel_hg38.vcf"
     path.write_text(content, encoding="utf-8")
     return path, entries
 
@@ -126,14 +125,14 @@ def test_fixture_is_a_sorted_dot_id_single_sample_all_sites_file(fixture):
 
 
 def test_fixture_panel_rows_sit_beyond_the_old_preview_window(fixture):
-    """The old "first 1000 records" parser would have found 0/29 here."""
+    """The old "first 1000 records" parser would have found 0/28 here."""
     path, entries = fixture
     lines = path.read_text(encoding="utf-8").splitlines()
     first_panel_line = next(
         index + 1 for index, line in enumerate(lines) if "GENE=" in line
     )
     assert first_panel_line > 1000
-    assert len(entries) == 29
+    assert len(entries) == 28
 
 
 def test_real_allele_table_matches_the_panel_positions(panel):

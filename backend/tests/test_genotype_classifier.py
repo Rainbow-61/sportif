@@ -21,7 +21,6 @@ from genotype_classifier import (  # noqa: E402
     HOM_REF,
     MISSING,
     ORIENTATION_FORWARD,
-    ORIENTATION_ID_POLYMORPHISM,
     ORIENTATION_MISMATCH,
     ORIENTATION_REVERSE,
     ORIENTATION_SWAPPED,
@@ -112,13 +111,12 @@ def test_resolve_alleles_maps_indices_onto_record_alleles():
     assert resolve_alleles((0, 3), "A", ["C"]) is None
 
 
-def test_indel_genotype_key_keeps_gt_order():
-    # Sorting ACE I/D would produce "DI", a key the panel does not define.
-    assert sort_genotype("D", "I") == "DI"
-    assert sort_genotype("I", "D") == "ID"
+def test_genotype_key_is_order_insensitive():
+    # 面板键一律按碱基排序，因此 C/T 与 T/C 落在同一个键上。
     assert sort_genotype("T", "C") == "CT"
-    assert genotype_key_from_alleles(["I", "D"]) == "ID"
+    assert sort_genotype("C", "T") == "CT"
     assert genotype_key_from_alleles(["C", "T"]) == "CT"
+    assert genotype_key_from_alleles(["T", "C"]) == "CT"
     assert genotype_key_from_alleles(["C"]) is None
 
 
@@ -172,7 +170,17 @@ class TestAlleleOrientation:
     def test_complement_is_not_a_mismatch(self):
         assert resolve_orientation("A", "G", "C", "T").orientation == ORIENTATION_REVERSE
 
-    def test_indel_polymorphism_skips_base_comparison(self):
-        orientation = resolve_orientation("I", "D", "I", "D")
-        assert orientation.orientation == ORIENTATION_ID_POLYMORPHISM
-        assert orientation.is_compatible
+    def test_non_nucleotide_panel_allele_is_a_mismatch(self):
+        """面板写成非碱基等位基因时，普通一致性校验会直接判为不一致。
+
+        若给非碱基等位基因开豁免（跳过 REF/ALT 校验并标成 compatible），
+        一个面板写错的位点会一路走到"面板未定义基因型"才失败；
+        在**方向判定这一步**就拒绝，错误信息更准确（面板与记录不一致，而不是面板缺基因型）。
+
+        注：``("I", "D", "I", "D")`` 这种字面相同的组合仍会判 forward —— 那不代表支持
+        非碱基位点，只是两个字符串相等；面板侧由 ``GenePanel.problems()`` 拦截
+        （见 ``test_gene_panel.py``）。
+        """
+        orientation = resolve_orientation("I", "D", "A", "G")
+        assert orientation.orientation == ORIENTATION_MISMATCH
+        assert not orientation.is_compatible

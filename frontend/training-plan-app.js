@@ -71,11 +71,84 @@
     return items.join(t('plan_sentence_separator', '；'));
   }
 
+  // ─── 目标部位：动作名 → 肌群 ───
+  //
+  // ⚠️ `training_sessions.target_muscle_groups`（接口里叫 `target_muscles`）里存的是
+  //    **动作名**，不是肌群 —— backend/training_plan_service.py 的 `_extract_muscle_groups()`
+  //    直接抄 `exercises_data[].name`。早期这里把它当肌群渲染，于是「目标部位」显示成
+  //    「卧推 / 高位下拉 / 侧平举」，与下面「动作列表」完全重复：字段名说的是部位，
+  //    看到的是动作。
+  //
+  //    翻译表是 `data/muscle-map-mapping.js` 的 `EXERCISE_MUSCLE_MAP`（与体质画像页共用一份，
+  //    不再复制一套词表）。那张表是 ESM，本页是经典脚本，所以由 training-plan.html 里的
+  //    module 脚本挂到 `window.SportifMuscleMap`；取不到就**不猜**（显示"—"），
+  //    绝不把动作名当部位再显示一遍。
+  function currentLang() {
+    try {
+      return localStorage.getItem('sportif-lang') === 'en' ? 'en' : 'zh';
+    } catch (error) {
+      return 'zh'; // 隐私模式等 localStorage 不可用的场景
+    }
+  }
+
+  /**
+   * 一个会话的目标部位（按当前语言返回肌群名）。
+   *
+   * 顺序：`target_muscles` → 没有就退回 `exercises[].name`（老数据两者一致，
+   * 这样即使某条会话缺 `target_muscles` 也能显示部位）。
+   * 每个动作取**主发力肌群**（主力练哪儿）；主肌群为空才退回辅助肌群；
+   * 动作名本身也认不出时再按"肌群名"翻译一次（`target_muscle_groups` 历史上混过肌群名）。
+   * 全部认不出 → 空数组（调用方显示"—"），不把动作名当部位。
+   *
+   * @param {object} session 会话（来自 GET /training/sessions）
+   * @returns {string[]} 去重后的肌群名（已按当前语言翻译）
+   */
+  function targetMuscleLabels(session) {
+    const mapping = window.SportifMuscleMap;
+    if (!mapping || !session) return [];
+
+    const targets = Array.isArray(session.target_muscles) && session.target_muscles.length
+      ? session.target_muscles
+      : (Array.isArray(session.exercises)
+        ? session.exercises.map((exercise) => exercise && (exercise.name || exercise.exercise_name))
+        : []);
+
+    const lang = currentLang();
+    const labels = [];
+
+    targets.forEach((name) => {
+      if (!name) return;
+      const asExercise = mapping.muscleGroupsForExercise(name);
+      const groups = asExercise.primary.length
+        ? asExercise.primary
+        : (asExercise.secondary.length
+          ? asExercise.secondary
+          : mapping.muscleGroupsForSportifMuscle(name));
+
+      groups.forEach((group) => {
+        const label = (mapping.MUSCLE_LABELS[group] || {})[lang] || group;
+        if (label && !labels.includes(label)) labels.push(label);
+      });
+    });
+
+    return labels;
+  }
+
+  /** 会话详情里的「目标部位」文本：肌群名列表，认不出时给"—"。 */
+  function targetMuscleText(session) {
+    const labels = targetMuscleLabels(session);
+    return labels.length ? joinList(labels) : '—';
+  }
+
   // 状态
   let currentPlan = null;
   let allPlans = []; // 新增：存储所有计划
   let currentMonth = new Date();
   let sessions = [];
+  //: 训练安排面板上一次回填的"每周训练日"（ISO 星期，已排序）。
+  //: 保存时拿它和用户勾的比：只有真的改了才发 `weekdays` —— 否则"只改开始日期"
+  //: 会走到"按星期几重排"分支，把课换到别的日子。
+  let lastRenderedWeekdays = [];
   //: 当前详情区展示的会话 id（语言切换时按它重渲染详情，不抢走已选中的 tab）
   let activeSessionId = null;
   //: 当前计划的"优化说明"（GET /training/plans/<id>/optimization）：
@@ -86,6 +159,8 @@
   const elements = {
     emptyState: document.getElementById('emptyState'),
     emptyStateCreateBtn: document.getElementById('emptyStateCreateBtn'),
+    loadErrorState: document.getElementById('loadErrorState'),
+    loadErrorRetryBtn: document.getElementById('loadErrorRetryBtn'),
     statusCards: document.getElementById('statusCards'),
     currentWeek: document.getElementById('currentWeek'),
     completedCount: document.getElementById('completedCount'),
@@ -109,7 +184,13 @@
     createPlanModal: document.getElementById('createPlanModal'),
     createPlanForm: document.getElementById('createPlanForm'),
     closeModalBtn: document.getElementById('closeModalBtn'),
-    cancelModalBtn: document.getElementById('cancelModalBtn')
+    cancelModalBtn: document.getElementById('cancelModalBtn'),
+    // 训练安排（改期）
+    schedulePanel: document.getElementById('schedulePanel'),
+    planStartDate: document.getElementById('planStartDate'),
+    weekdayPicker: document.getElementById('weekdayPicker'),
+    saveScheduleBtn: document.getElementById('saveScheduleBtn'),
+    scheduleStatus: document.getElementById('scheduleStatus')
   };
 
   /**
@@ -221,19 +302,22 @@
       renderPlan();
     } catch (error) {
       console.error('Failed to load plan:', error);
-      // 如果API失败，使用mock数据
-      currentPlan = getMockPlan();
-      sessions = getMockSessions();
-      allPlans = currentPlan ? [currentPlan] : [];
-
-      if (!currentPlan) {
-        showEmptyState();
-        return;
-      }
-
-      updatePlanSelector();
-      renderPlan();
+      // ⚠️ 接口失败时**绝不**回退到 mock 计划。
+      // 那会让用户看到一份并不存在的训练计划（含假的完成进度与动作处方），
+      // 甚至照着它训练、把反馈写回真实计划。宁可显式报错。
+      showLoadError();
     }
+  }
+
+  /**
+   * 显示"加载失败"（与"还没有计划"严格区分：接口挂了不等于没有计划）
+   */
+  function showLoadError() {
+    elements.loadErrorState.style.display = 'block';
+    elements.emptyState.style.display = 'none';
+    elements.statusCards.style.display = 'none';
+    document.querySelector('.mode-toggle').style.display = 'none';
+    document.querySelector('.training-content').style.display = 'none';
   }
 
   /**
@@ -255,6 +339,107 @@
     renderCalendar();
     renderProgress();
     renderSessionSelector();
+    renderScheduleSettings(); // 开始日期 / 每周训练日（改期的入口）
+  }
+
+  /**
+   * 渲染「训练安排」面板：把计划当前的起点与训练日回填到控件上。
+   *
+   * 训练日不是计划里存的字段（`generate_plan` 只按"每周几练"顺排），所以这里从
+   * **未完成且今天及以后**的会话反推 —— 用户看到的就是"我接下来是周几练"。
+   */
+  function renderScheduleSettings() {
+    if (!elements.schedulePanel || !currentPlan) return;
+
+    const startDate = (currentPlan.started_at || currentPlan.created_at || '').slice(0, 10);
+    if (elements.planStartDate) {
+      elements.planStartDate.value = startDate || '';
+      // 起点也不能早于今天：往回挪只会把未来的课拖进过去
+      elements.planStartDate.min = new Date().toISOString().slice(0, 10);
+    }
+
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const upcoming = sessions.filter((s) => {
+      if (s.status === 'completed' || !s.date) return false;
+      const day = new Date(`${s.date}T00:00:00`);
+      return !Number.isNaN(day.getTime()) && day >= today;
+    });
+
+    const weekdays = new Set(upcoming.map((s) => isoWeekday(s.date)));
+    lastRenderedWeekdays = [...weekdays].sort();
+    elements.weekdayPicker?.querySelectorAll('input[type="checkbox"]').forEach((input) => {
+      input.checked = weekdays.has(Number(input.value));
+    });
+
+    if (elements.scheduleStatus) elements.scheduleStatus.textContent = '';
+    elements.schedulePanel.hidden = upcoming.length === 0;
+  }
+
+  /** `YYYY-MM-DD` → ISO 星期（周一=1 … 周日=7，与后端 `weekdays` 一致）。 */
+  function isoWeekday(dateText) {
+    const day = new Date(`${dateText}T00:00:00`).getDay(); // 0=周日
+    return day === 0 ? 7 : day;
+  }
+
+  /**
+   * 保存「训练安排」：`POST /training/plans/<id>/reschedule`。
+   *
+   * ⚠️ **只发用户真的改过的那部分**，因为后端两种模式的语义不同：
+   *   · 只发 `start_date` → **整体平移**（保持原来的星期几，往后挪几天）；
+   *   · 发 `weekdays`   → **按这些星期几重排**（从起点往后铺）。
+   * 如果不管有没有改都把当前勾选的训练日一起发过去，"只改开始日期"就会变成
+   * "重排到这些星期几" —— 常常是把课换到别的日子，而不是整体后移。
+   */
+  async function saveSchedule() {
+    if (!currentPlan || !elements.saveScheduleBtn) return;
+
+    const startDate = elements.planStartDate?.value || '';
+    const weekdays = [...(elements.weekdayPicker?.querySelectorAll('input:checked') || [])]
+      .map((input) => Number(input.value))
+      .sort((a, b) => a - b);
+
+    const originalStart = (currentPlan.started_at || currentPlan.created_at || '').slice(0, 10);
+    const payload = {};
+    if (startDate && startDate !== originalStart) payload.start_date = startDate;
+    if (weekdays.length && weekdays.join(',') !== lastRenderedWeekdays.join(',')) {
+      payload.weekdays = weekdays;
+    }
+
+    if (!payload.start_date && !payload.weekdays) {
+      elements.scheduleStatus.textContent = t('plan_schedule_nothing', '没有需要改的地方');
+      return;
+    }
+
+    elements.saveScheduleBtn.disabled = true;
+    elements.scheduleStatus.textContent = t('plan_schedule_saving', '保存中…');
+
+    try {
+      const response = await window.apiClient.request(
+        `/training/plans/${currentPlan.id}/reschedule`,
+        { method: 'POST', body: JSON.stringify(payload) },
+      );
+      const result = response?.data || response || {};
+
+      // 重新取会话：日期变了，日历/进度/详情都得跟着重画
+      const sessionsResponse = await window.apiClient.getTrainingSessions(currentPlan.id);
+      sessions = sessionsResponse?.data || sessionsResponse || [];
+
+      const detailResponse = await window.apiClient.getTrainingPlan(currentPlan.id).catch(() => null);
+      const planDetail = detailResponse?.data?.plan || detailResponse?.plan;
+      if (planDetail) currentPlan = { ...currentPlan, ...planDetail };
+
+      renderPlan();
+      elements.scheduleStatus.textContent = (result.moved || 0) > 0
+        ? t('plan_schedule_saved', '已改好 {count} 次训练', { count: result.moved })
+        : t('plan_schedule_none', '没有可调整的训练（都已完成或已过期）');
+    } catch (error) {
+      console.error('Failed to reschedule plan:', error);
+      elements.scheduleStatus.textContent = error?.message
+        || t('plan_schedule_failed', '改期失败，请稍后重试');
+    } finally {
+      elements.saveScheduleBtn.disabled = false;
+    }
   }
 
   /**
@@ -954,9 +1139,16 @@
         <span style="padding: 0.25rem 0.75rem; background: var(--accent-dim); color: var(--accent); border-radius: 4px; font-size: 0.875rem;">${statusLabel(session.status)}</span>
       </div>
       <div style="margin-bottom: 1.5rem;">
-        <p><strong>${t('plan_field_date', '日期:')}</strong> ${session.date}</p>
+        <p class="session-date-row">
+          <strong>${t('plan_field_date', '日期:')}</strong>
+          ${session.status === 'pending'
+            ? `<input type="date" id="sessionDateInput" class="schedule-date" value="${session.date}">
+               <button type="button" id="rescheduleSessionBtn" class="sketch-btn">${t('plan_reschedule_btn', '改期')}</button>
+               <span id="sessionDateStatus" class="schedule-panel__status" role="status"></span>`
+            : `<span>${session.date}</span>`}
+        </p>
         <p><strong>${t('plan_field_duration', '时长:')}</strong> ${t('plan_minutes', '{count} 分钟', { count: session.duration ?? 60 })}</p>
-        <p><strong>${t('plan_field_targets', '目标部位:')}</strong> ${session.target_muscles.map(m => window.translateMuscle ? window.translateMuscle(m) : m).join(', ')}</p>
+        <p><strong>${t('plan_field_targets', '目标部位:')}</strong> ${targetMuscleText(session)}</p>
       </div>
       <div style="margin-bottom: 1.5rem;">
         <h4>${t('plan_exercise_list', '动作列表')}</h4>
@@ -976,6 +1168,57 @@
         <a href="training-active.html?session=${session.id}" class="sketch-btn" style="display: block; text-align: center; text-decoration: none; padding: 1rem; margin-top: 1rem;">${t('plan_start_session', '开始训练')}</a>
       ` : ''}
     `;
+
+    // 未完成的训练可以改期（已完成的由后端拒绝：那是历史记录）
+    const rescheduleBtn = elements.sessionDetail.querySelector('#rescheduleSessionBtn');
+    if (rescheduleBtn) {
+      rescheduleBtn.addEventListener('click', () => rescheduleSession(session));
+    }
+  }
+
+  /**
+   * 单次改期：`PATCH /training/sessions/<id>`，只发 `session_date`。
+   *
+   * 改成功后重新拉一遍会话列表（日历、进度、下拉框都按日期排序，不能只改内存里的
+   * 那一条就完事），失败则把后端的话原样显示 —— "已完成的训练不能改期"这类提示
+   * 必须让用户看见，否则会以为按钮坏了。
+   */
+  async function rescheduleSession(session) {
+    const input = elements.sessionDetail.querySelector('#sessionDateInput');
+    const status = elements.sessionDetail.querySelector('#sessionDateStatus');
+    if (!input || !session) return;
+
+    const newDate = input.value;
+    if (!newDate || newDate === session.date) {
+      if (status) status.textContent = t('plan_schedule_nothing', '没有需要改的地方');
+      return;
+    }
+
+    if (status) status.textContent = t('plan_schedule_saving', '保存中…');
+    try {
+      await window.apiClient.request(`/training/sessions/${session.id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ session_date: newDate }),
+      });
+
+      const sessionsResponse = await window.apiClient.getTrainingSessions(currentPlan.id);
+      sessions = sessionsResponse?.data || sessionsResponse || [];
+      renderPlan();
+
+      // renderPlan 会重画详情区，重新选中刚改的那一次
+      const updated = sessions.find((row) => row.id === session.id);
+      if (updated) {
+        elements.sessionSelector.value = updated.id;
+        renderSessionDetail(updated);
+      }
+      const freshStatus = elements.sessionDetail.querySelector('#sessionDateStatus');
+      if (freshStatus) freshStatus.textContent = t('plan_reschedule_done', '已改期');
+    } catch (error) {
+      console.error('Failed to reschedule session:', error);
+      if (status) {
+        status.textContent = error?.message || t('plan_reschedule_failed', '改期失败，请稍后重试');
+      }
+    }
   }
 
   // 暴露给全局
@@ -1000,6 +1243,11 @@
    * 设置事件监听
    */
   function setupEventListeners() {
+    // 训练安排（改期）：开始日期 / 每周训练日
+    if (elements.saveScheduleBtn) {
+      elements.saveScheduleBtn.addEventListener('click', saveSchedule);
+    }
+
     // Tab切换
     document.querySelectorAll('.mode-btn').forEach(btn => {
       btn.addEventListener('click', () => {
@@ -1061,6 +1309,10 @@
       elements.emptyStateCreateBtn.addEventListener('click', openCreatePlanModal);
     }
 
+    if (elements.loadErrorRetryBtn) {
+      elements.loadErrorRetryBtn.addEventListener('click', () => window.location.reload());
+    }
+
     // 新增：关闭模态框
     if (elements.closeModalBtn) {
       elements.closeModalBtn.addEventListener('click', closeCreatePlanModal);
@@ -1109,109 +1361,6 @@
         renderSessionDetail(session);
       }
     });
-  }
-
-  /**
-   * Mock数据 - 训练计划
-   */
-  function getMockPlan() {
-    return {
-      id: 'plan-001',
-      user_id: 'user-001',
-      goal: '增肌',
-      duration_weeks: 12,
-      current_week: 3,
-      sessions_per_week: 4,
-      status: 'active',
-      created_at: '2026-09-01'
-    };
-  }
-
-  /**
-   * Mock数据 - 训练会话
-   */
-  function getMockSessions() {
-    const today = new Date();
-    const year = today.getFullYear();
-    const month = String(today.getMonth() + 1).padStart(2, '0');
-
-    return [
-      {
-        id: 'session-001',
-        date: `${year}-${month}-05`,
-        type: t('plan_mock_type_chest', '胸部训练'),
-        status: 'completed',
-        duration: 60,
-        target_muscles: ['胸肌', '三头肌'],
-        exercises: [
-          { name: '卧推', sets: 4, reps: 10, weight: 60 },
-          { name: '上斜哑铃推举', sets: 3, reps: 12, weight: 20 },
-          { name: '飞鸟', sets: 3, reps: 15, weight: 15 }
-        ]
-      },
-      {
-        id: 'session-002',
-        date: `${year}-${month}-08`,
-        type: t('plan_mock_type_back', '背部训练'),
-        status: 'pending',
-        duration: 60,
-        target_muscles: ['背阔肌', '二头肌'],
-        exercises: [
-          { name: '引体向上', sets: 4, reps: 8 },
-          { name: '杠铃划船', sets: 4, reps: 10, weight: 50 },
-          { name: '坐姿下拉', sets: 3, reps: 12, weight: 40 }
-        ]
-      },
-      {
-        id: 'session-003',
-        date: `${year}-${month}-12`,
-        type: t('plan_mock_type_legs', '腿部训练'),
-        status: 'pending',
-        duration: 60,
-        target_muscles: ['股四头肌', '臀肌'],
-        exercises: [
-          { name: '深蹲', sets: 4, reps: 10, weight: 80 },
-          { name: '腿举', sets: 3, reps: 12, weight: 120 },
-          { name: '腿弯举', sets: 3, reps: 15, weight: 30 }
-        ]
-      },
-      {
-        id: 'session-004',
-        date: `${year}-${month}-15`,
-        type: t('plan_mock_type_shoulders', '肩部训练'),
-        status: 'completed',
-        duration: 50,
-        target_muscles: ['三角肌'],
-        exercises: [
-          { name: '推肩', sets: 4, reps: 10, weight: 40 },
-          { name: '侧平举', sets: 3, reps: 12, weight: 10 }
-        ]
-      },
-      {
-        id: 'session-005',
-        date: `${year}-${month}-19`,
-        type: t('plan_mock_type_arms', '手臂训练'),
-        status: 'pending',
-        duration: 45,
-        target_muscles: ['二头肌', '三头肌'],
-        exercises: [
-          { name: '弯举', sets: 4, reps: 12, weight: 15 },
-          { name: '臂屈伸', sets: 3, reps: 10 }
-        ]
-      },
-      {
-        id: 'session-006',
-        date: `${year}-${month}-23`,
-        type: t('plan_mock_type_core', '核心训练'),
-        status: 'pending',
-        duration: 30,
-        target_muscles: ['腹肌', '核心'],
-        exercises: [
-          { name: '平板支撑', sets: 3, reps: 60 },
-          { name: '卷腹', sets: 3, reps: 20 }
-        ]
-      }
-    ];
   }
 
   /**
@@ -1425,6 +1574,8 @@
       if (elements.createPlanForm) {
         elements.createPlanForm.reset();
       }
+      // reset() 会回到 HTML 里写死的默认值（中级/3 天）→ 再用资料覆盖一次
+      prefillPlanFormFromProfile();
     }
   }
 
@@ -1434,6 +1585,35 @@
   function closeCreatePlanModal() {
     if (elements.createPlanModal) {
       elements.createPlanModal.style.display = 'none';
+    }
+  }
+
+  /**
+   * 用「我的 → 个人资料」里的水平/目标**预填**创建计划弹窗。
+   *
+   * 这是"资料必须影响计划"的最小落地：以前训练水平每次都要在弹窗里重选，
+   * 用户填过的资料对生成没有任何作用。⚠️ 只预填、不锁定 —— 用户仍可针对
+   * 这一份计划改选（比如这次只想练减脂），所以是"默认值"而不是"强制值"。
+   */
+  const PROFILE_LEVEL_TO_PLAN = { beginner: '初级', intermediate: '中级', advanced: '高级' };
+  const PLAN_GOALS = new Set(['增肌', '减脂', '力量']);
+
+  async function prefillPlanFormFromProfile() {
+    try {
+      const response = await window.apiClient.request('/profiles/');
+      const profile = response?.data || response;
+      if (!profile || !profile.exists) return;
+
+      const level = PROFILE_LEVEL_TO_PLAN[profile.fitness_level];
+      const levelSelect = document.getElementById('planLevel');
+      if (level && levelSelect) levelSelect.value = level;
+
+      const goal = (profile.current_goals || []).find((item) => PLAN_GOALS.has(item));
+      const goalSelect = document.getElementById('planGoal');
+      if (goal && goalSelect) goalSelect.value = goal;
+    } catch (error) {
+      // 资料读不到不能挡住创建计划：这只是个便利默认值
+      console.warn('读取个人资料失败（跳过预填）:', error);
     }
   }
 

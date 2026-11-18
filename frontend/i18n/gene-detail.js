@@ -57,6 +57,14 @@ window.SPORTIF_I18N_PAGE = Object.assign(window.SPORTIF_I18N_PAGE || {}, {
   gene_detail_your_result: { zh: '你的结果', en: 'Your result' },
   gene_detail_label_detection: { zh: '检测方式', en: 'How it was called' },
   gene_detail_label_confidence: { zh: '结果可信度', en: 'Result confidence' },
+  // 结论倾向：与 genes.html 卡片底色同一份数据（面板 classification），
+  // 但这一页只作一条元信息，不做色块 —— 分组与色标在列表页看。
+  gene_detail_label_classification: { zh: '结论倾向', en: 'Outcome' },
+  gene_detail_class_risk: { zh: '风险', en: 'Risk' },
+  gene_detail_class_caution: { zh: '需留意', en: 'Caution' },
+  gene_detail_class_advantage: { zh: '有优势', en: 'Advantage' },
+  gene_detail_class_neutral: { zh: '中性', en: 'Neutral' },
+  gene_detail_class_not_tested: { zh: '未得出结果', en: 'No result' },
   gene_detail_not_called: { zh: '未检出', en: 'Not called' },
   gene_detail_inferred_note: {
     zh: '该位点未在文件中出现，按变异型 call set 的规则推定为纯合参考（非直接观测）。',

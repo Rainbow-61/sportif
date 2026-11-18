@@ -29,12 +29,11 @@ from models import (  # noqa: E402
 from training_plan_service import generate_plan  # noqa: E402
 from training_recommendation.config import Config  # noqa: E402
 
-#: 真实报告里的基因型子集（COL1A1 GT 触发膝关节规则；ACTN3/ACE 触发爆发力倾向）
+#: 真实报告里的基因型子集（COL1A1 GT 触发膝关节规则；ACTN3 CC 触发爆发力倾向）
 GENOTYPES = {
     'COL1A1': 'GT',
     'COL5A1': 'TT',
     'ACTN3': 'CC',
-    'ACE': 'DD',
     'IL6': 'GG',
     'SOD2': 'CC',
     'FTO': 'CC',

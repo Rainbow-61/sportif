@@ -89,6 +89,36 @@ def submit_feedback(
     return feedback
 
 
+#: 会话日期允许的解析格式（只给日期时沿用原来的时刻，保证同一天内的顺序稳定）
+def _parse_session_date(value, fallback: datetime) -> datetime:
+    """把前端传来的日期/时间串解析成 datetime。
+
+    支持 `YYYY-MM-DD`（最常见）与完整 ISO（含 T）。只给日期时保留原会话的**时刻**，
+    否则所有会话都会被挪到 00:00，同一天多练一次时顺序就乱了。
+    """
+    if isinstance(value, datetime):
+        return value
+    text = str(value or "").strip()
+    if not text:
+        raise ValueError("训练日期不能为空")
+
+    for parse in (lambda raw: datetime.fromisoformat(raw),
+                  lambda raw: datetime.strptime(raw, "%Y-%m-%d")):
+        try:
+            parsed = parse(text)
+            break
+        except ValueError:
+            parsed = None
+
+    if parsed is None:
+        raise ValueError("训练日期格式不对（应为 YYYY-MM-DD）")
+
+    if len(text) <= 10:  # 只有日期 → 沿用原时刻（含微秒，避免同一秒内的顺序抖动）
+        return parsed.replace(hour=fallback.hour, minute=fallback.minute,
+                              second=fallback.second, microsecond=fallback.microsecond)
+    return parsed
+
+
 def update_training_session(
     session: Session,
     session_id: str,
@@ -97,12 +127,12 @@ def update_training_session(
     duration_minutes: int = None,
     exercises: list = None,
     notes: str = None,
+    session_date=None,
 ) -> TrainingSession:
-    """更新一次训练会话（完成状态 / 时长 / 动作完成明细 / 备注）。
+    """更新一次训练会话（完成状态 / 时长 / 动作完成明细 / 备注 / **训练日期**）。
 
-    这是"练完写入结果"的唯一入口（`training-active.html` 结束时调用）。
-    在它存在之前，前端只有一个 `completeTrainingSession()` 的空调用：既没有对应
-    方法也没有对应路由，训练记录永远写不进库，于是计划页的完成数/时长/进度一直是 0。
+    这是"练完写入结果"的唯一入口（`training-active.html` 结束时调用），
+    也是"改期"的唯一入口（计划页把某一次训练拖到别的日子）。
 
     Args:
         session: 数据库会话
@@ -112,7 +142,8 @@ def update_training_session(
         duration_minutes: 训练时长（分钟），0-1440
         exercises: 动作明细（含每组完成次数），覆盖写入
         notes: 备注
-
+        session_date: 新的训练日期（`YYYY-MM-DD` 或完整 ISO）。**已完成的训练不许改期**
+            —— 那是历史记录，改了会与训练统计/反馈对不上。
     Raises:
         ValueError: 会话不存在/无权访问，或参数越界（消息面向用户）
     """
@@ -147,6 +178,21 @@ def update_training_session(
         training_session.exercises = exercises
     if notes is not None:
         training_session.notes = str(notes)[:2000]
+
+    if session_date is not None:
+        # 已完成的训练是历史记录：改期会与训练统计、反馈、周进度全部对不上
+        if training_session.completed:
+            raise ValueError("已完成的训练不能改期")
+        training_session.session_date = _parse_session_date(
+            session_date, training_session.session_date or datetime.utcnow()
+        )
+        # 改期可能跨周 → 计划页的「第 N 周」必须跟着变
+        plan = training_session.training_plan or session.query(TrainingPlan).filter_by(
+            id=training_session.training_plan_id
+        ).first()
+        if plan is not None:
+            from training_plan_service import recompute_plan_current_week
+            plan.current_week = recompute_plan_current_week(session, plan)
 
     training_session.updated_at = datetime.utcnow()
     session.commit()
@@ -207,6 +253,60 @@ def get_user_training_history(
         })
 
     return result
+
+
+def get_user_training_stats(session: Session, user_id: str) -> dict:
+    """Aggregate the four numbers shown on 「我的」 (training days / sessions / hours / streak).
+
+    全部来自 **已完成的** ``training_sessions``；一条 ``completed`` 都没有时全部为 0，
+    而不是任何"看起来不错"的默认值。
+
+    口径（与页面标签一一对应）：
+    * ``total_days``    —— 完成过训练的**不同日期**数（一天练两次算一天）；
+    * ``total_sessions``—— 已完成的会话条数；
+    * ``total_hours``   —— 已完成会话的 ``duration_minutes`` 之和（保留 1 位小数）；
+                           没记时长的会话按 0 计，不按计划时长猜；
+    * ``current_streak``—— 从今天（或昨天）往前、连续每天都训练的天数；
+                           最后一次训练早于昨天则计 0（今天还没练不算断）。
+
+    日期按 ``session_date`` 的**日历日**（UTC，与 ``datetime.utcnow()`` 一致）。
+    """
+    from uuid import UUID
+
+    user_uuid = UUID(user_id) if isinstance(user_id, str) else user_id
+
+    rows = session.query(
+        TrainingSession.session_date, TrainingSession.duration_minutes
+    ).filter(
+        TrainingSession.user_id == user_uuid,
+        TrainingSession.completed.is_(True),
+        TrainingSession.session_date.isnot(None),
+    ).all()
+
+    days = set()
+    total_minutes = 0
+    for session_date, duration in rows:
+        days.add(session_date.date())
+        if duration:
+            total_minutes += int(duration)
+
+    total_hours = round(total_minutes / 60.0, 1)
+
+    current_streak = 0
+    if days:
+        today = datetime.utcnow().date()
+        # 今天还没练不算断连：允许从昨天起算。
+        cursor = today if today in days else today - timedelta(days=1)
+        while cursor in days:
+            current_streak += 1
+            cursor -= timedelta(days=1)
+
+    return {
+        "total_days": len(days),
+        "total_sessions": len(rows),
+        "total_hours": total_hours,
+        "current_streak": current_streak,
+    }
 
 
 def get_training_session_by_id(

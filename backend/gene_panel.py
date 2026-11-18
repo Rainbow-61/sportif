@@ -42,6 +42,31 @@ _VALID_BASES = set("ACGTN")
 _GRCH38_ALIASES = {"GRCH38", "HG38", "GRCH38/HG38", "GRCH38.P14", "GRCH38.P13"}
 
 # ---------------------------------------------------------------------------
+# 结论倾向（`genotype_effects[X].classification`）
+#
+# `genes.html` 的位点卡片按**面板类别**分组，卡片底色再标出"这个结果对你意味着
+# 什么"。这一层不能由前端从文案里猜，也不能复用雷达图的 0-5 有利度：
+# `_score_result()` 只按关键词匹配 6 个类别，会把 `氧化应激敏感` / `炎症标志物
+# 水平可能升高` 判成中性（关键词表里没有这两个词），于是"卡片的颜色说没事、
+# 卡片上的字说有事"。所以倾向由**面板逐条标注**，与位点同源、可被版本化。
+#
+# 口径（产品 2026-10-17 确认）：
+#   ``risk``      有证据支持的健康/安全风险（损伤、心脏、骨骼、代谢疾病）
+#   ``caution``   不利但轻度/不确定，或非健康类的负面倾向（炎症较强、抗氧化敏感）
+#   ``advantage`` 文案明确表达正面
+#   ``neutral``   常规 / 中等 / 平衡 / 无明确优势 / 无额外风险 / 不适用
+#
+# ⚠️ **"某一方面不突出"不得进 risk**：ACTN3 TT（慢肌纤维优势）对爆发力维度不占优，
+# 但那是另一种天赋、不是健康风险。把它染红会让用户以为自己有毛病。
+# ---------------------------------------------------------------------------
+
+#: 允许的倾向取值（顺序即前端展示时的强度顺序）。
+CLASSIFICATIONS = ("risk", "caution", "neutral", "advantage")
+
+#: 未检出 / 无法解读的位点用这个值（不进面板，由引擎给出）。
+CLASSIFICATION_NOT_TESTED = "not_tested"
+
+# ---------------------------------------------------------------------------
 # 证据字段（references / evidence_note / source_label）
 #
 # 2026-10-11 事故：面板的 `references` 曾把三类内容混在一个字段里，而且类型不一致
@@ -188,6 +213,144 @@ def normalize_evidence_fields(snp: Dict) -> Tuple[Dict, List[str]]:
     return snp, changes
 
 
+# ---------------------------------------------------------------------------
+# 文案字段契约（ACTN3 模板）
+#
+# `genotype_effects[GT]` 的四行文案是**从分子到动作**的一条链，各自回答一个不同
+# 的问题，不得互相复述（契约全文见 GENETIC_ANALYSIS_LOGIC.md「文案字段契约」）：
+#
+#   interpretation   机制层：这个基因型让基因产物/通路发生了什么变化
+#   phenotype        表型层：由此形成的生理特征（详情页①的一句话结论、雷达图关键词）
+#   training_impact  训练含义：这对训练意味着什么
+#   recommendations  具体动作：2-3 条短项（genes.html 无计划时渲染成"建议：…"）
+#
+# 为什么要机器守门：面板曾经由 `convert_snps_to_gene_panel.py` 批量拼装，于是
+#   · 杂合条目一律是 `"A与B中间状态"` + `"混合特征：X...与Y..."`（带省略号）；
+#   · `interpretation` 被整列复制成 `phenotype`（详情页"解读"与"结论"一字不差）；
+#   · `recommendations` 被填成 `training_impact` 的整句拷贝；
+#   · "表现提升" 被追加到风险位点的 `interpretation` 尾部
+#     （SMOC1 GG 曾写成"骨密度降低倾向…，表现提升"）。
+# 这些症状都只靠人工看不出来，所以做成函数 + `tests/test_panel_text_contract.py`。
+# ---------------------------------------------------------------------------
+
+#: 机制层文案尚未补齐时的**唯一**占位符（人补；不得用 TODO/待定/TBD 等变体）。
+INTERPRETATION_PLACEHOLDER = "待补充"
+
+#: 机器拼装留下的痕迹，出现即视为文案未重写。
+_MACHINE_TEXT_MARKERS = ("中间状态", "混合特征", "表现提升", "...", "…", "TODO", "TBD")
+
+#: 单条建议的上限（ACTN3 模板是 2-4 字的名词短语："力量训练"、"短距离冲刺"）。
+MAX_RECOMMENDATION_LENGTH = 24
+
+
+def text_contract_problems(snp: Dict) -> List[str]:
+    """检查一个位点的文案是否符合 ACTN3 模板契约。
+
+    Args:
+        snp: 面板位点（原始 JSON 形状即可，不要求已归一化）。
+
+    Returns:
+        list[str]：人类可读的问题清单（空列表 = 通过）。
+    """
+    problems: List[str] = []
+    gene = snp.get("gene")
+    label = f"{gene} ({snp.get('rsid')})"
+    ref = str(snp.get("ref_allele", "")).strip()
+    alt = str(snp.get("alt_allele", "")).strip()
+    effects = snp.get("genotype_effects") or {}
+
+    for genotype, effect in effects.items():
+        spot = f"{label} {genotype}"
+        interpretation = effect.get("interpretation", "")
+        phenotype = effect.get("phenotype", "")
+        impact = effect.get("training_impact", "")
+        recommendations = effect.get("recommendations")
+
+        for field in ("interpretation", "phenotype", "training_impact"):
+            value = effect.get(field)
+            if not isinstance(value, str) or not value.strip():
+                problems.append(f"{spot}: {field} 为空")
+                continue
+            for marker in _MACHINE_TEXT_MARKERS:
+                if marker in value:
+                    problems.append(f"{spot}: {field} 残留机器拼装痕迹 {marker!r}")
+
+        if isinstance(interpretation, str) and isinstance(phenotype, str):
+            if (
+                interpretation == phenotype
+                and interpretation != INTERPRETATION_PLACEHOLDER
+            ):
+                problems.append(
+                    f"{spot}: interpretation 与 phenotype 逐字相同"
+                    "（机制层与表型层必须是两句话）"
+                )
+        if isinstance(interpretation, str) and interpretation != INTERPRETATION_PLACEHOLDER:
+            if interpretation.strip().startswith("待补"):
+                problems.append(
+                    f"{spot}: 占位符写法不统一，应为 {INTERPRETATION_PLACEHOLDER!r}"
+                )
+        if isinstance(phenotype, str) and gene and gene in phenotype:
+            problems.append(f"{spot}: phenotype 里出现了基因符号 {gene}（应放在 interpretation）")
+        if (
+            isinstance(phenotype, str)
+            and phenotype == impact
+            and phenotype != INTERPRETATION_PLACEHOLDER
+        ):
+            problems.append(f"{spot}: phenotype 与 training_impact 逐字相同")
+
+        if not isinstance(recommendations, list) or not recommendations:
+            problems.append(f"{spot}: recommendations 必须是 1-3 条短项")
+        else:
+            if len(recommendations) > 3:
+                problems.append(f"{spot}: recommendations 超过 3 条")
+            for item in recommendations:
+                if not isinstance(item, str) or not item.strip():
+                    problems.append(f"{spot}: recommendations 含空项")
+                    continue
+                if item == impact and item != INTERPRETATION_PLACEHOLDER:
+                    problems.append(f"{spot}: 建议项是 training_impact 的整句拷贝")
+                if len(item) > MAX_RECOMMENDATION_LENGTH:
+                    problems.append(
+                        f"{spot}: 建议项过长（{len(item)} 字），应拆成动作短语"
+                    )
+
+    note = snp.get("evidence_note", "")
+    if isinstance(note, str) and note:
+        if "\n" in note:
+            problems.append(f"{label}: evidence_note 必须是单行")
+        if note.endswith(("。", "，")):
+            problems.append(f"{label}: evidence_note 结尾标点不统一")
+    source_label = snp.get("source_label")
+    if source_label and isinstance(note, str) and f"来源标注：{source_label}" not in note:
+        problems.append(
+            f"{label}: 有 source_label={source_label}，evidence_note 里必须写明"
+            "「来源标注：…（所属体系，不是文献）」"
+        )
+
+    # `(Hom)` 位点的杂合条目：正文现在是**手写有效**的（`_normalize_genotype_effects()`
+    # 保留它，只强制两个安全标志），所以这里要守的不是"文本与生成结果一致"，而是：
+    #   · 归一化必须幂等（否则跑一次 normalize_gene_panel.py 就改写文件）；
+    #   · 携带者不能把 ALT 的表型抄过来（复制粘贴时最容易犯的错，语义上天差地别）。
+    if snp.get("alt_requires_homozygous") and ref and alt:
+        het = "".join(sorted([ref, alt]))
+        if het in effects:
+            normalized = normalize_snp(snp)["genotype_effects"].get(het)
+            if normalized != effects[het]:
+                problems.append(
+                    f"{label}: {het} 条目在 normalize_snp() 后发生了变化"
+                    "（跑一次 normalize_gene_panel.py 就会改写它）"
+                )
+            carrier_effect = effects[het]
+            alt_effect = effects.get(alt + alt) or {}
+            if carrier_effect.get("phenotype") == alt_effect.get("phenotype"):
+                problems.append(
+                    f"{label}: {het} 是杂合携带（effect_applies=false），"
+                    f"phenotype 却与 {alt}{alt} 纯合型完全相同"
+                    "（那是 ALT 的结论，不能写在携带者身上）"
+                )
+
+    return problems
+
 
 def parse_allele(raw_allele: Optional[str]) -> Tuple[str, bool]:
     """Split a panel allele into ``(allele, requires_homozygous)``.
@@ -216,8 +379,11 @@ def normalize_chromosome(chrom: Optional[str]) -> str:
 
 
 def _is_plain_allele(allele: str) -> bool:
-    if allele in ("I", "D"):
-        return True
+    """面板等位基因必须是单个碱基（``ACGTN``）。
+
+    面板不支持插入/缺失记法：``problems()`` 会把非碱基等位基因直接报出来，
+    而不是静默接受。
+    """
     return bool(allele) and allele.upper() in _VALID_BASES
 
 
@@ -227,6 +393,43 @@ def _first_present(effects: Dict, candidates: Sequence[str]) -> Dict:
         if key in effects:
             return effects[key]
     return {}
+
+
+def _raw_het_effect(raw_snp: Optional[Dict], snp: Dict) -> Optional[Dict]:
+    """The panel's **authored** heterozygous entry for a ``(Hom)`` locus.
+
+    ``_normalize_genotype_effects`` rebuilds carrier entries with
+    ``effect_applies=False`` and ``classification="neutral"`` forced in, so a
+    curator who labels a carrier as a risk would otherwise be silently corrected
+    and never told. Reading the raw panel data is the only way to notice it.
+    """
+    effects = (raw_snp or {}).get("genotype_effects") or {}
+    ref_raw, _ = parse_allele(snp.get("ref_allele_raw") or snp.get("ref_allele"))
+    alt_raw, _ = parse_allele(snp.get("alt_allele_raw") or snp.get("alt_allele"))
+    ref = snp.get("ref_allele", "")
+    alt = snp.get("alt_allele", "")
+    for candidate in (
+        "".join(sorted([ref_raw, alt_raw])),
+        "".join(sorted([ref_raw, alt_raw], reverse=True)),
+        "".join(sorted([ref, alt])),
+        "".join(sorted([ref, alt], reverse=True)),
+    ):
+        if candidate in effects:
+            return effects[candidate]
+    return None
+
+
+def _carrier_field(het_entry: Dict, ref_effect: Dict, field: str) -> str:
+    """Pick one text field for a ``(Hom)`` carrier entry (hand-written first).
+
+    面板里已经写好的携带者正文优先；为空或是 `待补充` 占位符时退回参考型文案
+    （转换脚本产出的面板就属于后者）。这样"手写的四行"既不会变成死文字，
+    也不会因为漏填而空着。
+    """
+    own = str(het_entry.get(field) or "").strip()
+    if own and own != INTERPRETATION_PLACEHOLDER:
+        return own
+    return str(ref_effect.get(field) or own)
 
 
 def _normalize_genotype_effects(
@@ -269,30 +472,78 @@ def _normalize_genotype_effects(
     if het_effect:
         het_entry = dict(het_effect)
         if requires_hom:
-            # (Hom): the ALT phenotype only appears in the homozygous state, so a
-            # heterozygous carrier must not be told they carry the ALT effect.
-            # Fall back to the REF phenotype and say so explicitly.
+            # (Hom)：ALT 影响只在纯合时出现，所以杂合携带者**不能**被告知自己带了
+            # ALT 的表型 —— 两个安全标志（`effect_applies=False` / `carrier=True`）
+            # 无论如何都强制。
+            #
+            # 2026-10-16：面板是人工维护的，所以**已有手写携带者正文时保留它**，
+            # 只用参考型文案补它缺的字段。旧实现在这里整段重写成"参考型文案 + 自动
+            # note"，于是手改的那四行是**死文字**：`note` 末尾少一个「（Hom）」就会被
+            # 静默覆盖（同一个坑一周内踩了两次），而且改的人看不到任何反馈。
             carrier = {
-                "phenotype": ref_effect.get("phenotype", het_entry.get("phenotype")),
-                "interpretation": ref_effect.get(
-                    "interpretation", het_entry.get("interpretation")
-                ),
-                "training_impact": ref_effect.get(
-                    "training_impact", het_entry.get("training_impact")
-                ),
-                "recommendations": list(ref_effect.get("recommendations") or []),
-                "effect_applies": False,
-                "carrier": True,
-                "note": (
-                    f"杂合携带，不表现 {alt} 等位基因影响："
-                    f"{snp.get('gene')} 的该影响仅在 {alt}{alt} 纯合时出现（Hom）"
-                ),
+                field: _carrier_field(het_entry, ref_effect, field)
+                for field in ("phenotype", "interpretation", "training_impact")
             }
+            carrier["recommendations"] = list(
+                het_entry.get("recommendations")
+                or ref_effect.get("recommendations")
+                or []
+            )
+            carrier["effect_applies"] = False
+            carrier["carrier"] = True
+            # 携带者永远不是 risk：该 ALT 的影响在杂合状态不表现（口径见模块顶部
+            # 的 CLASSIFICATIONS 说明）。这里**强制**而不是照抄面板值 —— 抄错一格就会让一个
+            # "不适用"的位点在页面上变成红色风险。`problems()` 会另外把面板里
+            # 写错的携带者条目标出来，所以不会静默吞掉策展错误。
+            carrier["classification"] = "neutral"
+            carrier["note"] = str(het_entry.get("note") or "").strip() or (
+                f"杂合携带，不表现 {alt} 等位基因影响："
+                f"{snp.get('gene')} 的该影响仅在 {alt}{alt} 纯合时出现（Hom）"
+            )
             normalized[sort_genotype(ref, alt)] = carrier
         else:
             normalized[sort_genotype(ref, alt)] = het_entry
 
     return normalized
+
+
+def _classification_problems(
+    snp: Dict, genotype: str, effect: Dict, ref_hom: str
+) -> List[str]:
+    """Validate one genotype effect's ``classification`` (结论倾向).
+
+    Three invariants, each of which has a visible failure mode on `genes.html`:
+
+    * 每个基因型都必须标注（缺失 = 卡片没有颜色，用户不知道该怎么读）；
+    * ``effect_applies=False``（`ALT(Hom)` 的杂合携带者）必须是 ``neutral``：
+      把"不适用"染成红色风险，等于告诉用户他有一个并不生效的风险；
+    * 纯合参考型不得是 ``risk``：面板里参考型一律是"无额外升高"的基线，
+      写反了就会出现"你没有变异，但你有风险"。
+    """
+    label = f"{snp.get('gene')} ({snp.get('rsid')})"
+    classification = effect.get("classification")
+    problems: List[str] = []
+
+    if classification not in CLASSIFICATIONS:
+        problems.append(
+            f"{label}: {genotype} 的 classification 必须是 "
+            f"{'/'.join(CLASSIFICATIONS)} 之一（当前 {classification!r}）"
+        )
+        return problems
+
+    if effect.get("effect_applies") is False and classification != "neutral":
+        problems.append(
+            f"{label}: {genotype} 标了 effect_applies=false（不适用），"
+            f"classification 却是 {classification!r}（必须是 neutral）"
+        )
+
+    if genotype == ref_hom and classification == "risk":
+        problems.append(
+            f"{label}: {genotype} 是纯合参考型，不能标 risk"
+            "（参考型 = 无额外风险，写反会出现「你没有变异但有风险」）"
+        )
+
+    return problems
 
 
 def normalize_snp(snp: Dict) -> Dict:
@@ -384,6 +635,12 @@ class GenePanel:
         problems: List[str] = []
         seen_positions: Dict[Tuple[str, int], str] = {}
 
+        # 归一化会重建 `(Hom)` 位点的杂合条目（强制"不适用 + 中性"），
+        # 所以策展错误要回到面板文件本身去找。
+        raw_by_position: Dict[int, Dict] = {}
+        for raw_snp in self.raw.get("snps") or []:
+            raw_by_position.setdefault(int(raw_snp.get("position_grch38") or 0), raw_snp)
+
         for snp in self.snps:
             label = f"{snp.get('gene')} ({snp.get('rsid')})"
             ref = snp["ref_allele"]
@@ -394,7 +651,7 @@ class GenePanel:
             if snp.get("category") not in self.categories:
                 problems.append(f"{label}: 未知类别 {snp.get('category')!r}")
             if not _is_plain_allele(ref) or not _is_plain_allele(alt):
-                problems.append(f"{label}: 等位基因不是碱基或 I/D: {ref!r}/{alt!r}")
+                problems.append(f"{label}: 等位基因不是碱基: {ref!r}/{alt!r}")
             if ref == alt:
                 problems.append(f"{label}: REF 与 ALT 相同 ({ref})")
 
@@ -425,6 +682,21 @@ class GenePanel:
             for genotype, effect in effects.items():
                 if not effect.get("phenotype") or not effect.get("training_impact"):
                     problems.append(f"{label}: {genotype} 缺少 phenotype/training_impact")
+                problems.extend(
+                    _classification_problems(snp, genotype, effect, ref_hom=ref + ref)
+                )
+
+            # `(Hom)` 的携带者条目在归一化时被强制成"不适用 + 中性"；面板文件里写错
+            # 的话用户不会看到错误结论，但策展的人也不会知道（改的人看不到反馈）。
+            if snp.get("alt_requires_homozygous"):
+                authored = _raw_het_effect(raw_by_position.get(position), snp) or {}
+                claimed = authored.get("classification")
+                if claimed is not None and claimed != "neutral":
+                    het = sort_genotype(ref, alt)
+                    problems.append(
+                        f"{label}: {het} 是杂合携带者，面板却写了 classification={claimed!r}"
+                        "（携带者不表现该影响，必须 neutral）"
+                    )
 
             # 证据字段必须各就各位：引用只放引用，说明只放说明，来源单独标注。
             # （2026-10-11：这三类混在一个字段且类型不一致，直接把前端渲染搞崩）

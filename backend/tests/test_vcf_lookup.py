@@ -4,7 +4,7 @@ Every test in this file targets a specific defect from the audit of the uploaded
 ``HG00759.hard-filtered.vcf.gz``:
 
 * the parser kept only the first 1000 records, so a panel site on ``chr11`` was
-  invisible and every upload reported 0/29 coverage;
+  invisible and every upload reported 0/28 coverage;
 * lookup by rsID found nothing because GATK/GIAB hard-filtered call sets write
   ``.`` in the ID column;
 * variant-only call sets omit homozygous-reference sites, which used to be
@@ -147,10 +147,11 @@ def test_variant_only_callset_reports_inferred_hom_ref(long_vcf, engine):
     col5a1 = by_rsid["rs12722"]
     assert col5a1["status"] == STATUS_INFERRED_HOM_REF
     assert col5a1["user_genotype"] == "CC"  # panel ref allele
-    assert analyze_status_counts(analysis)[STATUS_INFERRED_HOM_REF] == 28
+    # 夹具只写入 ACTN3 一条记录，其余面板位点按纯合参考推定：28 - 1 = 27
+    assert analyze_status_counts(analysis)[STATUS_INFERRED_HOM_REF] == 27
 
     coverage = analysis["overall_coverage"]
-    assert coverage["resolved_snps"] == 29
+    assert coverage["resolved_snps"] == 28
     assert coverage["coverage_rate"] == 1.0
 
 
@@ -329,10 +330,10 @@ def test_quality_checker_works_without_rsids(long_vcf, engine):
     checker = VCFQualityChecker(parser, engine.panel.snps, panel=engine.panel)
     report = checker.assess_quality()
 
-    assert report["total_targets"] == 29
+    assert report["total_targets"] == 28
     assert report["covered_targets"] == 1
-    assert report["inferred_hom_ref_targets"] == 28
-    assert report["resolved_targets"] == 29
+    assert report["inferred_hom_ref_targets"] == 27
+    assert report["resolved_targets"] == 28
     assert report["coverage_rate"] == 1.0
     assert report["missing_snps"] == []
     assert report["is_sufficient"] is True

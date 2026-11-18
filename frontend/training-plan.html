@@ -7,6 +7,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&family=Noto+Serif+SC:wght@400;600&display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400..900;1,400..900&display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="styles.css" />
     <style>
         /* 计划选择器下拉菜单 */
@@ -352,14 +353,6 @@
     <link rel="stylesheet" href="css/paper-collage.css" />
 </head>
 <body class="profile-page training-page">
-    <div class="splash-screen" id="splashScreen" aria-hidden="true">
-        <div class="splash-screen__inner">
-            <p class="splash-screen__eyebrow">gene-guided athletic insight</p>
-            <h1 class="splash-screen__wordmark" aria-label="sportif">
-                <span class="splash-screen__sport">sport</span><span class="splash-screen__if">if</span>
-            </h1>
-        </div>
-    </div>
     <div class="lando-grain" aria-hidden="true"></div>
     <div class="sketch-bg" aria-hidden="true"></div>
 
@@ -378,8 +371,8 @@
                     <button class="lang-btn" data-lang="zh" title="中文">中</button>
                 </div>
                 <a class="profile-pill" href="my.html">
-                    <span class="avatar">A</span>
-                    <span>Alex</span>
+                    <span class="avatar">—</span>
+                    <span class="profile-pill__name">—</span>
                 </a>
             </div>
         </header>
@@ -512,6 +505,36 @@
                 <button class="mode-btn" type="button" data-tab="details" data-i18n="tab_details">详细安排</button>
             </div>
 
+            <!-- 训练安排：改期（生成计划后日期就不再是死的） -->
+            <section class="schedule-panel panel reveal" id="schedulePanel">
+                <div class="schedule-panel__head">
+                    <h3 data-i18n="plan_schedule_title">训练安排</h3>
+                    <p class="schedule-panel__hint" data-i18n="plan_schedule_hint">只调整未完成、今天及以后的训练；已完成的记录不会动。</p>
+                </div>
+                <div class="schedule-panel__grid">
+                    <label class="schedule-field" for="planStartDate">
+                        <span data-i18n="plan_start_date">开始日期</span>
+                        <input type="date" id="planStartDate" class="schedule-date">
+                    </label>
+                    <div class="schedule-field">
+                        <span id="weekdayPickerLabel" data-i18n="plan_weekdays">每周训练日</span>
+                        <div class="weekday-picker" id="weekdayPicker" role="group" aria-labelledby="weekdayPickerLabel">
+                            <label class="weekday-chip"><input type="checkbox" value="1"><span data-i18n="weekday_mon">一</span></label>
+                            <label class="weekday-chip"><input type="checkbox" value="2"><span data-i18n="weekday_tue">二</span></label>
+                            <label class="weekday-chip"><input type="checkbox" value="3"><span data-i18n="weekday_wed">三</span></label>
+                            <label class="weekday-chip"><input type="checkbox" value="4"><span data-i18n="weekday_thu">四</span></label>
+                            <label class="weekday-chip"><input type="checkbox" value="5"><span data-i18n="weekday_fri">五</span></label>
+                            <label class="weekday-chip"><input type="checkbox" value="6"><span data-i18n="weekday_sat">六</span></label>
+                            <label class="weekday-chip"><input type="checkbox" value="7"><span data-i18n="weekday_sun">日</span></label>
+                        </div>
+                    </div>
+                </div>
+                <div class="schedule-panel__actions">
+                    <button type="button" class="sketch-btn sketch-btn--primary" id="saveScheduleBtn" data-i18n="plan_schedule_save">保存安排</button>
+                    <span class="schedule-panel__status" id="scheduleStatus" role="status"></span>
+                </div>
+            </section>
+
             <div class="training-content">
                 <div class="tab-panel active panel reveal" id="calendarView">
                     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem;">
@@ -553,6 +576,15 @@
                 <h2 data-i18n="plan_empty_title">还没有训练计划</h2>
                 <p style="color: var(--muted); margin: 1rem 0 2rem;" data-i18n="plan_empty_desc">创建您的第一个训练计划，开始智能训练之旅</p>
                 <button id="emptyStateCreateBtn" class="sketch-btn" style="padding: 1rem 2rem; font-size: 1.125rem;" data-i18n="plan_empty_cta">创建我的第一个计划</button>
+            </div>
+
+            <!-- 加载失败态：与"还没有计划"是两件事，不能共用一个面板
+                 （接口挂了却说"还没有计划"，用户会去创建一个重复的计划） -->
+            <div id="loadErrorState" class="panel" style="display: none; text-align: center; padding: 3rem 2rem;">
+                <h2 data-i18n="plan_load_error_title">训练计划加载失败</h2>
+                <p style="color: var(--muted); margin: 1rem 0 0.5rem;" data-i18n="plan_load_error_desc">我们没能取到你的计划数据，所以这里不显示任何内容。</p>
+                <p style="color: var(--muted); margin: 0 0 2rem; font-size: 0.875rem;" data-i18n="plan_load_error_hint">请检查网络后重试；如果一直失败，稍后再来。</p>
+                <button id="loadErrorRetryBtn" class="sketch-btn" style="padding: 1rem 2rem; font-size: 1.125rem;" data-i18n="plan_load_error_retry">重试</button>
             </div>
 
             <!-- 创建计划模态框 -->
@@ -613,6 +645,14 @@
     <script src="data/models.js"></script>
     <script src="data/api-client.js"></script>
     <script src="data/plan-repository.js"></script>
+    <!-- 动作名 → 肌群映射表：data/muscle-map-mapping.js 是 ESM（体质画像页共用），本页是
+         经典脚本，只能在这里把它挂到 window.SportifMuscleMap 上（training-plan-app.js 的
+         targetMuscleLabels() 用）。module 脚本是 defer 的，一定在 DOMContentLoaded 之前
+         执行完，所以页面渲染时已经拿得到；拿不到时「目标部位」显示"—"而不是动作名。 -->
+    <script type="module">
+        import * as muscleMapping from './data/muscle-map-mapping.js';
+        window.SportifMuscleMap = muscleMapping;
+    </script>
     <script src="training-plan-app.js"></script>
 </body>
 </html>

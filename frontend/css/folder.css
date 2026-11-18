@@ -184,7 +184,10 @@
 .folder--loci {
   --folder-tab-bg: var(--accent-2);
   --folder-tab-fg: var(--text-on-block);
-  --folder-body-bg: var(--accent-3);
+  /* 米黄台面（产品 2026-10-17 指定 #F1E4D1）：这一层的卡片是"压在米黄台面上的浅色纸"。
+     ⚠️ 必须是**实色**。第一版这里是 `--accent-3`（蓝 16% 的 alpha），它会和底下的
+     牛皮纸外皮叠色成灰橄榄，28 张卡片压上去整体发脏 —— 实色之后底色不再受下面影响。 */
+  --folder-body-bg: var(--stage-sand);
 }
 .folder--advice {
   --folder-tab-bg: var(--danger);

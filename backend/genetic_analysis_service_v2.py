@@ -45,6 +45,10 @@ logger = logging.getLogger(__name__)
 SUPPORTED_REFERENCE_GENOME = "GRCh38"
 READ_CHUNK_SIZE = 1024 * 1024
 
+#: ``AnalysisJob.analysis_type`` used by
+#: :meth:`GeneticAnalysisServiceV2.reinterpret_report`.
+REINTERPRET_ANALYSIS_TYPE = "reinterpretation"
+
 
 class GeneticAnalysisServiceV2:
     """Service for managing the genetic file analysis workflow."""
@@ -443,8 +447,16 @@ class GeneticAnalysisServiceV2:
         finally:
             self._threads.pop(str(job_id), None)
 
-    def _run_analysis_v2(self, job: AnalysisJob, genetic_file: GeneticFile) -> DerivedReport:
-        """Decrypt-and-scan the stored file, then build the report."""
+    def _scan_stored_file(self, job: AnalysisJob, genetic_file: GeneticFile) -> Dict:
+        """Decrypt-and-scan the stored file with the live panel (single pass).
+
+        首次分析与**重新解读**共用这一条路径：解密方式、解析器、面板、查找方式都只有一份。
+        分叉的代价本项目已经吃过一次（`_prescribe()` 之前被生成与重算各写一份，
+        结果是"新计划"与"调整后的老计划"算出不同组数）。
+
+        Returns:
+            :meth:`GeneticAnalysisEngine.analyze_vcf` 的返回值。
+        """
         self._update_job(job, 10, "正在验证文件...")
 
         # A factory, not a single stream: every pass gets a fresh decrypting
@@ -460,9 +472,13 @@ class GeneticAnalysisServiceV2:
         parser.parse_header()
 
         self._update_job(job, 40, "正在提取 SNP 位点...")
-        analysis_results = self.analysis_engine.analyze_vcf(
+        return self.analysis_engine.analyze_vcf(
             parser, genetic_file.genome_version or SUPPORTED_REFERENCE_GENOME
         )
+
+    def _run_analysis_v2(self, job: AnalysisJob, genetic_file: GeneticFile) -> DerivedReport:
+        """Decrypt-and-scan the stored file, then build the report."""
+        analysis_results = self._scan_stored_file(job, genetic_file)
 
         self._update_job(job, 60, "正在分析运动表型...")
         recommendations = self.analysis_engine.generate_training_recommendations(analysis_results)
@@ -493,6 +509,318 @@ class GeneticAnalysisServiceV2:
         self.db.commit()
         self.db.refresh(report)
         return report
+
+    # ------------------------------------------------------- re-interpretation
+
+    def reinterpret_report(
+        self,
+        user_id: UUID,
+        report_id: UUID,
+        background: bool = True,
+    ) -> AnalysisJob:
+        """Re-run the analysis for an existing report against the **live** panel.
+
+        为什么需要它：报告是**快照** —— ``findings`` / ``summary`` 在分析那一刻从面板
+        抄出来（见 :meth:`_detect_result` 上游的 ``_detected_result``），所以面板增删位点
+        或改写文案**不会**回头看已经生成的报告。真实的症状：面板从 29 位点收到 28 位点
+        （ACE 删除）之后，``genes.html`` 仍然显示 ACE rs1799752，因为页面渲染的是库里
+        那份 ``panel_version = 3.0.0`` 的旧报告。此前只有 ``reinterpret`` 这个**同意类型**
+        被定义，没有任何实现。
+
+        它是**就地更新**同一份报告（不是新建）：报告列表按 ``generated_at`` 取最新一份，
+        新建一份只会让旧报告继续留在列表里，"页面上还看得见 ACE"这件事并没有解决。
+        旧的 ``findings`` / ``summary`` 会**完整**存进 ``reinterpret_history``（审计不丢数据）。
+
+        **不做**什么：不改任何已生成计划的 ``plan.genetic_adjustment``（那是设计上不可变的
+        快照），也不动已完成的训练会话；新的报告只影响报告页展示，以及之后新生成的计划。
+
+        Args:
+            user_id: 发起人；会校验报告归属。
+            report_id: 要重新解读的报告（就地更新）。
+            background: 是否在后台线程跑（默认）。测试传 ``False`` 走同步路径。
+
+        Returns:
+            跟踪这次重新解读的 :class:`AnalysisJob`（用 ``GET /genetic/jobs/<id>`` 轮询）。
+
+        Raises:
+            ValueError: 报告/文件不存在或无权访问、授权被撤销、文件丢失或不是 GRCh38。
+                消息面向用户（中文）。
+        """
+        report = (
+            self.db.query(DerivedReport)
+            .filter(DerivedReport.id == report_id, DerivedReport.user_id == user_id)
+            .first()
+        )
+        if not report:
+            raise ValueError("报告不存在或无权访问")
+
+        genetic_file = (
+            self.db.query(GeneticFile)
+            .filter(
+                GeneticFile.id == report.genetic_file_id,
+                GeneticFile.user_id == user_id,
+            )
+            .first()
+        )
+        if not genetic_file:
+            raise ValueError("基因文件不存在或无权访问")
+
+        self._assert_reinterpretable(genetic_file)
+
+        job = AnalysisJob(
+            id=uuid4(),
+            user_id=user_id,
+            genetic_file_id=genetic_file.id,
+            analysis_type=REINTERPRET_ANALYSIS_TYPE,
+            panel_version=self.panel.version,
+            evidence_db_version="2024-Q4",
+            started_at=datetime.now(timezone.utc),
+            status="running",
+            progress=0,
+            current_step="排队中",
+        )
+        self.db.add(job)
+        self.db.commit()
+        self.db.refresh(job)
+
+        if background:
+            job_id = str(job.id)
+            report_key = str(report.id)
+            thread = threading.Thread(
+                target=self._run_reinterpret_job,
+                args=(job_id, report_key),
+                name=f"genetic-reinterpret-{job_id}",
+                daemon=True,
+            )
+            self._threads[job_id] = thread
+            thread.start()
+        else:
+            # Synchronous mode keeps using the caller's session (tests, CLI).
+            self._execute_reinterpretation(job.id, report.id)
+
+        return job
+
+    def _assert_reinterpretable(self, genetic_file: GeneticFile) -> None:
+        """Consent and source checks shared by the sync and background paths.
+
+        ``analyze`` 是"分析这份文件"的授权（上传流程里用户勾的就是它），必须仍然有效；
+        ``reinterpret`` 是**专门针对重新解读**的授权 —— 一旦存在这条记录（用户勾过或
+        明确拒绝过），就必须是"已授权、未撤销、未过期"，否则拒绝重新解读。
+        """
+        analyze_consent = (
+            self.db.query(GeneticConsent)
+            .filter(
+                GeneticConsent.genetic_file_id == genetic_file.id,
+                GeneticConsent.consent_type == "analyze",
+            )
+            .first()
+        )
+        if not analyze_consent or not analyze_consent.consent_given:
+            raise ValueError("需要用户授权才能重新解读")
+        if not self._consent_still_valid(analyze_consent):
+            raise ValueError("分析授权已被撤销或过期，请重新授权后再解读")
+
+        reinterpret_consent = (
+            self.db.query(GeneticConsent)
+            .filter(
+                GeneticConsent.genetic_file_id == genetic_file.id,
+                GeneticConsent.consent_type == "reinterpret",
+            )
+            .first()
+        )
+        if reinterpret_consent and not (
+            reinterpret_consent.consent_given
+            and self._consent_still_valid(reinterpret_consent)
+        ):
+            raise ValueError("「重新解读」授权已被拒绝或撤销")
+
+        if not genetic_file.storage_path or not os.path.exists(genetic_file.storage_path):
+            raise ValueError("基因文件已丢失，请重新上传")
+
+        if genetic_file.genome_version != SUPPORTED_REFERENCE_GENOME:
+            raise ValueError(
+                f"该文件参考基因组为 {genetic_file.genome_version}，"
+                f"本面板仅支持 {SUPPORTED_REFERENCE_GENOME}；请先 liftover 后重新上传"
+            )
+
+    @staticmethod
+    def _consent_still_valid(consent: GeneticConsent) -> bool:
+        """未撤销、未过期（与 ``ConsentService.has_consent`` 同一口径）。"""
+        if consent.revoked_at is not None:
+            return False
+        expiry = getattr(consent, "storage_expiry_date", None)
+        if expiry is not None and datetime.utcnow() > expiry:
+            return False
+        return True
+
+    def _run_reinterpret_job(self, job_id: str, report_id: str) -> None:
+        """Background entry point: own session, no request context."""
+        session = get_background_session()
+        try:
+            service = GeneticAnalysisServiceV2(
+                session, self.storage_base_path, self.gene_panel_path
+            )
+            service._execute_reinterpretation(UUID(job_id), UUID(report_id))
+        except Exception as exc:  # pragma: no cover - defensive
+            logger.exception("重新解读失败: %s", exc)
+        finally:
+            session.close()
+
+    def _execute_reinterpretation(
+        self, job_id: UUID, report_id: UUID
+    ) -> Optional[DerivedReport]:
+        """Re-analyse the stored file and update the report in place."""
+        job = self.db.query(AnalysisJob).filter(AnalysisJob.id == job_id).first()
+        report = self.db.query(DerivedReport).filter(DerivedReport.id == report_id).first()
+        if job is None or report is None:
+            return None
+
+        genetic_file = (
+            self.db.query(GeneticFile)
+            .filter(GeneticFile.id == report.genetic_file_id)
+            .first()
+        )
+        if genetic_file is None:
+            self._fail_job(job, "基因文件不存在，无法重新解读")
+            raise ValueError("基因文件不存在，无法重新解读")
+
+        try:
+            analysis_results = self._scan_stored_file(job, genetic_file)
+
+            self._update_job(job, 80, "正在重新计算类别分...")
+            findings = analysis_results["snp_results"]
+            category_scores = self._calculate_category_scores(analysis_results)
+
+            coverage = self.summarize_findings(findings)
+            if coverage["resolved_snps"] == 0:
+                # ⚠️ 真实存在的坑：`detect_format()` 对任何不以 `SPT1` 开头的文件都回
+                # "v0"，于是**损坏的密文**会走 legacy XOR 路径解出乱码、扫出 0 个可解析
+                # 位点，而分析链路（不像上传链路）不校验 VCF 头。那种"成功"会把一份好报告
+                # 换成一份空报告 —— 比不跑更糟。宁可直接失败（fail closed）。
+                raise ValueError(
+                    "重新解读没有解析出任何位点（文件可能已损坏或不是有效 VCF），"
+                    "已保留原报告"
+                )
+
+            previous_findings = self._report_findings(report)
+            entry = self._build_reinterpret_entry(
+                report, job, findings, previous_findings
+            )
+            entry["previous_target_snps_count"] = genetic_file.target_snps_count
+            entry["new_target_snps_count"] = len(self.panel.snps)
+
+            history = self._history_list(report)
+            history.append(entry)
+            report.reinterpret_history = history
+
+            report.findings = json.dumps(findings, ensure_ascii=False)
+            report.summary = json.dumps(category_scores, ensure_ascii=False)
+            report.panel_version = self.panel.version
+            report.evidence_db_version = "2024-Q4"
+            report.population_reference = (
+                "East Asian" if self._has_population_data() else "panel-default"
+            )
+            # 报告与"产生它的那次任务"必须对得上：轮询新 job 时
+            # `GET /genetic/jobs/<id>` 正是靠 `analysis_job_id` 找回报告。
+            report.analysis_job_id = job.id
+
+            # 上传时的"目标位点数"是相对当时的面板算的（ACE 还在时是 29）；
+            # 重新解读后按现役面板记，否则文件卡片会一直显示旧面板的位点数。
+            genetic_file.target_snps_count = len(self.panel.snps)
+
+            job.status = "completed"
+            job.progress = 100
+            job.current_step = "重新解读完成"
+            job.completed_at = datetime.now(timezone.utc)
+            self.db.commit()
+            self.db.refresh(report)
+            return report
+        except Exception as exc:
+            self._fail_job(job, str(exc))
+            raise
+        finally:
+            self._threads.pop(str(job_id), None)
+
+    def _fail_job(self, job: AnalysisJob, message: str) -> None:
+        """Mark a job failed and persist the reason (never swallow it)."""
+        job.status = "failed"
+        job.error_message = message
+        job.completed_at = datetime.now(timezone.utc)
+        self.db.commit()
+
+    @staticmethod
+    def _report_findings(report: DerivedReport) -> List[Dict]:
+        """Return the report's findings as a list.
+
+        ``findings`` 这一列历史上是**双重编码**的（代码把 ``json.dumps`` 的字符串塞进
+        JSON 列），所以读的时候要一直解到 list 为止，两种形态都要认。
+        """
+        raw = report.findings
+        while isinstance(raw, str):
+            try:
+                raw = json.loads(raw)
+            except (TypeError, ValueError):
+                return []
+        return raw if isinstance(raw, list) else []
+
+    @staticmethod
+    def _history_list(report: DerivedReport) -> List[Dict]:
+        """Return ``reinterpret_history`` as a list (tolerates legacy encodings)."""
+        raw = report.reinterpret_history
+        while isinstance(raw, str):
+            try:
+                raw = json.loads(raw)
+            except (TypeError, ValueError):
+                return []
+        return list(raw) if isinstance(raw, list) else []
+
+    def _build_reinterpret_entry(
+        self,
+        report: DerivedReport,
+        job: AnalysisJob,
+        new_findings: List[Dict],
+        previous_findings: List[Dict],
+    ) -> Dict:
+        """Describe one re-interpretation, keeping the previous snapshot.
+
+        完整保留旧 ``findings`` / ``summary`` 是有意的：这是重新解读前后唯一的一份对比
+        证据（"ACE 是哪次、因为哪个面板版本消失的"）。代价是 ``reinterpret_history``
+        会随解读次数增长；真要长期跑，应该挪到独立的审计表。
+        """
+
+        def loci(findings: List[Dict]) -> List[str]:
+            return sorted(
+                f"{finding.get('gene')} ({finding.get('rsid')})"
+                for finding in findings
+                if finding.get("gene")
+            )
+
+        before, after = loci(previous_findings), loci(new_findings)
+        previous_summary = report.summary
+        while isinstance(previous_summary, str):
+            try:
+                previous_summary = json.loads(previous_summary)
+            except (TypeError, ValueError):
+                previous_summary = None
+                break
+
+        return {
+            "reinterpreted_at": datetime.now(timezone.utc).isoformat(),
+            "analysis_job_id": str(job.id),
+            "previous_analysis_job_id": (
+                str(report.analysis_job_id) if report.analysis_job_id else None
+            ),
+            "from_panel_version": report.panel_version,
+            "to_panel_version": self.panel.version,
+            "previous_findings_count": len(previous_findings),
+            "new_findings_count": len(new_findings),
+            # 相对**上一次解读**的位点增删（不是相对面板的抽象比较）：
+            # 面板删掉 ACE 之后重跑，这里就会出现 "ACE (rs1799752)"。
+            "removed_loci": sorted(set(before) - set(after)),
+            "added_loci": sorted(set(after) - set(before)),
+            "previous_findings": previous_findings,
+            "previous_summary": previous_summary,
+        }
 
     @staticmethod
     def summarize_findings(findings: List[Dict]) -> Dict:

@@ -414,3 +414,49 @@ test('缺少 rsid 参数：给出错误态', async () => {
 
   assert.match(html, /缺少位点参数/);
 });
+
+/**
+ * 结论倾向（`classification`）：与 genes.html 卡片底色同源，但这一页只是一条元信息。
+ *
+ * 产品 2026-10-17：分组与色标在列表页负责"一眼扫出分类"，详情页负责解释这一个位点，
+ * 所以这里只出一行字（不铺色块），但它必须真的出现 —— 否则用户从一张红卡点进来，
+ * 会落到一个只字不提风险的页面。
+ */
+function withClassification(patch) {
+  const findings = [{ ...FINDING_WITH_FREQUENCY, ...patch }];
+  return (url, options, calls) => {
+    if (url.includes('/genetic/reports/')) {
+      return jsonResponse({ success: true, data: { report_id: 'r1', findings } });
+    }
+    return apiStub(url, options, calls);
+  };
+}
+
+test('① 结果区给出一条"结论倾向"，与列表页卡片同一份数据', async () => {
+  const { html } = await render('?rsid=rs1815739&report=r1', withClassification({ classification: 'risk' }));
+
+  assert.match(html, /结论倾向/, '应给出这一行');
+  assert.match(html, /valence-text--risk">风险</, '风险要带对应的语气色');
+});
+
+test('缺 classification 的老报告不显示"结论倾向"（不猜、也不冒充中性）', async () => {
+  const { html } = await render('?rsid=rs1815739&report=r1');
+
+  assert.ok(!html.includes('结论倾向'), '没有结论倾向时必须整行省掉');
+  assert.ok(!html.includes('valence-text--neutral'), '不得默认成中性');
+});
+
+test('未得出基因型的位点写成"未得出结果"，不是"中性"', async () => {
+  const stub = withClassification({
+    status: 'not_called',
+    user_genotype: null,
+    display_genotype: null,
+    effect_applies: false,
+    classification: 'not_tested',
+  });
+  const { html } = await render('?rsid=rs1815739&report=r1', stub);
+
+  assert.match(html, /valence-text--not_tested">未得出结果</);
+  assert.ok(!html.includes('valence-text--neutral'), '"没测到"不能显示成"中性"');
+});
+

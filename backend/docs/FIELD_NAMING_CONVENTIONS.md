@@ -44,7 +44,7 @@
         'metabolism': float,
         'injury_risk': float
     },
-    'snp_details': [          # 29 个 SNP 详情
+    'snp_details': [          # 面板全部位点的详情
         {
             'gene': str,
             'rsid': str,

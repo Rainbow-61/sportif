@@ -233,8 +233,8 @@
         </div>
         <div class="gene-card demo-card">
           <span class="slip-tag">DEMO</span>
-          <h3>ACE</h3>
-          <p>${t('genes_demo_ace_desc', '心血管适应 · 耐力')}</p>
+          <h3>VEGFA</h3>
+          <p>${t('genes_demo_vegfa_desc', '血管生成 · 耐力')}</p>
         </div>
         <div class="gene-card demo-card">
           <span class="slip-tag">DEMO</span>
@@ -496,18 +496,18 @@
       <div class="consent-form">
         <div class="consent-section">
           <h3>${t('genes_consent_data_title', '数据使用说明')}</h3>
-          <p>${t('genes_consent_data_desc', '我们将分析你的基因数据中的 <strong>29 个运动相关 SNP 位点</strong>，覆盖 7 大类别：')}</p>
+          <p>${t('genes_consent_data_desc', '我们将分析你的基因数据中的 <strong>28 个运动相关 SNP 位点</strong>，覆盖 7 大类别：')}</p>
           <ul>
-            <li>${t('genes_consent_cat_power', '<strong>爆发力</strong> (3 个位点) - ACTN3, AGT, BDKRB2')}</li>
-            <li>${t('genes_consent_cat_endurance', '<strong>耐力</strong> (7 个位点) - ACE, PPARA, PPARGC1A, VEGFA, HIF1A, NRF1, PPARG')}</li>
-            <li>${t('genes_consent_cat_recovery', '<strong>恢复能力</strong> (5 个位点) - SOD2, IL6, TNF, IL6R, IL10')}</li>
-            <li>${t('genes_consent_cat_metabolism', '<strong>代谢</strong> (4 个位点) - ADRB2, FTO, PPARG, FABP2')}</li>
-            <li>${t('genes_consent_cat_injury', '<strong>损伤风险</strong> (7 个位点) - COL1A1, COL5A1, GDF5, IGF2, MMP3, LMNA, AMPD1')}</li>
-            <li>${t('genes_consent_cat_cardiac', '<strong>心脏风险</strong> (2 个位点) - MYBPC3, TNNT2')}</li>
-            <li>${t('genes_consent_cat_motivation', '<strong>运动动机</strong> (1 个位点) - DRD2')}</li>
+            <li>${t('genes_consent_cat_power', '<strong>爆发力</strong> (3 个位点) - ACTN3, HIF1A, NAT2')}</li>
+            <li>${t('genes_consent_cat_endurance', '<strong>耐力</strong> (6 个位点) - AMPD1, MYBPC3, PPARA, PPARD, PPARGC1A, VEGFA')}</li>
+            <li>${t('genes_consent_cat_recovery', '<strong>恢复能力</strong> (5 个位点) - CRP, IGF1, IL6, SOD2, TNF')}</li>
+            <li>${t('genes_consent_cat_metabolism', '<strong>代谢</strong> (4 个位点) - ADRB2, ADRB3, FTO, PPARG')}</li>
+            <li>${t('genes_consent_cat_injury', '<strong>损伤风险</strong> (7 个位点) - CHST3, COL12A1, COL1A1, COL5A1, GDF5, MMP3, SMOC1')}</li>
+            <li>${t('genes_consent_cat_cardiac', '<strong>心脏风险</strong> (2 个位点) - KCNQ1, LMNA')}</li>
+            <li>${t('genes_consent_cat_motivation', '<strong>运动动机</strong> (1 个位点) - PAPSS2')}</li>
           </ul>
           <p style="margin-top: 0.75rem; color: var(--muted); font-size: 0.875rem;">
-            ${t('genes_consent_panel_version', '基因面板版本: v3.0 | 参考基因组: GRCh38')}
+            ${t('genes_consent_panel_version', '基因面板版本: v3.1.0 | 参考基因组: GRCh38')}
           </p>
         </div>
 
@@ -772,18 +772,7 @@
       : '—';
     const currentUser = typeof apiClient !== 'undefined' && apiClient ? apiClient.user : null;
     const owner = (currentUser && (currentUser.email || currentUser.user_id)) || '—';
-    const snpCardsHTML = findings.map(snp => `
-      <div class="gene-card snp-card" data-rsid="${snp.rsid}">
-        <div class="snp-header">
-          <h3>${snp.gene}</h3>
-          <span class="snp-rsid">${snp.rsid}</span>
-        </div>
-        <div class="snp-genotype">${snp.display_genotype || snp.user_genotype || 'N/A'}</div>
-        ${snp.status && snp.status !== 'detected' ? `<p class="snp-status">${statusHint(snp.status)}</p>` : ''}
-        <p class="snp-conclusion">${snp.phenotype_conclusion || ''}</p>
-        <button class="btn-link">${t('genes_report_view_detail', '查看详情 →')}</button>
-      </div>
-    `).join('');
+    const lociHTML = renderLocusGroups(findings, report.coverage);
 
     main.innerHTML = `
       <div class="report-header">
@@ -821,7 +810,7 @@
           layerClass: 'folder--loci',
           tabLabel: t('genes_report_loci_title', '基因位点详情 ({count} 个)', { count: findings.length }),
           bodyId: 'folder-body-loci',
-          body: `<div class="gene-index-grid">${snpCardsHTML}</div>`
+          body: lociHTML
         })}
         ${folderLayer({
           layer: 'advice',
@@ -851,16 +840,7 @@
     // 接上文件夹交互（一次只展开一层 / 深链 #training-advice / 键盘可达）
     if (window.SportifFolder) window.SportifFolder.enhance(main);
 
-    // 绑定 SNP 卡片点击
-    document.querySelectorAll('.snp-card').forEach(card => {
-      card.addEventListener('click', () => {
-        const rsid = card.dataset.rsid;
-        const snp = findings.find(s => s.rsid === rsid);
-        if (snp) {
-          showSNPDetail(snp);
-        }
-      });
-    });
+    // 位点卡片本身就是 `<a href="gene-detail.html?...">`，不需要再绑 click
 
     // 绑定按钮
     document.getElementById('upload-new-btn')?.addEventListener('click', () => {
@@ -1058,6 +1038,224 @@
     return `<div class="category-bars">${rows}</div>`;
   }
 
+  // ─── 位点分组与结论倾向 ───────────────────────────────────────────────────
+  //
+  // 产品要求（2026-10-17）：卡片按**面板类别**分组展示（安全类置顶），再用
+  // 底色/角标标出"这个结果对你意味着什么"。
+  //
+  // 为什么颜色不在这里计算：
+  //  · 效价是**面板逐条标注**的 `genotype_effects[X].classification`（后端随
+  //    findings 一起存），前端只做映射。若在这里按文案关键词猜，或者复用雷达图
+  //    的 0-5 有利度，就会出现"卡片写着'炎症标志物可能升高'、颜色却是中性"
+  //    —— 雷达那套关键词只覆盖 6 个类别，SOD2/CRP 的文案一个都命中不到。
+  //  · 老报告（面板 v3.1.0 之前）没有这个字段：按状态兜底，绝不猜。
+
+  /** 位点分组顺序：风险类置顶（与训练建议里 safety 置顶同一口径）。 */
+  const LOCUS_GROUP_ORDER = [
+    'cardiac_risk', 'injury_risk', 'power', 'endurance', 'recovery', 'metabolism', 'motivation',
+  ];
+
+  /**
+   * 效价：[i18n 键, 中文兜底, 排序权重]。权重小的排前面（组内也是安全优先）。
+   *
+   * `unknown` 只用于**老报告**：那时 findings 里没有 classification，显示成
+   * 中性但不加角标 —— 不让一个猜测冒充结论。
+   */
+  const LOCUS_CLASSIFICATIONS = {
+    risk: ['genes_locus_class_risk', '风险', 0],
+    caution: ['genes_locus_class_caution', '需留意', 1],
+    advantage: ['genes_locus_class_advantage', '有优势', 2],
+    neutral: ['genes_locus_class_neutral', '中性', 3],
+    not_tested: ['genes_locus_class_not_tested', '未检出', 4],
+    unknown: ['genes_locus_class_unknown', '未分类', 5],
+  };
+
+  /**
+   * 一条 finding 的效价。
+   *
+   * 后端已在分析时把面板的标签抄进 findings；这里只处理两种"没有标签"的情况：
+   *  ① 位点根本没得出基因型（not_called / panel_mismatch / error）→ 未检出。
+   *     不能算中性 —— "没测到"与"测了没事"是两件事（产品明确要求分开）。
+   *  ② `effect_applies === false`（ALT 只在纯合时表现，你是杂合携带者）→ 中性，
+   *     与后端的强制口径一致。
+   */
+  function classificationOf(finding) {
+    const status = (finding && finding.status) || 'detected';
+    if (status !== 'detected' && status !== 'inferred_hom_ref') return 'not_tested';
+    if (finding && finding.effect_applies === false) return 'neutral';
+    const value = finding && finding.classification;
+    return Object.prototype.hasOwnProperty.call(LOCUS_CLASSIFICATIONS, value) && value !== 'unknown'
+      ? value
+      : 'unknown';
+  }
+
+  /** 效价文案（没有标签时返回空串，卡片就不显示角标）。 */
+  function classificationLabel(classification) {
+    const entry = LOCUS_CLASSIFICATIONS[classification];
+    if (!entry || classification === 'unknown') return '';
+    return t(entry[0], entry[1]);
+  }
+
+  /** 分组 + 组内排序：先按效价强度，再保持面板里的原始顺序（稳定排序）。 */
+  function groupFindings(findings) {
+    const buckets = new Map();
+    findings.forEach((finding, index) => {
+      const category = finding.category || 'other';
+      if (!buckets.has(category)) buckets.set(category, []);
+      buckets.get(category).push({ finding, index, classification: classificationOf(finding) });
+    });
+
+    const rankOf = (category) => {
+      const position = LOCUS_GROUP_ORDER.indexOf(category);
+      return position === -1 ? LOCUS_GROUP_ORDER.length : position;
+    };
+
+    return [...buckets.entries()]
+      .map(([category, items]) => ({
+        category,
+        items: items
+          .sort((a, b) => {
+            const weight = LOCUS_CLASSIFICATIONS[a.classification][2] -
+              LOCUS_CLASSIFICATIONS[b.classification][2];
+            return weight !== 0 ? weight : a.index - b.index;
+          })
+          .map(item => item.finding),
+      }))
+      .sort((a, b) => rankOf(a.category) - rankOf(b.category));
+  }
+
+  /**
+   * 图例：色标 + 一句口径（"风险"不含"某方面不突出"这条边界必须写出来）。
+   *
+   * 五条都写成字面量 `t('键', '中文兜底')`：动态拼键（`t(\`genes_…_${x}\`)`）
+   * 会被 `page-integrity.test.mjs` 判成"死键"，也没法校验键是否真的存在。
+   */
+  function renderLocusLegend(coverage) {
+    const item = (classification, label, description) => `
+      <li class="loci-legend__item">
+        <span class="snp-badge snp-badge--${classification}">${label}</span>
+        <span class="loci-legend__desc">${description}</span>
+      </li>
+    `;
+
+    const items = [
+      item('risk', t('genes_locus_class_risk', '风险'), t('genes_loci_legend_risk', '有证据支持的健康/安全风险')),
+      item('caution', t('genes_locus_class_caution', '需留意'), t('genes_loci_legend_caution', '不利，但轻度或不属于安全问题')),
+      item('advantage', t('genes_locus_class_advantage', '有优势'), t('genes_loci_legend_advantage', '在这一维度上有优势')),
+      item('neutral', t('genes_locus_class_neutral', '中性'), t('genes_loci_legend_neutral', '常规、平衡，或不适用')),
+      item('not_tested', t('genes_locus_class_not_tested', '未检出'), t('genes_loci_legend_not_tested', '没有得出结果，不等于没事')),
+    ].join('');
+
+    const totals = coverage || {};
+    const missing = (Number(totals.not_called_snps) || 0)
+      + (Number(totals.panel_mismatch_snps) || 0)
+      + (Number(totals.error_snps) || 0);
+    const coverageLine = Number(totals.total_snps) > 0
+      ? `<p class="loci-legend__coverage">${t('genes_loci_coverage', '共 {total} 个位点：直接观测 {detected} · 推定参考 {inferred} · 未检出或无法解读 {missing}', {
+          total: totals.total_snps,
+          detected: totals.detected_snps || 0,
+          inferred: totals.inferred_hom_ref_snps || 0,
+          missing,
+        })}</p>`
+      : '';
+
+    return `
+      <div class="loci-legend">
+        <p class="loci-legend__lead">${t('genes_loci_legend_lead', '位点按类别分组，卡片标记是这个结果对你的结论：')}</p>
+        <ul class="loci-legend__items">${items}</ul>
+        ${coverageLine}
+        <p class="loci-legend__note">${t('genes_loci_legend_note', '风险只指有证据支持的健康与安全风险（损伤、心脏、骨与关节、代谢疾病）；某一方面不突出（例如不是爆发力型）算中性，不算风险。')}</p>
+      </div>
+    `;
+  }
+
+  /**
+   * 一张位点卡片的 href（详情页自己按 rsid 从报告 API 取数）。
+   *
+   * 整张卡就是一个真链接（`<a>`），不是"卡片里放一个按钮"：
+   * 这样键盘可聚焦、可回车、可中键新开标签页，也不需要在渲染后再绑一次 click。
+   */
+  function locusDetailHref(rsid) {
+    const reportId = appState.currentReport && appState.currentReport.report_id;
+    const params = new URLSearchParams({ rsid: rsid || '' });
+    if (reportId) params.set('report', reportId);
+    return `gene-detail.html?${params.toString()}`;
+  }
+
+  /**
+   * 一张位点卡片：类别不变，效价由底色 + 左侧色条 + 角标表达。
+   *
+   * 排布对 28 张卡片**完全一致**（产品 2026-10-17）：
+   *   第一行  基因名（左）  基因型（右）
+   *   第二行  rsid
+   *   之后    效价/类别角标 → 状态（推定/不一致等） → 结论
+   * 不再有"查看详情 →"按钮：整张卡可点。
+   */
+  function renderLocusCard(finding) {
+    const classification = classificationOf(finding);
+    const label = classificationLabel(classification);
+    const status = finding.status || 'detected';
+    // `not_called` 的提示就是角标上的"未检出"，不再写第二遍；
+    // `panel_mismatch` / `error` 的说明更具体（"面板等位基因不一致，未解读"），保留。
+    const statusHintText = status !== 'detected' && status !== 'not_called' ? statusHint(status) : '';
+    return `
+      <a class="gene-card snp-card snp-card--${classification}" data-rsid="${escapeHtmlText(finding.rsid)}" data-classification="${classification}" href="${escapeHtmlText(locusDetailHref(finding.rsid))}">
+        <div class="snp-header">
+          <h3>${escapeHtmlText(finding.gene)}</h3>
+          <span class="snp-genotype">${escapeHtmlText(finding.display_genotype || finding.user_genotype || '—')}</span>
+        </div>
+        <span class="snp-rsid">${escapeHtmlText(finding.rsid)}</span>
+        <div class="snp-badges">
+          ${label ? `<span class="snp-badge snp-badge--${classification}">${label}</span>` : ''}
+          <span class="snp-badge snp-badge--category">${getCategoryLabel(finding.category)}</span>
+        </div>
+        ${statusHintText ? `<p class="snp-status">${statusHintText}</p>` : ''}
+        <p class="snp-conclusion">${escapeHtmlText(finding.phenotype_conclusion || '')}</p>
+      </a>
+    `;
+  }
+
+  /**
+   * "基因位点详情"这一层的正文：图例 + 按类别分组的卡片。
+   *
+   * 分组标题里的计数用 `genes_radar_locus_count`（"{count} 个位点"），组内
+   * 的非中性项再做一个小结（"风险 2 · 有优势 1"），这样不展开也知道这组有事。
+   */
+  function renderLocusGroups(findings, coverage) {
+    const list = Array.isArray(findings) ? findings : [];
+    if (!list.length) {
+      return `<p>${t('genes_loci_empty', '这份报告还没有位点结果。')}</p>`;
+    }
+
+    const groups = groupFindings(list);
+    const groupsHTML = groups.map(group => {
+      const tally = ['risk', 'caution', 'advantage']
+        .map(classification => ({
+          classification,
+          count: group.items.filter(item => classificationOf(item) === classification).length,
+        }))
+        .filter(row => row.count > 0)
+        .map(row => t('genes_locus_group_tally', '{label} {count}', {
+          label: t(LOCUS_CLASSIFICATIONS[row.classification][0], LOCUS_CLASSIFICATIONS[row.classification][1]),
+          count: row.count,
+        }))
+        .join(t('genes_locus_group_tally_sep', ' · '));
+
+      return `
+        <section class="loci-group" data-category="${escapeHtmlText(group.category)}">
+          <h3 class="loci-group__title">
+            <span class="loci-group__name">${getCategoryLabel(group.category)}</span>
+            <span class="loci-group__count">${t('genes_radar_locus_count', '{count} 个位点', { count: group.items.length })}</span>
+            ${tally ? `<span class="loci-group__tally">${escapeHtmlText(tally)}</span>` : ''}
+          </h3>
+          <div class="gene-index-grid">${group.items.map(renderLocusCard).join('')}</div>
+        </section>
+      `;
+    }).join('');
+
+    return `${renderLocusLegend(coverage)}${groupsHTML}`;
+  }
+
   /** 类别标签 / 短名：[i18n 键, 中文原文兜底]（渲染时取词，切语言后重渲染即生效）。 */
   const CATEGORY_LABELS = {
     power: ['genes_category_power', '爆发力'],
@@ -1067,6 +1265,7 @@
     injury_risk: ['genes_category_injury_risk', '损伤风险'],
     cardiac_risk: ['genes_category_cardiac_risk', '心脏风险'],
     motivation: ['genes_category_motivation', '运动动机'],
+    other: ['genes_category_other', '其他'],
   };
 
   const CATEGORY_SHORT_LABELS = {
@@ -1077,6 +1276,7 @@
     injury_risk: ['genes_category_injury_risk_short', '损伤风险'],
     cardiac_risk: ['genes_category_cardiac_risk_short', '心脏风险'],
     motivation: ['genes_category_motivation_short', '运动动机'],
+    other: ['genes_category_other', '其他'],
   };
 
   /**
@@ -1314,21 +1514,6 @@
   }
 
   /**
-   * 显示 SNP 详情（跳转到详情页）
-   *
-   * 详情页自己按 rsid 从报告 API 取数，这里只把报告 ID 带过去：
-   * 之前把整条 SNP 写进 localStorage 再由详情页读取，刷新或直接打开链接都会失败。
-   */
-  function showSNPDetail(snp) {
-    const reportId = appState.currentReport && appState.currentReport.report_id;
-    const params = new URLSearchParams({ rsid: snp.rsid });
-    if (reportId) {
-      params.set('report', reportId);
-    }
-    window.location.href = `gene-detail.html?${params.toString()}`;
-  }
-
-  /**
    * 语言切换后重渲染"当前已渲染的视图"
    *
    * 复用各自的渲染函数（最小改动）：分析中/上传中有实时进度节点与轮询引用，
@@ -1347,10 +1532,36 @@
     if (rerender) rerender();
   });
 
+  /**
+   * 骨架屏的 `aria-busy` 随骨架一起收起。
+   *
+   * `#genes-main` 初始是"加载中… + 骨架"，任何一次渲染（报告 / 无权限 / 空 / 上传 /
+   * 分析中）都会用 `innerHTML` 换掉它。与其在 5 个渲染函数里各写一遍收尾，不如观察一次：
+   * 内容一变就摘掉 `aria-busy` —— 漏写一处的代价是"读屏一直以为页面在加载"。
+   */
+  function watchLoadingState() {
+    const main = document.getElementById('genes-main');
+    if (!main) return;
+    if (typeof MutationObserver !== 'function') {
+      main.removeAttribute('aria-busy');
+      return;
+    }
+    const observer = new MutationObserver(() => {
+      if (main.querySelector('.loading-state')) return;   // 还在骨架状态
+      main.removeAttribute('aria-busy');
+      observer.disconnect();
+    });
+    observer.observe(main, { childList: true, subtree: true });
+  }
+
   // 页面加载时初始化
   if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', init);
+    document.addEventListener('DOMContentLoaded', () => {
+      watchLoadingState();
+      init();
+    });
   } else {
+    watchLoadingState();
     init();
   }
 

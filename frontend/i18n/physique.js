@@ -18,6 +18,11 @@ window.SPORTIF_I18N_PAGE = Object.assign(window.SPORTIF_I18N_PAGE || {}, {
     en: 'A composite read on physical qualities, built from your training data',
   },
   physique_map_title: { zh: '肌肉地形图', en: 'Muscle terrain map' },
+  physique_map_meta: {
+    zh: '28 天窗口 · 主力动作 ×1 · 辅助 ×0.5 · 半衰期 14 天',
+    en: '28-day window · primary lifts ×1 · accessory ×0.5 · 14-day half-life',
+  },
+  physique_legend_title: { zh: '近期负荷', en: 'Recent load' },
   physique_view_front: { zh: '正面', en: 'Front' },
   physique_view_back: { zh: '背面', en: 'Back' },
   physique_hatch_note: {
@@ -106,8 +111,11 @@ window.SPORTIF_I18N_PAGE = Object.assign(window.SPORTIF_I18N_PAGE || {}, {
   physique_muscle_side_label: { zh: '{label}（{side}）', en: '{label} ({side})' },
   physique_side_left: { zh: '左', en: 'left' },
   physique_side_right: { zh: '右', en: 'right' },
-  physique_legend_low_load: { zh: '近期负荷低', en: 'Low recent load' },
-  physique_legend_high_load: { zh: '近期负荷高', en: 'High recent load' },
+  // ⚠️ 图例是 5 个色块 + 数字分档（0–20 … 80–100），数字与语言无关，
+  // 所以这里**没有** physique_legend_low_load / _high_load 两个键了（旧的渐变条已删除）。
+  // 加载骨架的文案：身体地图要等训练历史 / 身体地图 / 基因报告三个接口回来才渲染，
+  // 以前这段时间整块是空的，看着像坏了。
+  physique_loading: { zh: '正在绘制肌肉地形图...', en: 'Drawing your muscle map...' },
   physique_assets_missing: {
     zh: '身体地图资源未安装：请在 frontend/ 目录执行 npm install（需要 @musclemap/assets）。',
     en: 'Body map assets are missing: run npm install in frontend/ (requires @musclemap/assets).',

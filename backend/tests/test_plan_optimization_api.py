@@ -211,6 +211,121 @@ def test_genetic_adjustment_stays_genetic_only(client, flask_app, plan_with_repo
                    for rule in genetic_optimization.get('triggered_rules', []))
 
 
+def _strip_baseline_snapshot(db, plan):
+    """模拟"改造前生成的老计划"：把 ``baseline_parameters`` 从快照里抹掉。
+
+    必须是"取出 dict → 改 → 整体赋回"：JSON 列不会追踪原地修改。
+    """
+    metadata = dict(plan.genetic_adjustment or {})
+    metadata.pop('baseline_parameters', None)
+    plan.genetic_adjustment = metadata
+    db.commit()
+
+
+def test_genetic_baseline_snapshot_is_recorded_at_generation(client, plan_with_report, auth_headers):
+    """生成时必须把基因基线数值钉进 `genetic_adjustment`。
+
+    否则反馈调整按设计覆盖 `plan.*` 之后，"基因当初把强度设成多少"就永久查不到了。
+    """
+    plan = plan_with_report['plan']
+    baseline = (plan.genetic_adjustment or {}).get('baseline_parameters')
+
+    assert baseline, '生成时应写入 baseline_parameters 数值快照'
+    assert set(baseline) == {
+        'aerobic_ratio', 'strength_ratio', 'rest_days_per_week',
+        'intensity_modifier', 'volume_modifier',
+    }
+    assert all(value is not None for value in baseline.values())
+
+    data = client.get(f"/api/v1/training/plans/{plan.id}/optimization",
+                      headers=auth_headers(plan_with_report['user_id'])).get_json()['data']
+
+    # 刚生成、还没反馈 → 基线与当前值必然相等
+    assert data['genetic_baseline_parameters'] == baseline
+    assert data['genetic_baseline_parameters'] == data['current_parameters']
+    assert data['genetic_baseline_parameters_display']['aerobic_ratio'].endswith('%')
+
+
+def test_baseline_is_frozen_while_current_values_move(client, flask_app, plan_with_report,
+                                                      auth_headers):
+    """★ 核心契约：反馈调整可以改当前值，但**不得**改基因基线。
+
+    这条同时证明"分离"是真的：两个数值确实被拉开了，而以前只有当前值可查。
+    """
+    plan = plan_with_report['plan']
+    user_id = plan_with_report['user_id']
+    baseline_before = dict((plan.genetic_adjustment or {})['baseline_parameters'])
+
+    from training_session_service import submit_feedback
+    for session in plan_with_report['sessions'][:2]:
+        submit_feedback(flask_app.db, str(session.id), fatigue_level=8, soreness_level=5,
+                        pain_presence=True, pain_level=6, completion_rate=60,
+                        subjective_feedback='很累，睡不好')
+    apply_feedback_adjustment(flask_app.db, str(plan.id), use_llm_explanation=False)
+
+    flask_app.db.expire_all()
+    data = client.get(f"/api/v1/training/plans/{plan.id}/optimization",
+                      headers=auth_headers(user_id)).get_json()['data']
+
+    assert data['genetic_baseline_parameters'] == baseline_before, '基因基线被反馈改写了'
+    assert data['current_parameters']['volume_modifier'] <= baseline_before['volume_modifier'], \
+        '反馈应当真的下调当前训练量（否则这条测试证明不了"分离"）'
+    assert data['current_parameters'] != data['genetic_baseline_parameters'], \
+        '反馈调整后当前值必须已经和基因基线不同'
+
+
+def test_plans_endpoint_separates_current_from_baseline(client, flask_app, plan_with_report,
+                                                       auth_headers):
+    """`GET /plans/<id>` 的扁平数值是**当前生效值**，基线在 baseline_parameters 里。"""
+    plan = plan_with_report['plan']
+    user_id = plan_with_report['user_id']
+
+    from training_session_service import submit_feedback
+    for session in plan_with_report['sessions'][:2]:
+        submit_feedback(flask_app.db, str(session.id), fatigue_level=8, soreness_level=5,
+                        pain_presence=True, pain_level=6, completion_rate=60,
+                        subjective_feedback='很累，睡不好')
+    apply_feedback_adjustment(flask_app.db, str(plan.id), use_llm_explanation=False)
+
+    flask_app.db.expire_all()
+    payload = client.get(f"/api/v1/training/plans/{plan.id}",
+                         headers=auth_headers(user_id)).get_json()['data']
+    genetic = payload['plan']['genetic_optimization']
+    baseline = genetic['baseline_parameters']
+    assert baseline, '基线必须随计划详情一起返回'
+
+    # 扁平字段跟的是当前生效值（反馈之后的），不是基线
+    assert genetic['volume_modifier'] == plan.volume_modifier
+    assert genetic['volume_modifier'] != baseline['volume_modifier']
+
+
+def test_legacy_plan_without_snapshot_falls_back_only_when_nothing_changed(
+        client, flask_app, plan_with_report, auth_headers):
+    """老计划没有快照时的两条路径：没调整过 → 当前值即基线；调整过 → None（不伪造）。"""
+    plan = plan_with_report['plan']
+    user_id = plan_with_report['user_id']
+    _strip_baseline_snapshot(flask_app.db, plan)
+
+    data = client.get(f"/api/v1/training/plans/{plan.id}/optimization",
+                      headers=auth_headers(user_id)).get_json()['data']
+    assert data['genetic_baseline_parameters'] == data['current_parameters'], \
+        '没有任何调整日志 ⇒ plan.* 自生成后未被改过 ⇒ 当前值就是基线'
+
+    # 一旦发生过调整，快照缺失时不能猜，必须返回 None
+    from training_session_service import submit_feedback
+    for session in plan_with_report['sessions'][:2]:
+        submit_feedback(flask_app.db, str(session.id), fatigue_level=8, soreness_level=5,
+                        pain_presence=True, pain_level=6, completion_rate=60,
+                        subjective_feedback='很累，睡不好')
+    apply_feedback_adjustment(flask_app.db, str(plan.id), use_llm_explanation=False)
+
+    flask_app.db.expire_all()
+    data = client.get(f"/api/v1/training/plans/{plan.id}/optimization",
+                      headers=auth_headers(user_id)).get_json()['data']
+    assert data['genetic_baseline_parameters'] is None
+    assert data['genetic_baseline_parameters_display'] is None
+
+
 def test_feedback_conditions_are_human_readable(client, flask_app, plan_with_report, auth_headers):
     """反馈类规则要能说明"为什么命中"（如 周均疲劳 ≥ 5）。"""
     user_id = plan_with_report['user_id']
@@ -289,3 +404,49 @@ def test_multi_gene_rule_reports_the_gene_that_actually_matched(
     assert matches['FTO']['matched'] is False
     assert matches['FTO']['your_genotype'] == 'TT'
     assert matches['PPARG']['matched'] is True
+
+
+def test_feedback_adjustment_rewrites_unfinished_sessions(flask_app, plan_with_report):
+    """★ 第三层缺口：反馈调整必须把新参数**物化到未完成的会话**上。
+
+    只改 `plan.*` 是不够的 —— 用户在计划页与训练页看到的组数/次数读的是
+    `training_sessions.exercises`，不重算就会出现"卡片说训练量 0.70、
+    动作列表还是按旧值算的"，那条反馈等于没发生。
+    已完成的会话是历史记录，一个字都不许改。
+    """
+    plan = plan_with_report['plan']
+    sessions = plan_with_report['sessions']
+
+    # 先快照（必须在调整之前：之后 ORM 对象会被刷新，比对就变成自己跟自己比）
+    before = {str(row.id): [dict(item) for item in row.exercises] for row in sessions}
+
+    done = sessions[0]
+    done.completed = True
+    flask_app.db.commit()
+
+    # 只对这条已完成会话提交反馈：submit_feedback 会把对应会话标记为完成，
+    # 对别的会话提交会顺带改变"谁还没完成"，让断言变得不必要地绕。
+    from training_session_service import submit_feedback
+    submit_feedback(flask_app.db, str(done.id), fatigue_level=8, soreness_level=5,
+                    pain_presence=True, pain_level=6, completion_rate=60,
+                    subjective_feedback='很累，睡不好')
+
+    result = apply_feedback_adjustment(flask_app.db, str(plan.id), use_llm_explanation=False)
+    flask_app.db.expire_all()
+
+    assert result['rewrite_skipped_reason'] is None, \
+        '带 generation_inputs 的计划不该走"跳过重算"分支'
+    assert result['sessions_rewritten'] == len(sessions) - 1, \
+        '只有未完成的会话该被重算'
+    assert result['sessions_rewritten'] > 0
+
+    refreshed = {str(row.id): [dict(item) for item in row.exercises]
+                 for row in (flask_app.db.query(TrainingSession)
+                             .filter_by(training_plan_id=plan.id).all())}
+
+    assert refreshed[str(done.id)] == before[str(done.id)], '已完成的会话被改写了'
+    changed = [
+        sid for sid in before
+        if sid != str(done.id) and refreshed[sid] != before[sid]
+    ]
+    assert changed, '未完成会话的内容没有随参数变化（要修的正是这个）'

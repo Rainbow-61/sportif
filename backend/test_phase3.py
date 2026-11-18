@@ -32,7 +32,6 @@ SAMPLE_VCF_CONTENT = """##fileformat=VCFv4.2
 11	66560624	rs1815739	C	T	100	PASS	DP=50	GT:GQ	0/1:30
 6	159692840	rs4880	T	C	100	PASS	DP=45	GT:GQ	1/1:35
 7	22726627	rs1800795	G	C	100	PASS	DP=40	GT:GQ	0/0:28
-17	63488529	rs1799752	I	D	100	PASS	DP=55	GT:GQ	0/1:32
 5	148826877	rs1042713	A	G	100	PASS	DP=48	GT:GQ	1/1:25
 17	50198002	rs1800012	G	T	100	PASS	DP=42	GT:GQ	0/0:38
 """
@@ -71,7 +70,7 @@ class TestVCFParser:
         result = parser.parse()
 
         assert result['sample_count'] == 1
-        assert result['variant_count'] == 6
+        assert result['variant_count'] == 5
         assert result['reference_genome'] == 'GRCh38'
         assert len(result['samples']) == 1
         assert result['samples'][0] == 'SAMPLE1'
@@ -84,7 +83,7 @@ class TestVCFParser:
         result = parser.parse()
 
         assert result['sample_count'] == 1
-        assert result['variant_count'] == 6
+        assert result['variant_count'] == 5
         assert result['reference_genome'] == 'GRCh38'
 
     def test_get_genotype_by_rsid(self, sample_vcf_file):
@@ -130,7 +129,7 @@ class TestVCFQualityChecker:
         quality_report = checker.assess_quality()
 
         assert quality_report['total_targets'] == len(target_snps)
-        assert quality_report['covered_targets'] == 6  # All 6 SNPs in sample
+        assert quality_report['covered_targets'] == 5  # All 5 SNPs in sample
         assert quality_report['coverage_rate'] == 1.0
         assert quality_report['is_sufficient'] is True
         assert quality_report['confidence_level'] in ['高', '中等', '较低', '不足']
@@ -155,7 +154,7 @@ class TestGeneticAnalysisEngine:
         """Test engine initializes with gene panel."""
         engine = GeneticAnalysisEngine('gene_panel.json')
 
-        assert len(engine.snps) == 6
+        assert len(engine.snps) == 5
         assert 'power' in engine.categories
         assert 'endurance' in engine.categories
 
@@ -172,7 +171,7 @@ class TestGeneticAnalysisEngine:
         assert 'overall_coverage' in results
 
         snp_results = results['snp_results']
-        assert len(snp_results) == 6
+        assert len(snp_results) == 5
 
         actn3_result = next((r for r in snp_results if r['rsid'] == 'rs1815739'), None)
         assert actn3_result is not None
@@ -294,8 +293,8 @@ class TestReportGeneration:
 
         # Check summary
         summary = report['summary']
-        assert summary['total_snps_analyzed'] == 6
-        assert summary['snps_detected'] == 6
+        assert summary['total_snps_analyzed'] == 5
+        assert summary['snps_detected'] == 5
         assert summary['coverage_rate'] == 1.0
 
 
@@ -330,12 +329,13 @@ class TestEdgeCases:
             results = engine.analyze_vcf(parser, 'GRCh38')
 
             # Should have results for all SNPs, with the absent ones resolved.
-            assert len(results['snp_results']) == 6
+            assert len(results['snp_results']) == 5
             assert results['callset_kind'] == 'variant_only'
 
+            # 5 个面板位点里只写入了 1 个，其余 4 个按纯合参考推定。
             statuses = [r['status'] for r in results['snp_results']]
             assert statuses.count('detected') == 1
-            assert statuses.count('inferred_hom_ref') == 5
+            assert statuses.count('inferred_hom_ref') == 4
             assert results['overall_coverage']['coverage_rate'] == 1.0
 
             actn3 = next(r for r in results['snp_results'] if r['rsid'] == 'rs1815739')

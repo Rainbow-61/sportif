@@ -4,12 +4,12 @@
  * 这一层解决三件在库里不存在的事：
  *   1. 命名翻译：Sportif 后端肌群（中文名/英文名/旧 slug）→ MuscleMap 的 21 个 MuscleGroup 枚举。
  *   2. 数值来源：把训练历史 / 身体地图 API 转成 MuscleMap 需要的 `values = { GROUP: { score } }`。
- *   3. 基因关联：把基因报告 findings 关联到肌肉群（面板 29 位点里的相关基因）。
+ *   3. 基因关联：把基因报告 findings 关联到肌肉群（面板 28 位点里的相关基因）。
  *
  * 只依赖 `@musclemap/core` 的类型约定，不 import 任何运行时，方便 `node --test` 直接跑。
  *
  * ⚠️ MUSCLE_GENES 是"解剖学相关性"的人工映射（沿用首页 homepage-map.js 的既有基因标签，
- *    并收窄到 gene_panel_v3.json 里的 29 个位点），只用于展示"这个部位和哪些基因有关"，
+ *    并收窄到 gene_panel_v3.json 里的 28 个位点），只用于展示"这个部位和哪些基因有关"，
  *    不是临床结论。真正决定训练参数的永远是后端规则引擎。
  */
 
@@ -203,6 +203,15 @@ export const EXERCISE_MUSCLE_MAP = {
   跑步: { primary: ['QUADS', 'CALVES'], secondary: ['HAMSTRINGS', 'GLUTES', 'CORE'] },
   骑行: { primary: ['QUADS'], secondary: ['CALVES', 'GLUTES'] },
   跳绳: { primary: ['CALVES'], secondary: ['QUADS'] },
+
+  // 规则引擎的「支持肌群训练」（safety_rules.py 的 add_support_exercises，会被追加进
+  // 会话动作列表）。不写进来会出两个问题：
+  //   ① 训练计划页的「目标部位」少一块（这些名字认不出 → 被跳过）；
+  //   ② 「股二头肌弯举」会被**子串匹配**到「弯举」而算成肱二头肌（股二头肌 = 腘绳肌）。
+  // 精确键优先于子串匹配，所以这里写全名就能纠正它。
+  臀中肌激活: { primary: ['GLUTES', 'ABDUCTORS'], secondary: [] },
+  股二头肌弯举: { primary: ['HAMSTRINGS'], secondary: [] },
+  肩袖肌群训练: { primary: ['SHOULDERS_REAR'], secondary: ['RHOMBOIDS'] },
 };
 
 /**
@@ -610,12 +619,13 @@ export function buildMuscleMapModel({
 
 /**
  * 地图配色：
- *   - 未训练肌肉用**比身体轮廓更亮**的冷白（#eef2f7），和身体中间调灰蓝形成"内凹"感；
- *   - 有数据时用 core 的 LOAD 热力色阶。
+ *   - 未训练肌肉用**比身体轮廓更亮**的暖白（#f4f0e4），和身体的暖砂中间调形成"内凹"感；
+ *   - 有数据时用 core 的 LOAD 热力色阶（产品 2026-10-17 决定保留 turbo，不换暖色阶）。
  *
- * ⚠️ 这两个值必须和 `body-map-musclemap.js` 的 NEUTRAL_TOP/NEUTRAL_BOTTOM 成对调整：
+ * ⚠️ 这两个值必须和 `body-map-musclemap.js` 的 BODY_PALETTE 成对调整：
  * 曾经 #dde3ec 与轮廓下沿 #dce3ee 对比度是 1.000（完全相同），
  * 结果"没练到"和"身体"糊在一起，这一层信息直接丢失。
+ * 现在实测：未训练对轮廓上/下沿 1.52 / 2.00:1（`body-map-render.test.mjs` 会重算）。
  */
-export const EMPTY_MUSCLE_COLOR = '#eef2f7';
-export const EMPTY_MUSCLE_COLOR_DIM = '#e4eaf3';
+export const EMPTY_MUSCLE_COLOR = '#f4f0e4';
+export const EMPTY_MUSCLE_COLOR_DIM = '#eae3d2';

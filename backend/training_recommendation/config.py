@@ -20,7 +20,7 @@ class Config:
     #: 并且与面板版本分开记录：报告用哪个面板、计划用哪版规则都要可追溯。
     #: 1.0.1：FTO 位点由 rs9939609 换成 rs1421085（GRCh38 chr16:53,767,042 T>C），
     #:        bias_006 的触发基因型随之从 AA 改为 CC。
-    RULES_VERSION = "1.0.1"
+    RULES_VERSION = "1.0.2"
 
     # LLM 配置
     LLM_PROVIDER = get_env('LLM_PROVIDER', 'deepseek')

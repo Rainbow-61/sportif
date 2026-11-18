@@ -1,13 +1,83 @@
 """
 将 snps-2.xlsx 转换为 gene_panel_v2.json
 运行方法：python convert_snps_to_gene_panel.py
+
+⚠️ 两个硬约束（2026-10-16 加守门，见 `build_genotype_effects`）：
+
+1. **不得拼装杂合文案**。旧实现把杂合写成
+   `"{REF表型}与{ALT表型}中间状态"` + `"混合特征：{训练建议_REF[:30]}...与..."`
+   —— 于是面板里 22 个位点的杂合条目都是带省略号的残句，`interpretation`
+   还被整列复制成 `phenotype`（详情页"解读"与"结论"一字不差）。现在只能输出
+   `待补充` 占位符，由人按 ACTN3 模板补写（契约见 `GENETIC_ANALYSIS_LOGIC.md`）。
+2. **不得覆盖现役面板**。`gene_panel_v3.json` 才是现役面板（28 位点），
+   本脚本只产出 `gene_panel_v2.json` 这份历史来源表；重跑会丢掉人工文案。
 """
-import pandas as pd
 import json
 from datetime import datetime
 
+#: 机制层文案未补齐时的唯一占位符（与 `gene_panel.INTERPRETATION_PLACEHOLDER` 同值）。
+PLACEHOLDER = "待补充"
+
+#: 四层文案里允许由本脚本自动生成的字段（其余必须人工填写）。
+AUTO_TEXT_FIELDS = ("phenotype", "training_impact")
+
+
+def build_genotype_effects(
+    ref_allele: str,
+    alt_allele: str,
+    ref_phenotype: str,
+    alt_phenotype: str,
+    training_ref: str,
+    training_alt: str,
+) -> dict:
+    """按 ACTN3 模板构造三个基因型的文案（杂合一律留占位符）。
+
+    总表只给了 REF/ALT 两个纯合基因型的表型与训练建议，**没有**杂合基因型的文案，
+    也没有"2-3 条动作短语"形态的建议；旧实现因此就地拼接与整句拷贝，产出的残句
+    直接进了用户可见的详情页与基因档案。这里改成 "拒绝生成"：
+    杂合条目的 `interpretation` / `phenotype` / `training_impact` 一律写 `待补充`，
+    三个基因型的 `recommendations` 一律留空，由人按四层模板补写
+    （调用方会把待补清单打印出来）。
+
+    Args:
+        ref_allele / alt_allele: 面板等位基因（单碱基）。
+        ref_phenotype / alt_phenotype: 总表「REF表型」/「ALT表型」。
+        training_ref / training_alt: 总表「训练建议_REF」/「训练建议_ALT」。
+
+    Returns:
+        dict: 以三个双等位基因型为键的 `genotype_effects`。
+    """
+    ref_ref = f"{ref_allele}{ref_allele}"
+    alt_alt = f"{alt_allele}{alt_allele}"
+    het = "".join(sorted([ref_allele, alt_allele]))
+
+    return {
+        ref_ref: {
+            "interpretation": PLACEHOLDER,
+            "phenotype": ref_phenotype,
+            "training_impact": training_ref,
+            "recommendations": [],
+        },
+        het: {
+            "interpretation": PLACEHOLDER,
+            "phenotype": PLACEHOLDER,
+            "training_impact": PLACEHOLDER,
+            "recommendations": [],
+        },
+        alt_alt: {
+            "interpretation": PLACEHOLDER,
+            "phenotype": alt_phenotype,
+            "training_impact": training_alt,
+            "recommendations": [],
+        },
+    }
+
+
 def convert_xlsx_to_gene_panel():
     """转换 Excel 到 gene_panel_v2.json"""
+
+    # pandas 只在真正跑转换时才需要：放在函数里，模块可以无依赖地被测试 import。
+    import pandas as pd
 
     # 读取 Excel
     df = pd.read_excel('../snps-2.xlsx')
@@ -74,6 +144,7 @@ def convert_xlsx_to_gene_panel():
             return "中等"
 
     # 转换每一行
+    needs_manual: list = []
     for idx, row in df.iterrows():
         rsid = str(row['rsID']).strip()
         gene = str(row['基因名']).strip()
@@ -101,32 +172,11 @@ def convert_xlsx_to_gene_panel():
             "猝死" in phenotype_type
         )
 
-        # 构建基因型效应
-        genotype_effects = {}
-
-        # REF/REF (纯合参考)
-        ref_ref = f"{ref_allele}{ref_allele}"
-        genotype_effects[ref_ref] = {
-            "phenotype": ref_phenotype,
-            "training_impact": training_ref,
-            "recommendations": [training_ref] if training_ref else []
-        }
-
-        # REF/ALT (杂合)
-        ref_alt = "".join(sorted([ref_allele, alt_allele]))
-        genotype_effects[ref_alt] = {
-            "phenotype": f"{ref_phenotype}与{alt_phenotype}中间状态",
-            "training_impact": f"混合特征：{training_ref[:30]}...与{training_alt[:30]}...",
-            "recommendations": [f"{training_ref[:50]}...", f"{training_alt[:50]}..."]
-        }
-
-        # ALT/ALT (纯合变异)
-        alt_alt = f"{alt_allele}{alt_allele}"
-        genotype_effects[alt_alt] = {
-            "phenotype": alt_phenotype,
-            "training_impact": training_alt,
-            "recommendations": [training_alt] if training_alt else []
-        }
+        # 构建基因型效应（杂合条目只留占位符，见 build_genotype_effects 的说明）
+        genotype_effects = build_genotype_effects(
+            ref_allele, alt_allele, ref_phenotype, alt_phenotype, training_ref, training_alt
+        )
+        needs_manual.append(f"{gene} ({rsid}) {''.join(sorted([ref_allele, alt_allele]))}")
 
         snp = {
             "rsid": rsid,
@@ -153,7 +203,13 @@ def convert_xlsx_to_gene_panel():
         print(f"✅ {idx+1:2d}. {rsid:15s} {gene:10s} → {category:15s} (证据: {evidence_strength})")
 
     print()
+    print(f"⚠️  以下 {len(needs_manual)} 个位点的文案需要在面板里人工补写：")
+    print("     · 三个基因型的 interpretation（机制层）与 recommendations（2-3 条动作短语）")
+    print("     · 杂合基因型的 phenotype / training_impact（总表没有这两行）")
+    for item in needs_manual:
+        print(f"   · {item}")
 
+    print()
     # 保存为 JSON
     output_path = 'gene_panel_v2.json'
     with open(output_path, 'w', encoding='utf-8') as f:

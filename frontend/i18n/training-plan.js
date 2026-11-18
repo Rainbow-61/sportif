@@ -177,6 +177,37 @@ window.SPORTIF_I18N_PAGE = Object.assign(window.SPORTIF_I18N_PAGE || {}, {
   'plan_sets_reps': { zh: '{sets} 组 × {reps} 次', en: '{sets} sets × {reps} reps' },
   'plan_start_session': { zh: '开始训练', en: 'Start session' },
 
+  // ─── 训练安排（改期）─────────────────────────────────────────────────
+  'plan_schedule_title': { zh: '训练安排', en: 'Schedule' },
+  'plan_schedule_hint': {
+    zh: '只调整未完成、今天及以后的训练；已完成的记录不会动。',
+    en: 'Only unfinished sessions from today onward are adjusted; completed records stay put.',
+  },
+  'plan_start_date': { zh: '开始日期', en: 'Start date' },
+  'plan_weekdays': { zh: '每周训练日', en: 'Training days' },
+  'plan_schedule_save': { zh: '保存安排', en: 'Save schedule' },
+  'plan_schedule_saving': { zh: '保存中…', en: 'Saving…' },
+  'plan_schedule_saved': {
+    zh: '已改好 {count} 次训练',
+    en: 'Rescheduled {count} sessions',
+  },
+  'plan_schedule_none': {
+    zh: '没有可调整的训练（都已完成或已过期）',
+    en: 'Nothing to adjust — every session is finished or already past',
+  },
+  'plan_schedule_nothing': { zh: '没有需要改的地方', en: 'Nothing changed' },
+  'plan_schedule_failed': { zh: '改期失败，请稍后重试', en: 'Could not reschedule, please retry' },
+  'plan_reschedule_btn': { zh: '改期', en: 'Reschedule' },
+  'plan_reschedule_done': { zh: '已改期', en: 'Rescheduled' },
+  'plan_reschedule_failed': { zh: '改期失败，请稍后重试', en: 'Could not reschedule, please retry' },
+  'weekday_mon': { zh: '一', en: 'Mo' },
+  'weekday_tue': { zh: '二', en: 'Tu' },
+  'weekday_wed': { zh: '三', en: 'We' },
+  'weekday_thu': { zh: '四', en: 'Th' },
+  'weekday_fri': { zh: '五', en: 'Fr' },
+  'weekday_sat': { zh: '六', en: 'Sa' },
+  'weekday_sun': { zh: '日', en: 'Su' },
+
   // ─── 空态 ───
   'plan_empty_title': { zh: '还没有训练计划', en: 'No training plan yet' },
   'plan_empty_desc': {
@@ -211,11 +242,11 @@ window.SPORTIF_I18N_PAGE = Object.assign(window.SPORTIF_I18N_PAGE || {}, {
   'plan_created': { zh: '训练计划创建成功！', en: 'Training plan created!' },
   'plan_create_failed': { zh: '创建计划失败：{reason}', en: 'Failed to create the plan: {reason}' },
 
-  // ─── Mock 会话类型（后端不可用时的降级数据）───
-  'plan_mock_type_chest': { zh: '胸部训练', en: 'Chest day' },
-  'plan_mock_type_back': { zh: '背部训练', en: 'Back day' },
-  'plan_mock_type_legs': { zh: '腿部训练', en: 'Leg day' },
-  'plan_mock_type_shoulders': { zh: '肩部训练', en: 'Shoulder day' },
-  'plan_mock_type_arms': { zh: '手臂训练', en: 'Arm day' },
-  'plan_mock_type_core': { zh: '核心训练', en: 'Core day' },
+  // ─── 加载失败态 ───
+  // 接口失败时**显式报错**，绝不回退到示例计划（用户会以为那是自己的计划，
+  // 甚至照着训练、把反馈写回真实计划）。
+  'plan_load_error_title': { zh: '训练计划加载失败', en: 'Could not load your plan' },
+  'plan_load_error_desc': { zh: '我们没能取到你的计划数据，所以这里不显示任何内容。', en: 'We could not fetch your plan data, so nothing is shown here.' },
+  'plan_load_error_hint': { zh: '请检查网络后重试；如果一直失败，稍后再来。', en: 'Check your connection and try again; if it keeps failing, come back later.' },
+  'plan_load_error_retry': { zh: '重试', en: 'Retry' },
 });

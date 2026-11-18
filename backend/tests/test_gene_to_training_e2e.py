@@ -47,8 +47,8 @@ from training_recommendation.config import Config  # noqa: E402
 from training_recommendation.engine import TrainingRecommendationEngine  # noqa: E402
 from training_recommendation.explainer import GeneticExplainer  # noqa: E402
 
-#: 仓库自带的 29 位点测试 VCF（`python generate_test_panel_vcf.py` 生成）。
-TEST_VCF = PROJECT_DIR / "test_panel_29_hg38.vcf"
+#: 仓库自带的测试 VCF（`python generate_test_panel_vcf.py` 生成，位点数随面板变化）。
+TEST_VCF = PROJECT_DIR / "test_panel_hg38.vcf"
 
 FIXED_EXPLANATION = {
     "summary": "测试用固定解释",
@@ -74,11 +74,17 @@ def context(tmp_path):
     """临时库 + 隔离的加密存储目录 + 一个 premium 用户。"""
     import genetic_file_service  # noqa: F401  仅确保依赖已导入
 
+    # 测试 VCF 是**可再生成的派生产物**（不是仓库里手写的 fixture）：缺了就现场生成，
+    # 别让整个端到端用例因为"忘了先跑那一步"而失败 —— 它此前正是这样挂在新克隆上。
     if not TEST_VCF.exists():
-        pytest.fail(
-            f"缺少测试 VCF: {TEST_VCF}\n"
-            "请先运行: cd backend && python generate_test_panel_vcf.py"
-        )
+        import generate_test_panel_vcf as generator
+
+        panel = generator.load_panel(DEFAULT_GENE_PANEL_PATH)
+        # 与 CLI 默认一致（1000 条诱饵）：面板位点必须落在第 1000 行之后，
+        # 才能覆盖"旧实现从头读、命中 0 个位点"的那条历史 bug。
+        content, _entries = generator.generate(panel, decoys=generator.DEFAULT_DECOYS)
+        TEST_VCF.write_text(content, encoding="utf-8")
+        generator.self_check(TEST_VCF, len(panel.snps))
 
     app.config["TESTING"] = True
     with app.app_context():
@@ -156,7 +162,7 @@ def test_upload_analysis_and_plan_are_genetically_adjusted(context, monkeypatch)
     assert job.status == "completed"
     assert job.progress == 100
     panel = load_gene_panel(DEFAULT_GENE_PANEL_PATH)
-    assert len(findings) == len(panel.snps) == 29
+    assert len(findings) == len(panel.snps)
     assert all(item["status"] == "detected" for item in findings), (
         "该测试文件应当每个面板位点都能直接检出"
     )
@@ -170,7 +176,7 @@ def test_upload_analysis_and_plan_are_genetically_adjusted(context, monkeypatch)
     )
     assert {rule["id"] for rule in direct["triggered_rules"]} == {
         "safety_001", "safety_002", "safety_003", "safety_008",
-        "bias_002", "bias_004", "bias_005", "bias_006", "recovery_002",
+        "bias_004", "bias_005", "bias_006", "recovery_002",
     }
 
     # --- 4. 计划：参数来自基因，解释已落库
@@ -204,6 +210,18 @@ def test_upload_analysis_and_plan_are_genetically_adjusted(context, monkeypatch)
     # 会话确实生成了（动作名解析是另一个已知缺口，见 CLAUDE.md 待办，这里不做断言）
     sessions = db.session.query(TrainingSession).filter_by(training_plan_id=plan.id).all()
     assert sessions
+
+    # --- 4b. 训练量系数必须真的落到动作内容上（守 wiring：generate_plan 要把它传下去）
+    # 中级基线 0.7 × 基因强度系数 0.70 = 0.49 → 不看训练量系数时是 3 组 × 12 次（总量 36）；
+    # 乘上 plan.volume_modifier = 0.85 后必须是 3 组 × 10 次（总量 30）。
+    # 若这里退回 3 组 × 12 次，说明 volume_modifier 又变回了"只写库、不影响生成"。
+    first_week = min(sessions, key=lambda item: item.session_date)
+    assert first_week.exercises, "第一周的会话必须有动作"
+    for item in first_week.exercises:
+        assert (item["sets"], item["reps"]) == (3, 10), (
+            f"训练量系数 {plan.volume_modifier} 未生效："
+            f"{item['name']} {item['sets']} 组 × {item['reps']} 次"
+        )
 
     # --- 5. 前端看到的东西：字段必须齐全且类型正确
     client = app.test_client()

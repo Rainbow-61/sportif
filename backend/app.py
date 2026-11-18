@@ -102,8 +102,50 @@ jwt = JWTManager(app)
 
 @jwt.token_in_blocklist_loader
 def check_if_token_revoked(jwt_header, jwt_data):
-    """Check if token is in blocklist (placeholder for production)."""
-    return False
+    """Revoke tokens issued before the user's last password change.
+
+    There is no token store (that would need Redis), so instead of a real
+    blocklist this compares the token's issue time against
+    ``users.password_changed_at``. Changing or resetting a password therefore
+    invalidates every session signed in before it, on every device - which is
+    the whole point of forcing a reset after a compromise.
+
+    Two cases fail closed:
+    * **Deleted user** - the row is gone, so the token is dead immediately
+      rather than staying valid until it expires.
+    * **No ``iat``** - nothing to compare against, so treat it as revoked.
+    """
+    from datetime import datetime, timezone
+    from uuid import UUID
+
+    from models import User
+
+    issued_at = jwt_data.get("iat")
+    if issued_at is None:
+        return True
+
+    try:
+        user_id = UUID(jwt_data.get("sub"))
+    except (ValueError, TypeError):
+        return True
+
+    with app.app_context():
+        user = db.session.query(User).filter(User.id == user_id).first()
+        if user is None:
+            return True
+
+        changed_at = user.password_changed_at
+        if changed_at is None:
+            return False
+
+        # ``iat`` is a POSIX timestamp with **second** precision while the column
+        # is naive UTC with microseconds, so compare like for like (an aware
+        # datetime raises TypeError here) and drop the fraction. Without the
+        # truncation a token minted in the same second as the change - exactly
+        # what happens when a user resets and logs straight back in - would be
+        # treated as older and the user would be logged out immediately.
+        issued_naive_utc = datetime.fromtimestamp(issued_at, tz=timezone.utc).replace(tzinfo=None)
+        return issued_naive_utc < changed_at.replace(microsecond=0)
 
 
 # Database session management

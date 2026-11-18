@@ -5,7 +5,7 @@
 
     # also cover the genetic path (needs a Premium/Professional account):
     python3 deploy/smoke_test.py --base https://your-domain \
-        --email you@example.com --password '...' --vcf ../test_panel_29_hg38.vcf
+        --email you@example.com --password '...' --vcf ../test_panel_hg38.vcf
 
 Exercises the critical path (health -> auth -> profile -> plan -> rules) and,
 when --vcf is given, upload -> quality check. Exits non-zero if any check fails,
@@ -18,6 +18,7 @@ actually cover the genetic path.
 
 import argparse
 import os
+import re
 import sys
 import time
 import uuid
@@ -123,6 +124,37 @@ def main():
                   f"{label} HTTP {response.status_code}")
         except requests.RequestException as exc:
             check(f"GET {path}", False, str(exc))
+
+    # ── 2b. Exercise media (the part git does NOT carry) ────────────────────
+    # data/exercises.json is tracked, but .gitignore excludes frontend/assets/
+    # (1324 GIFs, ~123 MB), so a deploy that only ships the repo yields a library
+    # whose data loads and whose images all 404 - the page looks half-broken and
+    # nothing logs an error. This resolves a real filename from the dataset and
+    # fetches it. Fix a failure with deploy/sync_assets.sh.
+    try:
+        status = None
+        prefix = b""
+        # Stream only the first few chunks: the file is ~16.7 MB and the first
+        # entry is all we need.
+        with requests.get(f"{base}/data/exercises.json", timeout=TIMEOUT,
+                          stream=True) as response:
+            status = response.status_code
+            for chunk in response.iter_content(65536):
+                prefix += chunk
+                if b'"gif_url"' in prefix:
+                    break
+        check("GET /data/exercises.json", status == 200, f"HTTP {status}")
+
+        match = re.search(rb'"gif_url"\s*:\s*"([^"]*)"', prefix)
+        if match:
+            gif = match.group(1).decode("utf-8", "replace").rsplit("/", 1)[-1]
+            response = requests.get(f"{base}/assets/exercises/{gif}", timeout=TIMEOUT)
+            check(f"GET /assets/exercises/{gif}", response.status_code == 200,
+                  f"HTTP {response.status_code} - 动作 GIF 未同步？跑 deploy/sync_assets.sh")
+        else:
+            check("exercises.json is parseable", False, "no gif_url in the first chunks")
+    except requests.RequestException as exc:
+        check("GET /data/exercises.json", False, str(exc))
 
     # ── 3. Auth ─────────────────────────────────────────────────────────────
     if args.email:

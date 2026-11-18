@@ -22,10 +22,78 @@
 | 缺失位点 | 先判断 call set 类型：**全文件**扫描是否存在 `0/0`（`0\|0` 也算，约 0.4s/508万行的廉价字节检测，命中即短路）。变异型（不写 `0/0`）→ 缺失 = 纯合参考，状态 `inferred_hom_ref`（置信度 0.6，非直接观测）；写了 `0/0` 的全位点/gVCF 文件 → 缺失报 `not_called`。**不再抽样前 N 条记录**（那会漏掉靠后的 `0/0`） |
 | 基因型判定 | 由 `genotype_classifier.py` 按 `genes.md` 实现：`HOM_REF / HET / HOM_ALT / MISSING / PARTIAL_MISSING / HAPLOID`，多 ALT、`0/.`、单倍体、AC/AN 后备推断均已覆盖 |
 | 状态字段 | 每个位点结果都有 `status`: `detected` / `inferred_hom_ref` / `not_called` / `panel_mismatch` / `error` |
+| 结论倾向（2026-10-17） | 每条 finding 另有 `classification`（`risk` / `caution` / `neutral` / `advantage` / `not_tested`），**来自面板** `genotype_effects[X].classification`，见下一节 |
 | 存储 | 上传分块落盘 + 分块加密（v1，密钥来自 `GENETIC_FILE_KEY`，不再写进文件头），分析时流式解密，明文不落盘 |
 | 任务 | 分析在后台线程执行，`AnalysisJob.progress` 上报进度；`POST /files/<id>/analyze` 立即返回 `job_id` |
 
 回归验证：`python verify_hg00759_analysis.py`（真实 428 MB 文件，无需重新上传）。
+
+---
+
+## 结论倾向 `classification`（2026-10-17，面板 v3.1.0）
+
+`genes.html` 的位点卡片按**面板类别**分组（心脏风险 → 损伤风险 → 爆发力 → 耐力 →
+恢复 → 代谢 → 运动动机），组内再按结论倾向排序；卡片的底色、左侧色条与角标都由
+`classification` 决定。因此这一层判定必须只有一个真相来源。
+
+### 为什么不能在前端算
+
+前端**不**从文案里推断倾向，也**不**复用雷达图的 0-5 有利度
+（`_score_result()`，见「评分算法」一节）。两个原因都是真实缺陷：
+
+1. `_score_result()` 只按关键词匹配 6 个类别，`recovery` 只认「优秀/较强/较弱…」。
+   SOD2 `TT`「氧化应激敏感」、CRP `TT`「炎症标志物水平可能升高倾向」一个词都命中不到，
+   会被判成 **2.5 中性** —— 卡片的颜色说"没事"、卡片上的字说"可能升高";
+2. `motivation` 在 `_score_result()` 里**没有任何分支**，永远 2.5；`metabolism` 硬给 3.0。
+
+所以倾向是**面板里逐条标注**的（84 条基因型效应全部标注），由引擎抄进报告快照。
+雷达图的那套 0-5 分是**另一个指标**（类别均值，带置信度折向中性），两者不互相派生。
+
+### 标签口径
+
+| 值 | 含义 | 例子 |
+|---|---|---|
+| `risk` | 有证据支持的**健康/安全**风险（损伤、心脏、骨骼、代谢疾病） | COL5A1 `TT`「肌腱/韧带风险可能升高」、LMNA `CT`、FTO `CC`「肥胖风险较高倾向」 |
+| `caution` | 不利，但轻度或**不属于安全问题** | SOD2 `TT`「氧化应激敏感」、IL6 `GG`「炎症反应较强」、ADRB2 `AA`「较低脂肪代谢效率」 |
+| `advantage` | 文案明确表达正面 | ACTN3 `CC`「快肌纤维优势」、SOD2 `CC`「优秀抗氧化能力」、FTO `TT`「肥胖风险较低」 |
+| `neutral` | 常规 / 中等 / 平衡 / 无明确优势 / 无额外风险 / 不适用 | COL1A1 `GG`「标准结缔组织强度」 |
+| `not_tested` | **没得出基因型**（`not_called` / `panel_mismatch` / `error`），**不进面板** | MMP3 位点缺失 |
+
+⚠️ **产品边界（不得违反）**：`risk` 只指健康/安全风险。**"某一方面不突出"不算风险** ——
+ACTN3 `TT`「慢肌纤维优势，耐力倾向」对爆发力维度不占优，但那是另一种天赋，
+标成 `neutral`。把它染红会让用户以为自己有毛病（`tests/test_gene_classification.py` 守住）。
+
+⚠️ **"未检出"与"中性"必须分开**：findings 恒包含全部 28 个位点，把 `not_called`
+算成中性等于告诉用户"测过了、没事"。
+
+### 三条不变式（`GenePanel.problems()` 校验）
+
+1. 每个基因型效应都必须有合法 `classification`（缺一条 = 有一张卡片没有颜色）；
+2. `effect_applies=false`（`ALT(Hom)` 的杂合携带者）必须是 `neutral` ——
+   归一化时**强制**改成中性，策展错误由 `problems()` 回到**面板原文**报出来
+   （否则改正会被静默吞掉，改的人看不到任何反馈）；
+3. 纯合参考型不得是 `risk`（参考型 = 无额外风险；写反会出现"你没有变异但有风险"）。
+
+### 前端契约（`genes-app.js`）
+
+- 分组轴是 `finding.category`；`classification` 只决定颜色与组内排序，不决定分组；
+- **每张卡的排布逐行一致**（产品 2026-10-17）：
+  第一行「基因名（左）+ 基因型（右）」，第二行「rsid」，之后是效价/类别角标 → 状态 → 结论；
+- **整张卡就是一个 `<a href="gene-detail.html?rsid=…&report=…">`**，不再有"查看详情 →"按钮：
+  去掉按钮会同时去掉键盘入口，所以卡片本身必须是链接（真链接 = 可 Tab、可回车、可中键新开），
+  而不是"卡片 + 渲染后再绑 click"。`.snp-header` 必须有 `width: 100%`（卡片是 flex column +
+  `align-items: flex-start`，否则 `space-between` 无处可推，基因型会紧贴基因名）；
+  列宽用 `minmax(150px, 1fr)` 才放得下 8 字符基因名 + 基因型，再窄就会换行、排布不一致；
+- 老报告（面板 v3.1.0 之前）没有该字段：显示为 `unknown`（不加角标）。
+  **不要**按状态或文案猜一个 —— 2026-10-17 已用 `backend/clear_derived_reports.py`
+  清空历史报告，用户重新分析即得带标签的新报告；
+- 分组标题的计数用 `genes_radar_locus_count`，组内小结只数 `risk/caution/advantage`；
+- 图例必须写明"风险只指健康与安全风险；某方面不突出算中性"（`genes.html` 上的
+  这段话是防误读的唯一出处，测试守着它）。
+
+改动面板的 `classification` 时与改其它面板正文一样要**递增 `version`**，
+并同步 `frontend/i18n/genes.js` 的 `genes_consent_panel_version`（zh + en）与
+`genes-app.js` 的内联兜底。
 
 ---
 
@@ -183,7 +251,7 @@ python tests/verify_genetic_training_integration.py                             
 - **VCF 解析**: `vcf_parser.py` (VCFParser, VCFQualityChecker)
 - **分析引擎**: `genetic_analysis_engine.py` (GeneticAnalysisEngine)
 - **服务层**: `genetic_analysis_service_v2.py` (GeneticAnalysisServiceV2)
-- **基因面板**: `gene_panel_v3.json` (**29 个 SNP 位点 / 8 个类别**)
+- **基因面板**: `gene_panel_v3.json` (**28 个 SNP 位点 / 8 个类别**)
 
 > 面板路径只在 `genetic_analysis_engine.DEFAULT_GENE_PANEL_PATH` 一处定义，
 > 服务层与测试都从它取值，避免"报告用一个面板、测试验证另一个面板"。
@@ -207,7 +275,7 @@ python tests/verify_genetic_training_integration.py                             
                       ↓
 ┌─────────────────────────────────────────────────────────────┐
 │  GeneticAnalysisEngine (genetic_analysis_engine.py)         │
-│  • 匹配 gene_panel_v3.json 中的 29 个 SNP                  │
+│  • 匹配 gene_panel_v3.json 中的 28 个 SNP                  │
 │  • 基因型转换 (0/1 → CT)                                    │
 │  • 表型解读 (phenotype, training_impact)                    │
 │  • 数据质量评估 (quality_score)                             │
@@ -248,19 +316,15 @@ python tests/verify_genetic_training_integration.py                             
 
 ### SNP 位点列表
 
-当前面板包含 **29 个 SNP 位点**，覆盖 **8 个运动能力类别**：
+当前面板包含 **28 个 SNP 位点**，覆盖 **8 个运动能力类别**：
 
-> 下表列出面板中最核心的 6 个位点用于说明数据结构；完整定义见 `gene_panel_v3.json`。
+> 下表列出面板中最核心的 5 个位点用于说明数据结构；完整定义见 `gene_panel_v3.json`。
 > v3 还包含 `cardiac_risk`（LMNA、KCNQ1）与 `motivation`（PAPSS2）等类别。
 
 | 基因 | rsID | 染色体 | 类别 | 表型 | 证据强度 | 损伤预警 |
 |------|------|--------|------|------|----------|----------|
 | **ACTN3** | rs1815739 | 11 | power | 快肌纤维功能 | 中等 | ❌ |
-| **ACE** | rs1799752 | 17 | endurance | 心血管适应能力 | 强 | ❌ |
 | **SOD2** | rs4880 | 6 | recovery | 抗氧化能力 | 中等 | ❌ |
-| **IL6** | rs1800795 | 7 | recovery | 炎症反应 | 中等 | ❌ |
-| **ADRB2** | rs1042713 | 5 | metabolism | 代谢效率 | 中等 | ❌ |
-| **COL1A1** | rs1800012 | 17 | injury_risk | 韧带肌腱强度 | 中等 | ✅ |
 
 > **FTO 位点已于 2026-10-11 更换**（`RULES_VERSION` 1.0.0 → 1.0.1）：
 > `rs9939609`(GRCh38 chr16:53,786,615 T>A) → **`rs1421085`(GRCh38.p14 chr16:53,767,042 T>C，GRCh37 chr16:53,800,954)**，
@@ -298,7 +362,66 @@ python tests/verify_genetic_training_integration.py                             
   总表「6. 位点列表详情 → 备注」列全表仅 6 处非空、其中 4 处是文献，**唯一落在本面板的是
   IL6 rs1800795**（Naval J 等 2014，已由 `normalize_gene_panel.MASTER_TABLE_CITATIONS` 合入）；
   被标 `万因` 的 6 个位点在总表里**没有**文献 → 保持空引用，只记 `source_label`，不编造。
-- 面板当前分布：29 个位点中 19 个有引用（含 1 条期刊引用）、15 个有证据说明、6 个带 `source_label=万因`。
+- 面板当前分布：28 个位点中 18 个有引用（含 1 条期刊引用）、15 个有证据说明、6 个带 `source_label=万因`。
+
+### 文案字段契约（ACTN3 模板，2026-10-16 收敛）
+
+`genotype_effects[GT]` 的四行文案是**从分子到动作**的一条链，各自回答一个不同的问题，
+**不得互相复述**。机器守门：`gene_panel.text_contract_problems()`
++ `tests/test_panel_text_contract.py`。
+
+| 字段 | 回答的问题 | ACTN3 CC 的值 |
+|------|-----------|---------------|
+| `interpretation` | 这个基因型让**基因产物 / 通路**发生了什么变化 | 正常 ACTN3 表达 |
+| `phenotype` | 由此形成的**生理表型**（详情页①的一句话结论；**也是雷达图的关键词来源**） | 快肌纤维优势，爆发力倾向 |
+| `training_impact` | 这对**训练**意味着什么 | 适合短跑、举重等爆发力项目 |
+| `recommendations` | **具体动作**，2-3 条短项（`genes.html` 没计划时渲染成"建议：…"） | 力量训练 / 爆发力训练 / 短距离冲刺 |
+
+位点级字段的职责（与上一节的三类证据字段合起来看）：
+
+| 字段 | 放什么 | ACTN3 的值 |
+|------|--------|-----------|
+| `phenotype` | 这个位点研究的是**哪个性状**（名词短语，不含基因名、不含好坏判断） | 快肌纤维功能 |
+| `description` | **基因 / 编码产物的功能**，与用户基因型无关（详情页②的"基因功能"一行） | ACTN3 基因编码α-辅肌动蛋白-3，主要在快肌纤维中表达 |
+| `evidence_strength` | 面板自定的文献支持程度（强 / 中等 / 较弱），不是临床分级、也不代表效应大小 | 中等 |
+| `population_frequency_east_asian` | 只放有出处的频率，没有就 `{}`（**不伪造**） | {C: 0.78, T: 0.22} |
+
+⚠️ **`interpretation` 未补齐时只写 `待补充`**（唯一占位符，便于全库搜索）。有依据的写真实机制
+——依据是**面板自己的 `description`**（它已经给出了变异命名：c.34C>T/Q12X、P582S、Pro12Ala、
+T294C、R577X、p.Ser143Pro、c.1032G>A…）；面板没给分子后果的位点写 `待补充`，**不编造机制**
+（本环境连不上 dbSNP / Ensembl，写不出可复核的机制）。当前 84 个基因型条目中 48 条是 `待补充`。
+
+⚠️ **改 `phenotype` 会改用户看到的雷达图分数**。`genetic_analysis_service_v2._score_result()`
+按关键词判定 0-5 有利度：power 类 `快肌`/`爆发`→4.0、`慢肌`→2.0、`平衡`→3.0；
+endurance 类 `耐力`→4.0、`平衡`→3.0；recovery 类 `优秀`/`较强`/`良好`→4.0、
+`较弱`/`不足`/`较慢`→2.5；其余中性 2.5。**删掉一个关键词就是静默改分**，
+`tests/test_panel_text_contract.py::test_phenotype_keyword_scores_do_not_drift` 用快照钉住。
+
+⚠️ **`(Hom)` 位点的杂合条目：正文手写有效，两个安全标志被强制**（2026-10-16 改）：
+
+`gene_panel._normalize_genotype_effects()` 以前会**整段重写**这四个携带者条目（换成"参考型文案 +
+自动生成的 `note`"），于是面板里手改的四行是**死文字** —— `note` 末尾少一个「（Hom）」就被静默
+覆盖，同一个坑踩了两次。现在改为：
+
+- **保留手写正文**（`phenotype` / `interpretation` / `training_impact` / `recommendations` / `note`）；
+  只有字段为空或仍是 `待补充` 时才退回参考型文案（转换脚本产出的面板就是这种）。
+- **强制** `effect_applies=false` / `carrier=true`：杂合携带者永远不会被当成纯合变异，
+  质量门控与规则引擎照旧不看它。
+- 守门：`test_hom_loci_carrier_entries_are_kept_and_idempotent`（幂等 + 标志）、
+  `test_hand_written_carrier_text_survives_normalization`（手写 `note` 不被覆盖，回归）、
+  `test_carrier_must_not_copy_the_alt_phenotype`（复制粘贴 ALT 结论会被抓）。
+
+⚠️ **历史来源，不要重犯**：这些文案曾由 `convert_snps_to_gene_panel.py` 批量拼装，产物是
+`"{REF表型}与{ALT表型}中间状态"`、`"混合特征：{甲}...与{乙}..."`（带省略号的残句，还会串味——
+VEGFA 的有氧建议里挂着"注意落地与变向控制以保护膝关节"）、`interpretation` 整列复制成
+`phenotype`（详情页"解读"与"结论"一字不差）、`recommendations` 整句拷贝，以及追加在
+`interpretation` 尾部的"表现提升"（连风险位点也没放过：SMOC1 GG 曾写成
+"骨密度降低倾向，骨质疏松易发，表现提升"）。该转换脚本现在**只输出 `待补充` 占位符**
+（`build_genotype_effects()` + `tests/test_panel_converter_guard.py`）。
+
+⚠️ **`create_gene_panel_v3_auto.py` 也不能再跑**：它会用 `gene_panel.json` + `gene_panel_v2.json`
+重新生成现役面板，等于把这批人工文案全部覆盖回旧版本（还依赖本环境不可达的 Ensembl REST）。
+面板正文一律人工维护。
 
 ### 基因型定义示例
 
@@ -310,16 +433,19 @@ python tests/verify_genetic_training_integration.py                             
   "alt_allele": "T",
   "genotype_effects": {
     "CC": {
+      "interpretation": "正常 ACTN3 表达",
       "phenotype": "快肌纤维优势，爆发力倾向",
       "training_impact": "适合短跑、举重等爆发力项目",
       "recommendations": ["力量训练", "爆发力训练", "短距离冲刺"]
     },
     "CT": {
+      "interpretation": "部分 ACTN3 表达",
       "phenotype": "快慢肌纤维平衡",
       "training_impact": "全能型，适应多种运动模式",
       "recommendations": ["混合训练", "中长距离项目", "综合体能"]
     },
     "TT": {
+      "interpretation": "ACTN3 缺失（R577X 突变）",
       "phenotype": "慢肌纤维优势，耐力倾向",
       "training_impact": "适合长跑、自行车等耐力项目",
       "recommendations": ["耐力训练", "有氧运动", "长距离项目"]
@@ -327,6 +453,48 @@ python tests/verify_genetic_training_integration.py                             
   }
 }
 ```
+
+---
+
+## 报告与重新解读（2026-10-16）
+
+**报告是快照。** `derived_reports.findings` / `summary` 在分析那一刻从面板抄出来，
+所以**面板增删位点或改写文案都不会回头看已经生成的报告**。真实症状有两个：
+
+1. 面板从 29 位点收到 28 位点（删除 ACE）之后，`genes.html` 仍然显示 `ACE rs1799752`
+   —— 页面渲染的是 `GET /genetic/reports/<report_id>` 返回的那份 `panel_version = 3.0.0` 的旧报告，
+   路由**不做**任何"按现役面板过滤"的处理；
+2. 面板文案重写（`3.0.2`）在旧报告里看不到，页面还是 `"混合特征：…与…"` 那批机器拼装的旧文案。
+
+`reinterpret` 这个**同意类型**一直存在，但此前没有任何实现（`reinterpret_history` 恒为 `[]`）。
+现在补上了：
+
+| 入口 | 说明 |
+|------|------|
+| `POST /api/v1/genetic/reports/<report_id>/reinterpret` | 后台线程 + `GET /genetic/jobs/<job_id>` 轮询；完成后那个 job 通过 `analysis_job_id` 指回同一份报告 |
+| `python reinterpret_report.py [--dry-run] [--latest]` | 同一实现（`background=False` 同步跑），CLI 会先打印"报告 vs 现役面板"的差异 |
+
+契约：
+
+- **就地更新同一份报告**，不新建 —— 报告列表按 `generated_at` 取最新一份，
+  新建只会让旧报告继续留在列表里，"页面上还看得见 ACE"这件事并没有解决。
+- 旧 `findings` / `summary` **完整**存进 `reinterpret_history`（字段形状见
+  `docs/DATABASE_MODELS_REFERENCE.md`）；`report.analysis_job_id` 指向本次的 job，
+  `genetic_files.target_snps_count` 按现役面板刷新（否则文件卡片一直显示 29）。
+- 扫描路径与首次分析**共用** `_scan_stored_file()`（同一个解密工厂、同一个面板、同一条
+  `scan_positions()` 路径）。分叉必然导致"重算的报告"与"新生成的报告"不一致
+  —— `_prescribe()` 已经吃过一次同样的亏。
+- **不做**的事：不改任何已生成计划的 `plan.genetic_adjustment`（设计上不可变的快照）、
+  不动已完成的训练会话、不重算文件级的 `quality_score` / `analysis_percentage`
+  （那是上传时质检的快照）。
+- ⚠️ **fail-closed 护栏**：`detect_format()` 对任何不以 `SPT1` 开头的文件都回 `v0`，
+  于是**损坏的密文**会被当 legacy XOR 解出乱码、扫出 **0 个可解析位点**，而分析链路
+  （不像上传链路）不校验 VCF 头 —— 不拦就会把一份好报告换成空报告。因此
+  `resolved_snps == 0` 时直接失败并保留原报告。
+- 守门：`tests/test_report_reinterpretation.py`（10 条）+ `tests/test_genetic_api_http.py` 的端点用例。
+
+**已知缺口**：报告页/列表没有"重新解读"按钮（只有 API 与 CLI）；`reinterpret_history`
+为了审计完整保留了旧 `findings`（一次解读约几十 KB），长期跑应挪到独立审计表。
 
 ---
 
@@ -377,11 +545,8 @@ record = index.get('11', 66560624)
 './.'  → MISSING
 '1'    → HAPLOID                 # 单倍体（男性 X/Y），不判纯合/杂合
 
-# 字母排序（除 I/D 外）
+# 字母排序（面板键一律按碱基排序，因此 C/T 与 T/C 落在同一个键上）
 allele1='T', allele2='C' → sorted → 'CT'
-
-# 特殊处理: ACE I/D 插入缺失
-'0/1' + ref='I', alt='D' → 'ID'  # 保持原始顺序（排序会得到面板未定义的 'DI'）
 ```
 
 面板等位基因与记录不一致时（既不是相同、互换，也不是反向互补），
@@ -477,10 +642,7 @@ def _calculate_confidence(data_quality, evidence_strength):
 **示例**：
 
 ```python
-# ACE 基因 (强证据)
-quality_score = 1.0  # GQ=30
-evidence_weight = 1.0  # 强证据
-confidence = 1.0 × 0.6 + 1.0 × 0.4 = 1.00
+# PAPSS2 基因 (强证据)
 
 # ACTN3 基因 (中等证据)
 quality_score = 0.8  # GQ=25
@@ -575,27 +737,23 @@ elif '慢肌' in phenotype:
 
 ```python
 category = 'endurance'
-genotype = result['user_genotype'].lower()
+phenotype = result['phenotype_conclusion']
 
-if 'ii' in genotype:  # ACE II
-    score = 4.5  # 最佳耐力基因型
-elif 'dd' in genotype:  # ACE DD
-    score = 4.0  # 爆发力型
-else:  # ID
-    score = 3.0  # 平衡型
-
-# 或基于关键词
+# 按面板表型文本判定（实现见 genetic_analysis_service_v2._score_result）
 if '耐力' in phenotype:
-    score = 4.5
+    score = 4.0      # 明确的耐力优势
+elif '平衡' in phenotype:
+    score = 3.0      # 中间状态
+else:
+    score = 2.5      # 中性（不猜）
+
+adjusted = round(score * confidence + 2.5 * (1 - confidence), 3)
 ```
 
-**映射表**：
+> ⚠️ 这里**不看基因型字符串**：面板文本本身就说明了"该基因型意味着什么"，
+> 按关键词取分比再维护一张基因型→分数表更不容易漂移。
+> 耐力类别现有 6 个位点：AMPD1、MYBPC3、PPARA、PPARD、PPARGC1A、VEGFA。
 
-| ACE 基因型 | 表型 | 原始分数 |
-|-----------|------|---------|
-| II | 耐力优势型 | 4.5 |
-| ID | 平衡型 | 3.0 |
-| DD | 爆发力优势型 | 4.0 |
 
 #### 3. **恢复能力 (Recovery)**
 
@@ -751,7 +909,6 @@ if count == 0:
 
 ```
 ACTN3 (rs1815739): 0/1 → CT
-ACE (rs1799752): I/D → ID
 SOD2 (rs4880): 0/0 → TT
 IL6 (rs1800795): 0/1 → GC
 ADRB2 (rs1042713): 0/1 → AG
@@ -765,7 +922,6 @@ COL1A1 (rs1800012): 0/0 → GG
 | 基因 | 基因型 | GQ | FILTER | quality_score |
 |------|-------|----|--------|---------------|
 | ACTN3 | CT | 30 | PASS | 1.0 |
-| ACE | ID | 35 | PASS | 1.0 |
 | SOD2 | TT | 28 | PASS | 0.8 |
 | IL6 | GC | 32 | PASS | 1.0 |
 | ADRB2 | AG | 30 | PASS | 1.0 |
@@ -776,7 +932,6 @@ COL1A1 (rs1800012): 0/0 → GG
 | 基因 | quality_score | evidence_strength | confidence |
 |------|---------------|-------------------|------------|
 | ACTN3 | 1.0 | 中等 (0.85) | 1.0×0.6 + 0.85×0.4 = 0.94 |
-| ACE | 1.0 | 强 (1.0) | 1.0×0.6 + 1.0×0.4 = 1.00 |
 | SOD2 | 0.8 | 中等 (0.85) | 0.8×0.6 + 0.85×0.4 = 0.82 |
 | IL6 | 1.0 | 中等 (0.85) | 1.0×0.6 + 0.85×0.4 = 0.94 |
 | ADRB2 | 1.0 | 中等 (0.85) | 1.0×0.6 + 0.85×0.4 = 0.94 |
@@ -787,7 +942,6 @@ COL1A1 (rs1800012): 0/0 → GG
 | 基因 | 类别 | 基因型 | 表型 | 原始分数 | confidence | 调整后分数 |
 |------|------|--------|------|----------|-----------|------------|
 | ACTN3 | power | CT | 快慢肌平衡 | 2.5 | 0.94 | 2.5×0.94 + 2.5×0.06 = 2.5 |
-| ACE | endurance | ID | 平衡型 | 3.0 | 1.00 | 3.0×1.0 + 2.5×0.0 = 3.0 |
 | SOD2 | recovery | TT | 氧化应激敏感 | 2.0 | 0.82 | 2.0×0.82 + 2.5×0.18 = 2.09 |
 | IL6 | recovery | GC | 正常炎症 | 3.0 | 0.94 | 3.0×0.94 + 2.5×0.06 = 2.97 |
 | ADRB2 | metabolism | AG | 中等代谢 | 3.0 | 0.94 | 3.0×0.94 + 2.5×0.06 = 2.97 |
@@ -799,10 +953,6 @@ COL1A1 (rs1800012): 0/0 → GG
 {
   "power": {
     "score": 2.5,
-    "count": 1
-  },
-  "endurance": {
-    "score": 3.0,
     "count": 1
   },
   "recovery": {
@@ -832,7 +982,6 @@ COL1A1 (rs1800012): 0/0 → GG
     "report_id": "uuid-xxx",
     "summary": {
       "power": {"score": 2.5, "count": 1},
-      "endurance": {"score": 3.0, "count": 1},
       "recovery": {"score": 2.5, "count": 2},
       "metabolism": {"score": 3.0, "count": 1},
       "injury_risk": {"score": 3.7, "count": 1}
@@ -948,8 +1097,6 @@ weighted_avg = sum(s*w for s,w in zip(scores, weights)) / sum(weights)
 
 当前评分独立计算每个 SNP，未考虑：
 
-- ACTN3 TT + ACE II = 超级耐力型
-- ACTN3 CC + ACE DD = 超级爆发力型
 - SOD2 TT + IL6 GG = 恢复困难型
 
 **改进方案**：
@@ -958,21 +1105,14 @@ weighted_avg = sum(s*w for s,w in zip(scores, weights)) / sum(weights)
 def _apply_interaction_effects(category_scores, snp_results):
     """应用多基因相互作用调整"""
     
-    # 超级耐力组合
-    actn3 = get_genotype(snp_results, 'ACTN3')
-    ace = get_genotype(snp_results, 'ACE')
-    
-    if actn3 == 'TT' and ace == 'II':
-        category_scores['endurance']['score'] += 0.5  # 加成
-        category_scores['power']['score'] -= 0.3  # 惩罚
-    
-    # 超级爆发力组合
-    if actn3 == 'CC' and ace == 'DD':
-        category_scores['power']['score'] += 0.5
-        category_scores['endurance']['score'] -= 0.3
-    
+    # 恢复困难组合
+    sod2 = get_genotype(snp_results, 'SOD2')
+    il6 = get_genotype(snp_results, 'IL6')
+
+    if sod2 == 'TT' and il6 == 'GG':
+        category_scores['recovery']['score'] -= 0.5  # 恢复能力下调
+
     return category_scores
-```
 
 ### 未来优化方向
 
@@ -1001,7 +1141,7 @@ def _apply_interaction_effects(category_scores, snp_results):
 | 文件 | 功能 | 优先级 |
 |------|------|--------|
 | `genes.md` | 基因型判定规格（纯合/杂合/缺失/多 ALT/单倍体） | P0 |
-| `gene_panel_v3.json` | 现役基因面板（29 位点 / 8 类别，GRCh38 坐标） | P0 |
+| `gene_panel_v3.json` | 现役基因面板（28 位点 / 8 类别，GRCh38 坐标） | P0 |
 | `gene_panel.py` | 面板加载、`(Hom)` 归一化、数据校验 | P0 |
 | `genotype_classifier.py` | `genes.md` 实现 + 等位基因方向判定 | P0 |
 | `vcf_parser.py` | 头部解析、单遍流式按位点扫描、质量检查 | P0 |
@@ -1067,7 +1207,6 @@ GET    /api/v1/genetic/reports/{id}              # 获取报告
 ### 参考文献
 
 - ACTN3: PMID 12879365, 18043716
-- ACE: PMID 9856948, 10731132
 - SOD2: PMID 16400617, 19299006
 - IL6: PMID 17476112, 18974721
 - ADRB2: PMID 11893776, 16926246
@@ -1080,7 +1219,6 @@ GET    /api/v1/genetic/reports/{id}              # 获取报告
 - **VCF**: Variant Call Format，变异调用格式
 - **GT**: Genotype，基因型字段
 - **GQ**: Genotype Quality，基因型质量分数
-- **I/D**: Insertion/Deletion，插入/缺失多态性
 - **GRCh37/38**: Genome Reference Consortium Human Build，参考基因组版本
 
 ### 联系方式

@@ -39,7 +39,14 @@ const EQUIPMENT_TYPES = {
   'skierg machine': { zh: '滑雪机', en: 'SkiErg Machine' },
   'elliptical machine': { zh: '椭圆机', en: 'Elliptical Machine' },
   'stationary bike': { zh: '动感单车', en: 'Stationary Bike' },
-  'upper body ergometer': { zh: '上肢功率车', en: 'Upper Body Ergometer' }
+  'upper body ergometer': { zh: '上肢功率车', en: 'Upper Body Ergometer' },
+  // 2026-10-17 补齐：这 6 个数据集里真的有，但以前没翻译 → 筛选 chip 直接显示英文
+  'band': { zh: '弹力带（短）', en: 'Band' },
+  'hammer': { zh: '锤式器械', en: 'Hammer Strength' },
+  'olympic barbell': { zh: '奥杆', en: 'Olympic Barbell' },
+  'roller': { zh: '滚轴', en: 'Roller' },
+  'stepmill machine': { zh: '登山机', en: 'Stepmill Machine' },
+  'tire': { zh: '轮胎', en: 'Tire' }
 };
 
 const BODY_PARTS = {
@@ -64,6 +71,7 @@ const TARGET_MUSCLES = {
   'glutes': { zh: '臀肌', en: 'Glutes' },
   'hamstrings': { zh: '腘绳肌', en: 'Hamstrings' },
   'adductors': { zh: '内收肌', en: 'Adductors' },
+  'abductors': { zh: '外展肌', en: 'Abductors' },
   'triceps': { zh: '三头肌', en: 'Triceps' },
   'cardiovascular system': { zh: '心血管系统', en: 'Cardiovascular System' },
   'spine': { zh: '脊柱', en: 'Spine' },

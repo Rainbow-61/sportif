@@ -7,6 +7,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&family=Noto+Serif+SC:wght@400;600&display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400..900;1,400..900&display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="styles.css" />
     <!-- 拟物层：变量（光影/纹理/冲孔）→ 洞洞板组件。
          两个文件只补 styles.css 没有的东西，颜色仍以 styles.css 的 :root 为准。 -->
@@ -16,16 +17,12 @@
          本页只用到"给洞洞板挂件加柔和接触阴影"这一段。 -->
     <link rel="stylesheet" href="css/paper-stack.css" />
     <link rel="stylesheet" href="css/paper-collage.css" />
+    <!-- API 客户端：页头的用户昵称（.profile-pill）由它的 updateUserDisplay() 写入。
+         ⚠️ 本页曾经漏掉这一行 —— 没有 window.apiClient 就没人取 /auth/me，
+         页头会永远停在占位符 "—"（看起来像"昵称没修好"，其实是脚本没加载）。 -->
+    <script src="data/api-client.js"></script>
 </head>
 <body class="profile-page sports-page">
-    <div class="splash-screen" id="splashScreen" aria-hidden="true">
-        <div class="splash-screen__inner">
-            <p class="splash-screen__eyebrow">gene-guided athletic insight</p>
-            <h1 class="splash-screen__wordmark" aria-label="sportif">
-                <span class="splash-screen__sport">sport</span><span class="splash-screen__if">if</span>
-            </h1>
-        </div>
-    </div>
     <div class="lando-grain" aria-hidden="true"></div>
     <div class="sketch-bg" aria-hidden="true"></div>
 
@@ -44,8 +41,8 @@
                     <button class="lang-btn" data-lang="zh" title="中文">中</button>
                 </div>
                 <a class="profile-pill" href="my.html">
-                    <span class="avatar">A</span>
-                    <span>Alex</span>
+                    <span class="avatar">—</span>
+                    <span class="profile-pill__name">—</span>
                 </a>
             </div>
         </header>

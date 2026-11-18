@@ -104,7 +104,7 @@ test('未知语言回落到默认语言，未知键原样返回', () => {
 
 test('两层查找在真实加载顺序下生效：页面词典优先，公共词典兜底', () => {
   const cases = [
-    { page: 'index', key: 'index_welcome_title', zh: '欢迎使用 Sportif' },
+    { page: 'index', key: 'index_hero_statement', zh: '基因组学，让运动健康进入个性化时代' },
     { page: 'physique', key: 'physique_view_front', zh: '正面' },
     { page: 'genes', key: 'genes_upload_title', zh: null },
     { page: 'training-plan', key: 'plan_status_active', zh: null },

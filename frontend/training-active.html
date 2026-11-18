@@ -7,264 +7,9 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&family=Noto+Serif+SC:wght@400;600&display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400..900;1,400..900&display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="styles.css" />
-    <style>
-        .training-active-page {
-            min-height: 100vh;
-            background: var(--bg);
-        }
-
-        .training-header {
-            position: sticky;
-            top: 0;
-            z-index: 100;
-            background: var(--panel);
-            border-bottom: 1px solid var(--border);
-            padding: 1rem;
-        }
-
-        .progress-bar-full {
-            width: 100%;
-            height: 4px;
-            background: var(--border);
-            border-radius: 2px;
-            overflow: hidden;
-            margin-bottom: 0.75rem;
-        }
-
-        .progress-bar-fill-active {
-            height: 100%;
-            background: var(--accent);
-            transition: width 0.3s ease;
-        }
-
-        .training-meta {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            font-size: 0.875rem;
-            color: var(--muted);
-        }
-
-        .training-container {
-            max-width: 800px;
-            margin: 0 auto;
-            padding: 2rem 1rem;
-        }
-
-        .exercise-display {
-            background: var(--panel);
-            border-radius: 8px;
-            padding: 2rem;
-            margin-bottom: 2rem;
-            border: 1px solid var(--border);
-        }
-
-        .exercise-gif {
-            width: 100%;
-            max-width: 400px;
-            height: 300px;
-            margin: 0 auto 1.5rem;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            background: var(--bg);
-            border-radius: 8px;
-            overflow: hidden;
-        }
-
-        .exercise-gif img {
-            max-width: 100%;
-            max-height: 100%;
-            object-fit: contain;
-        }
-
-        .exercise-gif.loading {
-            color: var(--muted);
-        }
-
-        .exercise-title {
-            font-size: 1.75rem;
-            font-weight: 600;
-            margin-bottom: 0.5rem;
-            text-align: center;
-        }
-
-        .exercise-specs {
-            text-align: center;
-            color: var(--muted);
-            margin-bottom: 1rem;
-        }
-
-        .target-muscles {
-            display: flex;
-            gap: 0.5rem;
-            justify-content: center;
-            flex-wrap: wrap;
-        }
-
-        .muscle-tag {
-            padding: 0.25rem 0.75rem;
-            background: var(--accent-dim);
-            color: var(--accent);
-            border-radius: 12px;
-            font-size: 0.875rem;
-        }
-
-        .data-input-section {
-            background: var(--panel);
-            border-radius: 8px;
-            padding: 1.5rem;
-            margin-bottom: 1.5rem;
-            border: 1px solid var(--border);
-        }
-
-        .input-group {
-            margin-bottom: 1.5rem;
-        }
-
-        .input-group:last-child {
-            margin-bottom: 0;
-        }
-
-        .input-label {
-            display: block;
-            font-weight: 500;
-            margin-bottom: 0.5rem;
-            color: var(--text);
-        }
-
-        .input-row {
-            display: flex;
-            align-items: center;
-            gap: 0.75rem;
-        }
-
-        .input-field {
-            flex: 1;
-            padding: 0.75rem;
-            border: 1px solid var(--border);
-            border-radius: 4px;
-            font-family: inherit;
-            font-size: 1rem;
-            background: var(--bg);
-        }
-
-        .input-unit {
-            color: var(--muted);
-            font-size: 0.875rem;
-        }
-
-        .rpe-slider {
-            width: 100%;
-            margin: 0.5rem 0;
-        }
-
-        .rpe-display {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            margin-top: 0.5rem;
-        }
-
-        .rpe-value {
-            font-size: 1.5rem;
-            font-weight: 600;
-            color: var(--accent);
-        }
-
-        .rest-timer {
-            background: var(--panel);
-            border-radius: 8px;
-            padding: 2rem;
-            margin-bottom: 1.5rem;
-            text-align: center;
-            border: 2px solid var(--accent);
-        }
-
-        .rest-timer.hidden {
-            display: none;
-        }
-
-        .timer-label {
-            font-size: 0.875rem;
-            color: var(--muted);
-            margin-bottom: 0.5rem;
-        }
-
-        .timer-display {
-            font-size: 3rem;
-            font-weight: 700;
-            font-family: var(--font-mono);
-            color: var(--accent);
-            margin-bottom: 1rem;
-        }
-
-        .timer-progress {
-            width: 100%;
-            height: 8px;
-            background: var(--border);
-            border-radius: 4px;
-            overflow: hidden;
-        }
-
-        .timer-progress-fill {
-            height: 100%;
-            background: var(--accent);
-            transition: width 0.3s linear;
-        }
-
-        .action-buttons {
-            display: flex;
-            gap: 1rem;
-            margin-bottom: 1rem;
-        }
-
-        .action-btn {
-            flex: 1;
-            padding: 1rem;
-            border: none;
-            border-radius: 4px;
-            font-family: inherit;
-            font-size: 1rem;
-            font-weight: 500;
-            cursor: pointer;
-            transition: all 0.2s;
-        }
-
-        .action-btn-primary {
-            background: var(--accent);
-            color: var(--text-on-accent);
-        }
-
-        .action-btn-primary:hover {
-            background: var(--gulf-orange);
-            transform: translateY(-2px);
-        }
-
-        .action-btn-secondary {
-            background: var(--panel);
-            color: var(--text);
-            border: 1px solid var(--border);
-        }
-
-        .action-btn-secondary:hover {
-            border-color: var(--accent);
-        }
-
-        .action-btn-danger {
-            background: transparent;
-            color: var(--muted);
-            border: 1px solid var(--border);
-        }
-
-        .session-timer {
-            text-align: center;
-            padding: 1rem;
-            color: var(--muted);
-            font-family: var(--font-mono);
-        }
-    </style>
+    <link rel="stylesheet" href="css/training-active.css" />
     <script src="data/api-client.js"></script>
 </head>
 <body class="training-active-page">
@@ -285,18 +30,18 @@
     </header>
 
     <!-- 主内容 -->
-    <div class="training-container">
+    <div class="training-container" data-modality="strength">
         <!-- 动作展示 -->
         <div class="exercise-display">
-            <div class="exercise-gif loading" id="exerciseGif" data-i18n="loading">
-                加载中...
-            </div>
-            <h2 class="exercise-title" id="exerciseName" data-i18n="active_exercise_sample">卧推</h2>
-            <p class="exercise-specs" id="exerciseSpecs" data-i18n="active_target_spec_sample">目标: 4组 × 10次 @ 60kg</p>
-            <div class="target-muscles" id="targetMuscles">
-                <span class="muscle-tag" data-i18n="active_muscle_chest">胸肌</span>
-                <span class="muscle-tag" data-i18n="active_muscle_triceps">三头肌</span>
-            </div>
+            <!-- 由 JS 渲染 gif；不挂 data-i18n，否则切语言会把 <img> 换成静态文本 -->
+            <div class="exercise-gif loading" id="exerciseGif">加载中...</div>
+            <!-- ⚠️ 这里**不能**挂 data-i18n：这些元素由 JS 按真实会话渲染，
+                 挂了之后切语言会被 updateI18n() 写回静态示例（「卧推 / 4组×10次 @60kg」）。
+                 原来就是这个问题 —— 页面看着像 mock 数据，因为它确实是写死的示例。 -->
+            <span class="exercise-modality" id="exerciseModality"></span>
+            <h2 class="exercise-title" id="exerciseName">—</h2>
+            <p class="exercise-specs" id="exerciseSpecs">—</p>
+            <div class="target-muscles" id="targetMuscles"></div>
         </div>
 
         <!-- 休息计时器 -->
@@ -310,19 +55,41 @@
 
         <!-- 数据输入 -->
         <div class="data-input-section" id="dataInput">
-            <div class="input-group">
+            <!-- 力量动作：组 × 次 + 重量（重量只由用户填，系统从不猜） -->
+            <div class="input-group strength-only" id="repsGroup">
                 <label class="input-label" for="actualReps" data-i18n="active_actual_reps">实际次数</label>
                 <div class="input-row">
-                    <input type="number" id="actualReps" class="input-field" placeholder="10" min="0">
+                    <input type="number" id="actualReps" class="input-field" min="0" inputmode="numeric">
                     <span class="input-unit" data-i18n="active_unit_reps">次</span>
                 </div>
             </div>
 
-            <div class="input-group">
+            <div class="input-group strength-only" id="weightGroup">
                 <label class="input-label" for="actualWeight" data-i18n="active_actual_weight">实际重量</label>
                 <div class="input-row">
-                    <input type="number" id="actualWeight" class="input-field" placeholder="60" min="0" step="2.5">
+                    <input type="number" id="actualWeight" class="input-field" min="0" step="2.5"
+                           placeholder="—" inputmode="decimal">
                     <span class="input-unit">kg</span>
+                </div>
+                <p class="input-unit" data-i18n="active_weight_hint">不填也可以 —— 系统不会替你估一个重量。</p>
+            </div>
+
+            <!-- 有氧 / 活动度：时长 + 距离；心率区是处方给的目标，不是用户填的 -->
+            <div class="input-group cardio-only" id="durationGroup">
+                <label class="input-label" for="actualDuration" data-i18n="active_actual_duration">实际时长</label>
+                <div class="input-row">
+                    <input type="number" id="actualDuration" class="input-field" min="0" step="1" inputmode="numeric">
+                    <span class="input-unit" data-i18n="active_unit_minutes">分钟</span>
+                    <span class="zone-hint" id="zoneHint"></span>
+                </div>
+            </div>
+
+            <div class="input-group cardio-only" id="distanceGroup">
+                <label class="input-label" for="actualDistance" data-i18n="active_actual_distance">距离（可选）</label>
+                <div class="input-row">
+                    <input type="number" id="actualDistance" class="input-field" min="0" step="0.1"
+                           placeholder="—" inputmode="decimal">
+                    <span class="input-unit" data-i18n="active_unit_km">公里</span>
                 </div>
             </div>
 

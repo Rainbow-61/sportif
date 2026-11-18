@@ -2,9 +2,9 @@
 
 用法（在 ``backend/`` 下执行）::
 
-    python generate_test_panel_vcf.py                    # 输出到 ../test_panel_29_hg38.vcf
+    python generate_test_panel_vcf.py                    # 输出到 ../test_panel_hg38.vcf
     python generate_test_panel_vcf.py --output D:/x.vcf  # 指定输出路径
-    python generate_test_panel_vcf.py --decoys 0         # 不掺诱饵记录（29 行精简版）
+    python generate_test_panel_vcf.py --decoys 0         # 不掺诱饵记录（28 行精简版）
 
 生成的文件刻意模仿真实上传模板 ``HG00759.hard-filtered.vcf.gz``：
 
@@ -35,7 +35,7 @@ from pathlib import Path
 
 BACKEND_DIR = Path(__file__).resolve().parent
 DEFAULT_PANEL = BACKEND_DIR / "gene_panel_v3.json"
-DEFAULT_OUTPUT = BACKEND_DIR.parent / "test_panel_29_hg38.vcf"
+DEFAULT_OUTPUT = BACKEND_DIR.parent / "test_panel_hg38.vcf"
 
 #: 默认诱饵记录数：足以让面板位点落在第 1000 行之后。
 DEFAULT_DECOYS = 1000
@@ -82,7 +82,7 @@ REAL_GRCH38_ALLELES = {
 }
 
 #: 每个位点的基因型（相对该行自己的 REF/ALT）。三种类型都覆盖到，
-#: 且 ACTN3=0/0 + ACE=1/1 会触发"超级爆发力型"规则，便于肉眼确认下游联通。
+#: 且 ACTN3=0/0 会触发"爆发力倾向"规则（bias_004），便于肉眼确认下游联通。
 GENOTYPES = {
     "rs17602729": "0/1",   # AMPD1
     "c.427T>C": "0/0",     # LMNA
@@ -110,7 +110,6 @@ GENOTYPES = {
     "rs227425": "0/0",     # SMOC1
     "rs1421085": "1/1",    # FTO（GRCh38 chr16:53,767,042 T>C；旧面板位点是 rs9939609）
     "rs1800012": "0/1",    # COL1A1
-    "rs1799752": "1/1",    # ACE -> 面板 DD
     "rs143383": "0/0",     # GDF5
     "rs4253778": "1/1",    # PPARA
 }

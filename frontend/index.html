@@ -4,10 +4,22 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title data-i18n="index_title">sportif | 首页</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&family=Noto+Serif+SC:wght@400;600&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400..900;1,400..900&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="styles.css">
   <script src="data/api-client.js"></script>
 </head>
 <body class="profile-page training-page">
+    <div class="splash-screen" id="splashScreen" data-splash="after-login" aria-hidden="true">
+        <div class="splash-screen__inner">
+            <p class="splash-screen__eyebrow">gene-guided athletic insight</p>
+            <h1 class="splash-screen__wordmark" aria-label="sportif">
+                <span class="splash-screen__sport">sport</span><span class="splash-screen__if">if</span>
+            </h1>
+        </div>
+    </div>
   <div class="page-shell profile-shell home-shell">
     <!-- 顶部栏 -->
     <header class="topbar profile-topbar">
@@ -24,8 +36,8 @@
           <button class="lang-btn" data-lang="zh">中</button>
         </div>
         <a class="profile-pill" href="my.html">
-          <span class="avatar">A</span>
-          <span>User</span>
+          <span class="avatar">—</span>
+          <span class="profile-pill__name">—</span>
         </a>
       </div>
     </header>
@@ -37,97 +49,99 @@
 
     <!-- 主内容区 -->
     <main class="archive-desk archive-desk--wide">
-      <!-- 欢迎区域 -->
-      <div class="welcome-section" style="margin-bottom: 2rem;">
-        <h1 style="font-size: 2rem; margin: 0 0 0.5rem;" data-i18n="index_welcome_title">欢迎使用 Sportif</h1>
-        <p style="color: var(--muted); font-size: 1.125rem; margin: 0;" data-i18n="index_welcome_desc">
-          基于基因数据的个性化运动训练平台，为你量身定制最适合的训练方案
-        </p>
-      </div>
 
-      <!-- 快速入口 -->
-      <div style="margin-bottom: 3rem;">
-        <h2 style="font-size: 1.25rem; margin: 0 0 1rem;" data-i18n="index_quick_start">快速开始</h2>
-        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 1rem;">
+      <!-- ── 首屏海报 ────────────────────────────────────────────────
+           结构参考产品给的那张图（超大衬线字标 + 一句话 + 圆形印章 + 一条硬数据），
+           但用本项目的纸面语言实现：牛皮纸底、纸白海报、**没有照片**。
+           配色（产品 2026-10-17）：字标主体棕色（与加载页同一个 --ink）、"if" 蓝色、
+           宣言绿色、`30–80%` 红色 —— 红只留给那条硬数据。
+           顶部**没有**眉标小字（产品 2026-10-17 二次定稿：首屏只留字标 / 宣言 / 定位）。 -->
+      <section class="home-hero" aria-labelledby="homeWordmark">
+        <h1 class="home-hero__wordmark" id="homeWordmark" aria-label="sportif">
+          <span class="home-hero__sport">sport</span><span class="home-hero__if">if</span>
+        </h1>
 
-          <!-- 训练计划 -->
-          <a href="training-plan.html" class="panel quick-link" style="text-decoration: none; color: inherit; transition: transform 0.2s, box-shadow 0.2s;">
-            <div style="display: flex; align-items: center; gap: 1rem; margin-bottom: 0.75rem;">
-              <h3 style="margin: 0; font-size: 1.125rem;" data-i18n="index_card_plan_title">训练计划</h3>
-            </div>
-            <p style="margin: 0; color: var(--muted); font-size: 0.875rem;" data-i18n="index_card_plan_desc">
-              查看和开始你的个性化训练计划，记录每次训练表现
-            </p>
-          </a>
+        <p class="home-hero__statement" data-i18n="index_hero_statement">基因组学，让运动健康进入个性化时代</p>
 
-          <!-- 动作教学 -->
-          <a href="exercise-library.html" class="panel quick-link" style="text-decoration: none; color: inherit; transition: transform 0.2s, box-shadow 0.2s;">
-            <div style="display: flex; align-items: center; gap: 1rem; margin-bottom: 0.75rem;">
-              <h3 style="margin: 0; font-size: 1.125rem;" data-i18n="index_card_exercise_title">动作教学库</h3>
-            </div>
-            <p style="margin: 0; color: var(--muted); font-size: 0.875rem;" data-i18n="index_card_exercise_desc">
-              学习正确的动作技巧，避免运动损伤，提升训练效果
-            </p>
-          </a>
-
-          <!-- 体质画像 -->
-          <a href="physique.html" class="panel quick-link" style="text-decoration: none; color: inherit; transition: transform 0.2s, box-shadow 0.2s;">
-            <div style="display: flex; align-items: center; gap: 1rem; margin-bottom: 0.75rem;">
-              <h3 style="margin: 0; font-size: 1.125rem;" data-i18n="index_card_physique_title">体质画像</h3>
-            </div>
-            <p style="margin: 0; color: var(--muted); font-size: 0.875rem;" data-i18n="index_card_physique_desc">
-              分析你的身体素质和运动能力，了解优势与改进空间
-            </p>
-          </a>
-
-          <!-- 基因档案 -->
-          <a href="genes.html" class="panel quick-link" style="text-decoration: none; color: inherit; transition: transform 0.2s, box-shadow 0.2s;">
-            <div style="display: flex; align-items: center; gap: 1rem; margin-bottom: 0.75rem;">
-              <h3 style="margin: 0; font-size: 1.125rem;" data-i18n="index_card_genes_title">基因档案</h3>
-            </div>
-            <p style="margin: 0; color: var(--muted); font-size: 0.875rem;" data-i18n="index_card_genes_desc">
-              上传基因数据，获取基于遗传特征的运动建议（Professional 会员）
-            </p>
-          </a>
-
+        <!-- 定位 + 品牌释义 + 印章同一行：印章落在字标右下的空白里。
+             图一那颗"太阳"的纸面版本，纯文字、无图片无 SVG。
+             ⚠️ 印章在**文档流**里，不许绝对定位（会压住左边那行文字，截图实测过）。 -->
+        <div class="home-hero__claim">
+          <div class="home-hero__claim-text">
+            <p class="home-hero__lede" data-i18n="index_hero_lede">基于基因组学的个性化运动健康评估产品</p>
+            <p class="home-hero__note" data-i18n="index_hero_name_note">名称源于法语 sportif（运动的）· Sport + if = 在运动中寻找更多可能性</p>
+          </div>
+          <p class="home-hero__stamp" aria-hidden="true" data-i18n="index_hero_stamp">你的身体能到什么程度</p>
         </div>
-      </div>
 
-      <!-- 功能亮点 -->
-      <div style="margin-bottom: 3rem;">
-        <h2 style="font-size: 1.25rem; margin: 0 0 1rem;" data-i18n="index_features_title">平台特色</h2>
-        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 1rem;">
-
-          <div class="panel">
-            <h3 style="margin: 0 0 0.5rem; font-size: 1rem;" data-i18n="index_feature_1_title">个性化训练</h3>
-            <p style="margin: 0; color: var(--muted); font-size: 0.875rem;" data-i18n="index_feature_1_desc">
-              根据你的身体状况、运动目标和时间安排，智能生成专属训练计划
-            </p>
-          </div>
-
-          <div class="panel">
-            <h3 style="margin: 0 0 0.5rem; font-size: 1rem;" data-i18n="index_feature_2_title">基因优化</h3>
-            <p style="margin: 0; color: var(--muted); font-size: 0.875rem;" data-i18n="index_feature_2_desc">
-              分析运动相关基因，了解你的遗传优势，制定最适合的训练策略
-            </p>
-          </div>
-
-          <div class="panel">
-            <h3 style="margin: 0 0 0.5rem; font-size: 1rem;" data-i18n="index_feature_3_title">数据驱动</h3>
-            <p style="margin: 0; color: var(--muted); font-size: 0.875rem;" data-i18n="index_feature_3_desc">
-              记录每次训练数据，可视化进步曲线，科学调整训练强度
-            </p>
-          </div>
-
-          <div class="panel">
-            <h3 style="margin: 0 0 0.5rem; font-size: 1rem;" data-i18n="index_feature_4_title">伤病预防</h3>
-            <p style="margin: 0; color: var(--muted); font-size: 0.875rem;" data-i18n="index_feature_4_desc">
-              基于伤病史和身体状况，自动调整动作选择和强度，降低受伤风险
-            </p>
-          </div>
-
+        <!-- 数据带：硬数据在上，文献出处紧贴其下方（产品 2026-10-17：出处要跟着数字走） -->
+        <div class="home-hero__facts">
+          <p class="home-hero__stat">
+            <span class="home-hero__stat-value">30–80<span class="home-hero__stat-unit">%</span></span>
+            <span class="home-hero__stat-label" data-i18n="index_hero_stat_label">运动能力相关表型的遗传贡献</span>
+          </p>
+          <p class="home-hero__sources" data-i18n="index_hero_stat_sources">Bouchard et al. J Appl Physiol, 1998 · Eco J C de Geus. Exerc Sport Sci Rev, 2023 · Pitsiladis et al. Br J Sports Med, 2016</p>
         </div>
-      </div>
+      </section>
+
+      <!-- ── 平台特色：四张长卡片 ─────────────────────────────────────
+           顺序与配色固定：01 黄 / 02 蓝 / 03 绿 / 04 红（与训练计划页的四张统计卡同一套
+           `--brand-*` 块面色，配字色也已算过对比度，见 styles.css 的 .feature-card 段）。
+           没有悬停浮层、没有照片：整张卡是链接，浮出的内容就是卡片本身。
+           滚动到屏幕中部时 JS（js/home-landing.js）给 .is-centered，做 1 → 1.03 的缩放。 -->
+      <section class="home-features" aria-labelledby="homeFeaturesTitle">
+        <h2 class="home-features__title" id="homeFeaturesTitle" data-i18n="index_features_title">平台特色</h2>
+
+        <ol class="feature-list">
+          <li>
+            <a class="feature-card feature-card--yellow" href="training-plan.html">
+              <span class="feature-card__no">01</span>
+              <span class="feature-card__text">
+                <span class="feature-card__title" data-i18n="index_feature_1_title">个性化训练</span>
+                <span class="feature-card__desc" data-i18n="index_feature_1_desc">根据你的身体状况、运动目标和时间安排，智能生成专属训练计划</span>
+              </span>
+              <span class="feature-card__tags" data-i18n="index_feature_1_tags">目标导向 · 强度自适应 · 循序渐进</span>
+              <span class="feature-card__cta" data-i18n="index_feature_1_cta">查看训练计划 →</span>
+            </a>
+          </li>
+
+          <li>
+            <a class="feature-card feature-card--blue" href="genes.html">
+              <span class="feature-card__no">02</span>
+              <span class="feature-card__text">
+                <span class="feature-card__title" data-i18n="index_feature_2_title">基因优化</span>
+                <span class="feature-card__desc" data-i18n="index_feature_2_desc">分析运动相关基因，了解你的遗传优势，制定最适合的训练策略</span>
+              </span>
+              <span class="feature-card__tags" data-i18n="index_feature_2_tags">多位点 · 规则驱动 · 可追溯</span>
+              <span class="feature-card__cta" data-i18n="index_feature_2_cta">查看基因档案 →</span>
+            </a>
+          </li>
+
+          <li>
+            <a class="feature-card feature-card--green" href="physique.html">
+              <span class="feature-card__no">03</span>
+              <span class="feature-card__text">
+                <span class="feature-card__title" data-i18n="index_feature_3_title">数据驱动</span>
+                <span class="feature-card__desc" data-i18n="index_feature_3_desc">记录每次训练数据，可视化进步曲线，科学调整训练强度</span>
+              </span>
+              <span class="feature-card__tags" data-i18n="index_feature_3_tags">负荷可视化 · 反馈闭环</span>
+              <span class="feature-card__cta" data-i18n="index_feature_3_cta">查看体质画像 →</span>
+            </a>
+          </li>
+
+          <li>
+            <a class="feature-card feature-card--red" href="genes.html#training-advice">
+              <span class="feature-card__no">04</span>
+              <span class="feature-card__text">
+                <span class="feature-card__title" data-i18n="index_feature_4_title">伤病预防</span>
+                <span class="feature-card__desc" data-i18n="index_feature_4_desc">基于伤病史和身体状况，自动调整动作选择和强度，降低受伤风险</span>
+              </span>
+              <span class="feature-card__tags" data-i18n="index_feature_4_tags">安全限制 · 动作替换 · 就医提示</span>
+              <span class="feature-card__cta" data-i18n="index_feature_4_cta">查看训练限制 →</span>
+            </a>
+          </li>
+        </ol>
+      </section>
 
     </main>
   </div>
@@ -136,18 +150,7 @@
   <script src="i18n/index.js"></script>
   <script src="script.js"></script>
   <script src="nav-component.js"></script>
-  <script>
-    // 简单的悬停效果
-    document.querySelectorAll('.quick-link').forEach(link => {
-      link.addEventListener('mouseenter', function() {
-        this.style.transform = 'translateY(-4px)';
-        this.style.boxShadow = '0 8px 16px rgba(0,0,0,0.1)';
-      });
-      link.addEventListener('mouseleave', function() {
-        this.style.transform = 'translateY(0)';
-        this.style.boxShadow = '';
-      });
-    });
-  </script>
+  <!-- 首屏四张长卡片的滚动缩放（IntersectionObserver，无 GSAP；减少动效时自动不启用） -->
+  <script src="js/home-landing.js"></script>
 </body>
 </html>

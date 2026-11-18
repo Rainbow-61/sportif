@@ -116,11 +116,10 @@ PANEL_RECORDS: List[Tuple[str, int, str, str, str, int]] = [
 ]
 
 #: 额外的一条显式 ``0/0`` 记录：写 0/0 会把这批记录判定为 all-sites call set。
-#: ACE rs1799752 是 I/D 多态（GRCh38 chr17:63488529），面板记法为 II/ID/DD，
-#: 因此 VCF 记法（A/G）无法映射成面板键——该行为由
-#: ``test_vcf_parser_reads_all_sites_callset`` 显式断言，不做静默处理。
+#: 用 IL6 rs1800795（GRCh38 chr7:22726627，面板 G/C）：等位基因记法与面板一致，
+#: 所以 0/0 能正常映射为面板的纯合参考键 ``GG``。
 HOM_REF_RECORD: Tuple[str, int, str, str, str, int] = (
-    "17", 63488529, "A", "G", "0/0", 90,
+    "7", 22726627, "G", "C", "0/0", 90,
 )
 
 #: 面板位点之前插入的诱饵记录数：确保必须全量扫描才能命中。
@@ -361,7 +360,7 @@ def test_vcf_parser_reads_all_sites_callset(tmp_path):
         f"文件写入了 0/0，应判定为 all_sites，实际 {index.callset_kind}"
     )
     assert index.is_variant_only is False
-    assert index.get("17", 63488529).gt_raw == "0/0", "显式 0/0 记录未被解析"
+    assert index.get("7", 22726627).gt_raw == "0/0", "显式 0/0 记录未被解析"
     assert index.get("6", 159692840).gt_raw == "1/1", "SOD2 变异记录未被解析"
     # all-sites 语义下，文件里没有的位置就是"未检出"，不能推定成纯合参考。
     assert index.get("11", 66560624) is None, "未写入的位点不应出现在索引中"
@@ -373,17 +372,12 @@ def test_vcf_parser_reads_all_sites_callset(tmp_path):
         f"all-sites 文件中缺失的 ACTN3 应为 not_called: {by_rsid['rs1815739']['status']}"
     )
     assert by_rsid["rs4880"]["status"] == STATUS_DETECTED, "SOD2 应被直接检出"
-    # 面板对 ACE 使用 I/D 记法（II/ID/DD），而 VCF 记录是 A/G：等位基因编号
-    # 解析出的 "AA" 不在面板键里，引擎正确地拒绝解读（error），绝不臆造基因型。
-    # 这是面板记法与 VCF 记法的已知差异，本文件只做记录，不改动面板或引擎。
-    ace = by_rsid["rs1799752"]
-    assert ace["status"] == "error", (
-        f"I/D 面板记法无法映射 0/0 记录时应为 error: {ace['status']}"
-    )
-    assert ace["genotype_class"] == "HOM_REF", f"0/0 应分类为 HOM_REF: {ace}"
-    assert ace["user_genotype"] is None, "无法映射时不得给出基因型"
-    assert "面板未定义基因型" in ace["interpretation"], (
-        f"错误说明应指出面板缺少该基因型: {ace['interpretation']}"
+    # 显式 0/0 在 all-sites 文件里是"直接检出的纯合参考"，映射为面板纯合参考键。
+    il6 = by_rsid["rs1800795"]
+    assert il6["status"] == STATUS_DETECTED, f"0/0 应被直接检出: {il6['status']}"
+    assert il6["genotype_class"] == "HOM_REF", f"0/0 应分类为 HOM_REF: {il6}"
+    assert il6["user_genotype"] == "GG", (
+        f"0/0 应映射为面板纯合参考键 GG: {il6['user_genotype']}"
     )
     assert analysis["overall_coverage"]["inferred_hom_ref_snps"] == 0, (
         "all-sites call set 不得产生推定参考位点"
@@ -417,10 +411,10 @@ def test_vcf_parser_infers_reference_for_variant_only_callset(tmp_path):
 
 
 def test_generator_output_is_analysable(tmp_path):
-    """复用仓库自带的生成器：29/29 位点全部可解读（不静默跳过）。"""
+    """复用仓库自带的生成器：面板全部位点都可解读（不静默跳过）。"""
     import subprocess
 
-    output = tmp_path / "test_panel_29_hg38.vcf"
+    output = tmp_path / "test_panel_hg38.vcf"
     completed = subprocess.run(
         [sys.executable, str(Path(BACKEND_DIR) / "generate_test_panel_vcf.py"),
          "--output", str(output), "--decoys", "0"],
@@ -807,12 +801,14 @@ def test_end_to_end_upload_consent_analyze_report(authenticated_client, tmp_path
         f"SOD2 面板为反向互补链: {sod2['allele_orientation']}"
     )
 
-    # 变异型 VCF 中未写入的面板位点按纯合参考推定（ACE 面板记法 II）。
-    ace = by_rsid["rs1799752"]
-    assert ace["status"] == "inferred_hom_ref", (
-        f"ACE 未写入，应为 inferred_hom_ref: {ace['status']}"
+    # 变异型 VCF 中未写入的面板位点按纯合参考推定（PPARG 面板记法 CC）。
+    pparg = by_rsid["rs1801282"]
+    assert pparg["status"] == "inferred_hom_ref", (
+        f"PPARG 未写入，应为 inferred_hom_ref: {pparg['status']}"
     )
-    assert ace["user_genotype"] == "II", f"ACE (I/D) 应为面板记法 II: {ace['user_genotype']}"
+    assert pparg["user_genotype"] == "CC", (
+        f"PPARG 应为面板纯合参考 CC: {pparg['user_genotype']}"
+    )
 
     coverage = report_data["coverage"]
     assert coverage["resolved_snps"] == len(findings), (

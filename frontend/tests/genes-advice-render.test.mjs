@@ -102,7 +102,7 @@ const OPTIMIZATION = {
         effects: [{ type: 'intensity_cap', effect: '强度上限 0.70', reason: '避免心脏负荷峰值' }],
       },
       {
-        rule_id: 'bias_002', rule_name: '超级爆发力型', layer: 'bias', layer_label: '训练倾向',
+        rule_id: 'bias_004', rule_name: '爆发力倾向', layer: 'bias', layer_label: '训练倾向',
         gene: 'ACTN3', rsid: 'rs1815739', phenotype: '快肌纤维功能',
         evidence_strength: '中等', references: ['PMID: 12879365'],
         your_genotype: 'CC', genotype_matched: true,
@@ -223,7 +223,7 @@ test('优化说明接口失败时也要给出报告级建议（不空白）', as
 });
 
 test('★ references 是字符串时不能崩（2026-10-11 真实事故）', async () => {
-  // 面板里 23/29 个位点的 references 是字符串：真引用、证据说明、甚至两者混在一起
+  // 归一化前面板里 23/29 个位点的 references 是字符串：真引用、证据说明、甚至两者混在一起
   const stringRefs = {
     success: true,
     data: {

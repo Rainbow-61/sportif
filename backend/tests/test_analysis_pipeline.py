@@ -133,12 +133,12 @@ def test_upload_stores_only_ciphertext(db, user, storage, tmp_path):
 
     assert genetic_file.genome_version == "GRCh38"
     assert genetic_file.sample_count == 1
-    assert genetic_file.target_snps_count == 29
+    assert genetic_file.target_snps_count == 28
     assert genetic_file.status == "quality_checked"
-    # 3 observed + 26 inferred homozygous reference = every panel site resolved.
+    # 3 observed + 25 inferred homozygous reference = every panel site resolved.
     assert quality["coverage_rate"] == 1.0
     assert quality["covered_snps"] == 3
-    assert quality["inferred_hom_ref_snps"] == 26
+    assert quality["inferred_hom_ref_snps"] == 25
     assert quality["variant_count"] == 1203
     assert quality["callset_kind"] == "variant_only"
 
@@ -241,7 +241,7 @@ def test_full_analysis_produces_report(db, user, storage, tmp_path):
     assert all(data["count"] > 0 for data in summary.values()), summary
 
     coverage = GeneticAnalysisServiceV2.summarize_findings(findings)
-    assert coverage["resolved_snps"] == 29
+    assert coverage["resolved_snps"] == 28
     assert coverage["callset_kind"] == "variant_only"
     assert coverage["coverage_rate"] == 1.0
 

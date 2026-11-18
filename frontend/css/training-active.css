@@ -1,0 +1,351 @@
+/**
+ * 训练执行页（training-active.html）。
+ *
+ * 2026-10-17 从页面里的 269 行内联 `<style>` 抽出来，同时换成和全站一致的纸面语言
+ * （纸白 `--surface` + 1.5px `--brand-brown` 描边 + `4px 4px 0` 硬投影 + 等宽数字）——
+ * 之前这一页是唯一还在用旧蓝色体系（`--accent`/`--panel`）的"异类"页面。
+ *
+ * 约定：
+ * - 数值（计时器、组数、RPE）一律 `var(--font-mono)`；
+ * - 主按钮是蓝（`--accent-2`）配纸白字，危险按钮只用红色描边、不上色块；
+ * - **不要在这里写 `calc(var(--space-*) * -1)`**（plan-tokens 有间距离档位预算，
+ *   且负 margin 会让纸面投影被相邻块吃掉）。
+ * - 有氧/活动度（`[data-modality="cardio"]`）隐藏"组 × 次 / 重量"输入，改显示时长与心率区。
+ */
+
+.training-active-page {
+    min-height: 100vh;
+    background: var(--bg);
+}
+
+/* ── 顶部进度条：吸顶纸条 ─────────────────────────────────────────── */
+
+.training-header {
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    background: var(--surface);
+    border-bottom: 1.5px solid var(--brand-brown);
+    padding: var(--space-3) var(--space-4);
+}
+
+.progress-bar-full {
+    width: 100%;
+    height: 6px;
+    background: var(--overlay-weak);
+    border-radius: 2px;
+    overflow: hidden;
+    margin-bottom: var(--space-2);
+}
+
+.progress-bar-fill-active {
+    height: 100%;
+    background: var(--accent-2);
+    transition: width 0.3s ease;
+}
+
+.training-meta {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--space-2);
+    font-family: var(--font-mono);
+    font-size: var(--text-sm);
+    color: var(--text-muted);
+}
+
+.training-container {
+    max-width: 800px;
+    margin: 0 auto;
+    padding: var(--space-6) var(--space-4);
+}
+
+/* ── 动作展示：一张纸 ─────────────────────────────────────────────── */
+
+.exercise-display {
+    background: var(--surface);
+    border: 1.5px solid var(--brand-brown);
+    border-radius: var(--radius-sm);
+    box-shadow: 4px 4px 0 var(--overlay-weak);
+    padding: var(--space-5);
+    margin-bottom: var(--space-4);
+}
+
+/* 处方类型角标：有氧 / 活动度；力量不显示（大多数情况，别加噪声） */
+.exercise-modality {
+    display: block;
+    width: fit-content;
+    margin: 0 auto var(--space-2);
+    padding: 2px var(--space-2);
+    border: 1px solid var(--brand-brown);
+    border-radius: 999px;
+    font-family: var(--font-mono);
+    font-size: var(--text-2xs);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--brand-brown);
+}
+
+.exercise-gif {
+    width: 100%;
+    max-width: 400px;
+    height: 300px;
+    margin: 0 auto var(--space-4);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--overlay-weak);
+    border-radius: var(--radius-sm);
+    overflow: hidden;
+}
+
+.exercise-gif img {
+    max-width: 100%;
+    max-height: 100%;
+    object-fit: contain;
+}
+
+.exercise-gif.loading {
+    color: var(--text-muted);
+}
+
+.exercise-title {
+    font-family: var(--font-serif);
+    font-size: var(--text-2xl);
+    font-weight: 600;
+    margin-bottom: var(--space-2);
+    text-align: center;
+}
+
+.exercise-specs {
+    text-align: center;
+    color: var(--text-muted);
+    font-family: var(--font-mono);
+    margin-bottom: var(--space-3);
+}
+
+.target-muscles {
+    display: flex;
+    gap: var(--space-2);
+    justify-content: center;
+    flex-wrap: wrap;
+}
+
+.muscle-tag {
+    padding: var(--space-1) var(--space-3);
+    background: var(--overlay-weak);
+    color: var(--brand-ink);
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    font-size: var(--text-xs);
+}
+
+/* ── 数据输入 ─────────────────────────────────────────────────────── */
+
+.data-input-section {
+    background: var(--surface);
+    border: 1.5px solid var(--brand-brown);
+    border-radius: var(--radius-sm);
+    box-shadow: 4px 4px 0 var(--overlay-weak);
+    padding: var(--space-5);
+    margin-bottom: var(--space-4);
+}
+
+.input-group {
+    margin-bottom: var(--space-4);
+}
+
+.input-group:last-child {
+    margin-bottom: 0;
+}
+
+.input-label {
+    display: block;
+    margin-bottom: var(--space-2);
+    font-size: var(--text-sm);
+    color: var(--text-muted);
+}
+
+.input-row {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+}
+
+.input-field {
+    width: 100%;
+    padding: var(--space-3);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-mono);
+    font-size: var(--text-lg);
+}
+
+.input-field:focus {
+    outline: none;
+    border-color: var(--accent-2-text);
+}
+
+.input-unit {
+    font-family: var(--font-mono);
+    font-size: var(--text-sm);
+    color: var(--text-muted);
+    white-space: nowrap;
+}
+
+.rpe-slider {
+    width: 100%;
+    accent-color: var(--accent-2);
+}
+
+.rpe-display {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: var(--space-2);
+    margin-top: var(--space-1);
+}
+
+.rpe-value {
+    font-family: var(--font-mono);
+    font-size: var(--text-xl);
+    font-weight: 600;
+    color: var(--accent-2-text);
+}
+
+/* 心率区提示：有氧才有，用纸面便签的样子 */
+.zone-hint {
+    display: inline-block;
+    padding: var(--space-1) var(--space-3);
+    border: 1px dashed var(--brand-brown);
+    border-radius: var(--radius-sm);
+    font-family: var(--font-mono);
+    font-size: var(--text-sm);
+    color: var(--brand-brown);
+}
+
+/* ── 休息计时 ─────────────────────────────────────────────────────── */
+
+.rest-timer {
+    background: var(--surface);
+    border: 1.5px solid var(--brand-brown);
+    border-radius: var(--radius-sm);
+    box-shadow: 4px 4px 0 var(--overlay-weak);
+    padding: var(--space-5);
+    margin-bottom: var(--space-4);
+    text-align: center;
+}
+
+.rest-timer.hidden {
+    display: none;
+}
+
+.timer-label {
+    font-size: var(--text-sm);
+    color: var(--text-muted);
+    margin-bottom: var(--space-2);
+}
+
+.timer-display {
+    font-family: var(--font-mono);
+    font-size: 3rem;
+    font-weight: 700;
+    color: var(--brand-red);
+    margin-bottom: var(--space-3);
+}
+
+.timer-progress {
+    width: 100%;
+    height: 8px;
+    background: var(--overlay-weak);
+    border-radius: 4px;
+    overflow: hidden;
+}
+
+.timer-progress-fill {
+    height: 100%;
+    background: var(--brand-red);
+    transition: width 0.3s linear;
+}
+
+/* ── 操作按钮 ─────────────────────────────────────────────────────── */
+
+.action-buttons {
+    display: flex;
+    gap: var(--space-3);
+    margin-bottom: var(--space-3);
+}
+
+.action-btn {
+    flex: 1;
+    padding: var(--space-3) var(--space-4);
+    border: 1.5px solid var(--brand-brown);
+    border-radius: var(--radius-sm);
+    font-family: inherit;
+    font-size: var(--text-base);
+    font-weight: 500;
+    cursor: pointer;
+    transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.action-btn:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+}
+
+.action-btn-primary {
+    background: var(--accent-2);
+    border-color: var(--accent-2);
+    color: var(--text-on-accent);
+    box-shadow: 3px 3px 0 var(--brand-brown);
+}
+
+.action-btn-primary:hover:not(:disabled) {
+    transform: translateY(-1px);
+    box-shadow: 4px 4px 0 var(--brand-brown);
+}
+
+.action-btn-secondary {
+    background: var(--surface);
+    color: var(--text);
+}
+
+.action-btn-secondary:hover:not(:disabled) {
+    background: var(--overlay-weak);
+}
+
+/* 危险动作只用红色描边：不要红色实心块，它离主按钮太近，会被误点 */
+.action-btn-danger {
+    background: transparent;
+    color: var(--brand-red);
+    border-color: var(--brand-red);
+}
+
+.action-btn-danger:hover:not(:disabled) {
+    background: var(--valence-tint-risk);
+}
+
+.session-timer {
+    text-align: center;
+    padding: var(--space-3);
+    color: var(--text-muted);
+    font-family: var(--font-mono);
+}
+
+/* ── 处方分支：有氧/活动度不显示"组 × 次 / 重量" ─────────────────── */
+
+[data-modality="cardio"] .strength-only,
+[data-modality="mobility"] .strength-only {
+    display: none;
+}
+
+/* 力量动作不需要有氧那一组输入 */
+[data-modality="strength"] .cardio-only {
+    display: none;
+}
+
+[data-modality="strength"] .exercise-modality {
+    display: none;
+}

@@ -1,6 +1,6 @@
 """基因倾向规则 - 有氧/无氧占比调整（优先级 80/75/70）
 
-基于 ACTN3、ACE 等基因调整训练类型占比。
+基于 ACTN3、PPARGC1A、PPARA、FTO/PPARG 等基因调整训练类型占比。
 
 注意（已知语义，见 CLAUDE.md 待办）：``cardio_ratio`` / ``strength_ratio`` 是**赋值**动作，
 多条规则命中时按优先级降序应用 → **最后应用（优先级最低）者生效**，因此训练目标只在没有
@@ -14,57 +14,7 @@ _VERSION = Config.RULES_VERSION
 _SOURCE = "gene_panel_v3.json"
 
 GENETIC_BIAS_RULES = [
-    # Rule 9: 超级耐力型
-    {
-        'id': 'bias_001',
-        'name': '超级耐力型',
-        'priority': 80,
-        'layer': _LAYER,
-        'version': _VERSION,
-        'source': _SOURCE,
-        'trigger': {
-            'genes': ['ACTN3', 'ACE'],
-            'genotypes': {
-                'ACTN3': ['TT'],
-                'ACE': ['II']
-            },
-            'and_logic': True
-        },
-        'actions': [
-            {
-                'type': 'cardio_ratio',
-                'value': 0.70,
-                'reason': '慢肌纤维优势 + 最佳心血管适应能力'
-            }
-        ]
-    },
-
-    # Rule 10: 超级爆发力型
-    {
-        'id': 'bias_002',
-        'name': '超级爆发力型',
-        'priority': 80,
-        'layer': _LAYER,
-        'version': _VERSION,
-        'source': _SOURCE,
-        'trigger': {
-            'genes': ['ACTN3', 'ACE'],
-            'genotypes': {
-                'ACTN3': ['CC'],
-                'ACE': ['DD']
-            },
-            'and_logic': True
-        },
-        'actions': [
-            {
-                'type': 'strength_ratio',
-                'value': 0.70,
-                'reason': '快肌纤维优势，爆发力倾向'
-            }
-        ]
-    },
-
-    # Rule 11: 单独耐力倾向
+    # 耐力倾向
     {
         'id': 'bias_003',
         'name': '耐力倾向',
@@ -73,10 +23,9 @@ GENETIC_BIAS_RULES = [
         'version': _VERSION,
         'source': _SOURCE,
         'trigger': {
-            'genes': ['ACTN3', 'ACE'],
+            'genes': ['ACTN3'],
             'genotypes': {
-                'ACTN3': ['TT'],
-                'ACE': ['II']
+                'ACTN3': ['TT']
             },
             'or_logic': True
         },
@@ -89,7 +38,7 @@ GENETIC_BIAS_RULES = [
         ]
     },
 
-    # Rule 12: 单独爆发力倾向
+    # 爆发力倾向
     {
         'id': 'bias_004',
         'name': '爆发力倾向',
@@ -98,10 +47,9 @@ GENETIC_BIAS_RULES = [
         'version': _VERSION,
         'source': _SOURCE,
         'trigger': {
-            'genes': ['ACTN3', 'ACE'],
+            'genes': ['ACTN3'],
             'genotypes': {
-                'ACTN3': ['CC'],
-                'ACE': ['DD']
+                'ACTN3': ['CC']
             },
             'or_logic': True
         },
@@ -114,7 +62,7 @@ GENETIC_BIAS_RULES = [
         ]
     },
 
-    # Rule 13: 代谢效率高
+    # 代谢效率高
     {
         'id': 'bias_005',
         'name': '代谢效率高',
@@ -139,7 +87,7 @@ GENETIC_BIAS_RULES = [
         ]
     },
 
-    # Rule 14: 肥胖风险高
+    # 肥胖风险高
     {
         'id': 'bias_006',
         'name': '肥胖风险管理',

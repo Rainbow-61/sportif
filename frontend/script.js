@@ -41,9 +41,39 @@ function jitterWordmark(root) {
   });
 }
 
+/**
+ * 登录成功后只播一次转场动画的标记（`login-app.js` 写入，`initSplashScreen()` 消费）。
+ *
+ * 产品 2026-10-17：转场动画只在**两个**场合出现 ——
+ *   ① 登录成功后的第一跳（`index.html` 的 `data-splash="after-login"`）；
+ *   ② 每次进入「我的」（`my.html` 的 `data-splash="always"`）。
+ * 其余页面的 splash 标记已整块删除：每个页面切换都盖一层 2.9 秒的遮罩，
+ * 在"翻页"这种高频动作上就是纯粹的拖慢（产品原话：有点冗杂）。
+ */
+const SPLASH_AFTER_LOGIN_KEY = 'sportif-splash-after-login';
+
+/** 读一次就清掉：刷新页面不该重播。sessionStorage 不可用（隐私模式）时按"不该播"处理。 */
+function consumeSplashAfterLogin() {
+  try {
+    const pending = window.sessionStorage.getItem(SPLASH_AFTER_LOGIN_KEY) === '1';
+    window.sessionStorage.removeItem(SPLASH_AFTER_LOGIN_KEY);
+    return pending;
+  } catch (error) {
+    return false;
+  }
+}
+
 function initSplashScreen() {
   const splash = document.getElementById('splashScreen');
   if (!splash) return;
+
+  // data-splash 缺省 = always（我的页），after-login = 只有登录后首跳才播。
+  // ⚠️ after-login 的块在 CSS 里默认 `display: none`：万一本脚本没跑（出错/被拦），
+  //    页面照常可读，不会停在一块永远不消失的遮罩上。
+  if (splash.dataset.splash === 'after-login' && !consumeSplashAfterLogin()) {
+    splash.remove();
+    return;
+  }
 
   // 每次转场随机一次："if" 的颜色 + 每个字的位置（都在动手效之前准备好）
   const ifPart = splash.querySelector('.splash-screen__if');
@@ -139,14 +169,12 @@ const translations = {
     my_tab_membership: 'Membership',
     my_tab_settings: 'Settings',
     my_tab_privacy: 'Privacy & Security',
-    my_membership_title: 'Current Membership',
     my_free_desc: 'Basic training features',
     my_current: 'Current',
     my_current_badge: '✓ Current',
     my_free_feature_1: 'Basic training plans',
     my_free_feature_2: 'Exercise library',
     my_free_feature_3: 'Training records',
-    my_upgrade_title: 'Upgrade Benefits',
     my_premium_desc: 'Personalized training',
     my_per_month: '/month',
     my_premium_feature_1: 'Smart plan adjustments',
@@ -163,8 +191,11 @@ const translations = {
     my_upgrade: 'Upgrade',
     my_account_info: 'Account Information',
     my_nickname: 'Nickname',
+    my_nickname_placeholder: 'Enter a nickname',
+    my_nickname_note: 'Falls back to the email prefix when left empty.',
     my_email_label: 'Email',
     my_email_note: 'Email cannot be changed',
+    my_stats_error: 'Training statistics are temporarily unavailable. Please refresh.',
     my_save: 'Save',
     my_change_password: 'Change Password',
     my_current_password: 'Current Password',
@@ -284,14 +315,12 @@ const translations = {
     my_tab_membership: '权益管理',
     my_tab_settings: '账户设置',
     my_tab_privacy: '隐私安全',
-    my_membership_title: '当前权益',
     my_free_desc: '基础训练功能',
     my_current: '当前',
     my_current_badge: '✓ 当前',
     my_free_feature_1: '基础训练计划',
     my_free_feature_2: '动作教学库',
     my_free_feature_3: '训练记录',
-    my_upgrade_title: '升级权益',
     my_premium_desc: '个性化训练',
     my_per_month: '/月',
     my_premium_feature_1: '智能训练计划调整',
@@ -308,8 +337,11 @@ const translations = {
     my_upgrade: '升级',
     my_account_info: '账户信息',
     my_nickname: '昵称',
+    my_nickname_placeholder: '输入昵称',
+    my_nickname_note: '不填写时显示邮箱前缀。',
     my_email_label: '邮箱',
     my_email_note: '邮箱地址无法修改',
+    my_stats_error: '暂时读不到训练统计，请刷新重试。',
     my_save: '保存',
     my_change_password: '修改密码',
     my_current_password: '当前密码',
@@ -586,12 +618,12 @@ document.addEventListener('DOMContentLoaded', () => {
 // 基因名会出现在很多地方：基因页/详情页的卡片、体质画像悬停卡片、计划页"科学依据"，
 // 还有后端返回的规则解释与证据文本（`explanation` / `evidence_note` / `training_impact`），
 // 靠"在每个模板里手写 <em>"必然漏。所以做成**渲染后统一处理**：
-//   · 词表来自现役面板的 29 个基因符号（+/backend/gene_panel_v3.json 对齐）；
+//   · 词表来自现役面板的 28 个基因符号（+/backend/gene_panel_v3.json 对齐）；
 //   · 只改文本节点，且绝不进入 <script>/<style>/<textarea>、也不重复包裹已处理过的节点；
 //   · MutationObserver 监听后续动态渲染（防抖，且不会自激）。
 // tests/gene-name-italic.test.mjs 守住这条链路。
 const GENE_SYMBOLS = [
-  'ACE', 'ACTN3', 'ADRB2', 'ADRB3', 'AMPD1', 'CHST3', 'COL12A1', 'COL1A1', 'COL5A1',
+  'ACTN3', 'ADRB2', 'ADRB3', 'AMPD1', 'CHST3', 'COL12A1', 'COL1A1', 'COL5A1',
   'CRP', 'FTO', 'GDF5', 'HIF1A', 'IGF1', 'IL6', 'KCNQ1', 'LMNA', 'MMP3', 'MYBPC3',
   'NAT2', 'PAPSS2', 'PPARA', 'PPARD', 'PPARG', 'PPARGC1A', 'SMOC1', 'SOD2', 'TNF', 'VEGFA',
 ];

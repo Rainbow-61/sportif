@@ -50,7 +50,7 @@ test('每个 MuscleGroup 都有标签与相关基因', () => {
 
 test('相关基因只引用面板里真实存在的基因符号', () => {
   const panelGenes = new Set([
-    'ACE', 'ACTN3', 'ADRB2', 'ADRB3', 'AMPD1', 'CHST3', 'COL12A1', 'COL1A1', 'COL5A1',
+    'ACTN3', 'ADRB2', 'ADRB3', 'AMPD1', 'CHST3', 'COL12A1', 'COL1A1', 'COL5A1',
     'CRP', 'FTO', 'GDF5', 'HIF1A', 'IGF1', 'IL6', 'KCNQ1', 'LMNA', 'MMP3', 'MYBPC3',
     'NAT2', 'PAPSS2', 'PPARA', 'PPARD', 'PPARG', 'PPARGC1A', 'SMOC1', 'SOD2', 'TNF',
     'VEGFA',

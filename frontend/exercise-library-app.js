@@ -33,6 +33,8 @@
     exerciseModal: document.getElementById('exerciseModal'),
     modalGif: document.getElementById('modalGif'),
     modalName: document.getElementById('modalName'),
+    modalNameEn: document.getElementById('modalNameEn'),
+    modalNote: document.getElementById('modalNote'),
     modalBodyPart: document.getElementById('modalBodyPart'),
     modalTarget: document.getElementById('modalTarget'),
     modalEquipment: document.getElementById('modalEquipment'),
@@ -57,6 +59,42 @@
 
     // 显示推荐动作
     showRecommendedExercises();
+  }
+
+  /**
+   * 卡片主标题用哪个名字：有中文名就用中文名，否则原样英文（**不伪造**）。
+   * 英文名放副标题，用户照样能把"训练计划里的中文动作"和这里对上。
+   */
+  function displayName(exercise) {
+    return exercise.name_zh || exercise.name;
+  }
+
+  /**
+   * 搜索用的文本：中英名 + 别名 + 部位/器械/目标肌群的**当前语言名**。
+   * 以前只拼了 `exercise.name`（英文），所以输入"卧推"永远搜不到。
+   */
+  function searchHaystack(exercise) {
+    return [
+      exercise.name,
+      exercise.name_zh,
+      ...(exercise.aliases || []),
+      getDisplayName('bodyPart', exercise.body_part),
+      getDisplayName('equipment', exercise.equipment),
+      getDisplayName('target', exercise.target),
+    ].filter(Boolean).join(' ');
+  }
+
+  /** 排序用的语言（中文按拼音、英文按字母） */
+  function sortLocale() {
+    const lang = typeof window.currentLang === 'function'
+      ? window.currentLang()
+      : (localStorage.getItem('sportif-lang') || 'zh');
+    return lang === 'en' ? 'en' : 'zh-Hans-CN';
+  }
+
+  /** 是否处于"有查询条件"的状态（搜索词或筛选项任一） */
+  function hasQuery() {
+    return Boolean(currentFilter.search || currentFilter.value);
   }
 
   /**
@@ -118,9 +156,10 @@
         currentFilter.value = null;
         renderFilterOptions();
 
-        if (isSearchActive) {
-          applyFilters();
-        }
+        // ⚠️ 以前这里只有 `isSearchActive` 为真时才 applyFilters() ——
+        // 于是"在推荐页直接点筛选"永远没反应（必须先搜索一次才行）。
+        // 筛选本身就是一次查询，无条件应用。
+        applyFilters();
       });
     });
 
@@ -131,7 +170,7 @@
     // 语言切换
     document.addEventListener('languageChanged', () => {
       renderFilterOptions();
-      if (isSearchActive) {
+      if (hasQuery()) {
         applyFilters();
       } else {
         showRecommendedExercises();
@@ -148,11 +187,13 @@
     if (!searchTerm && !currentFilter.value) {
       // 没有搜索词也没有筛选，显示推荐
       isSearchActive = false;
+      currentFilter.search = '';
       showRecommendedExercises();
       return;
     }
 
-    currentFilter.search = searchTerm.toLowerCase();
+    // 归一化交给 dataset.matches()，这里只存原文（中文不做小写化）
+    currentFilter.search = searchTerm;
     isSearchActive = true;
     applyFilters();
   }
@@ -179,11 +220,12 @@
     const recommended = [];
 
     recommendedBodyParts.forEach(part => {
-      const exercises = allExercises
-        .filter(e => e.body_part === part)
-        .slice(0, 3); // 每个部位取3个
-      console.log(`Found ${exercises.length} exercises for ${part}`);
-      recommended.push(...exercises);
+      const pool = allExercises.filter(e => e.body_part === part);
+      // 优先推**有中文名**的动作：否则首屏十几张卡片全是英文，
+      // 用户第一眼就会以为"这个库根本没有中文"（正是这次报的问题）。
+      const withChineseName = pool.filter(e => e.name_zh);
+      const picked = (withChineseName.length >= 3 ? withChineseName : pool).slice(0, 3);
+      recommended.push(...picked);
     });
 
     console.log('Total recommended:', recommended.length);
@@ -247,10 +289,9 @@
 
         renderFilterOptions();
 
-        if (isSearchActive || currentFilter.value) {
-          isSearchActive = true;
-          applyFilters();
-        }
+        // 选了筛选项就是一次查询（清空时若还有搜索词，继续按搜索词过滤）
+        isSearchActive = hasQuery();
+        applyFilters();
       });
     });
   }
@@ -281,37 +322,33 @@
 
   /**
    * 应用筛选
+   *
+   * 搜索走 `exerciseDataset.matches()`：归一化 + 中英名/别名/部位/器械/目标肌群多字段 + 多词 AND。
+   * 以前只 `exercise.name.toLowerCase().includes()`，中文输入必然 0 结果。
    */
   function applyFilters() {
-    // 筛选
-    filteredExercises = allExercises.filter(exercise => {
-      // 搜索词筛选
-      if (currentFilter.search) {
-        const searchLower = currentFilter.search;
-        const nameLower = exercise.name.toLowerCase();
-        if (!nameLower.includes(searchLower)) {
-          return false;
-        }
+    const dataset = window.exerciseDataset;
+
+    filteredExercises = allExercises.filter((exercise) => {
+      if (currentFilter.search && !dataset.matches(searchHaystack(exercise), currentFilter.search)) {
+        return false;
       }
 
-      // 分类筛选
       if (currentFilter.value) {
-        if (currentFilter.type === 'bodyPart' && exercise.body_part !== currentFilter.value) {
-          return false;
-        }
-        if (currentFilter.type === 'equipment' && exercise.equipment !== currentFilter.value) {
-          return false;
-        }
-        if (currentFilter.type === 'target' && exercise.target !== currentFilter.value) {
-          return false;
-        }
+        const field = {
+          bodyPart: 'body_part',
+          equipment: 'equipment',
+          target: 'target',
+        }[currentFilter.type];
+        if (field && exercise[field] !== currentFilter.value) return false;
       }
 
       return true;
     });
 
-    // 排序 - 按名称
-    filteredExercises.sort((a, b) => a.name.localeCompare(b.name));
+    // 排序按**当前语言显示的名字**（中文按拼音、英文按字母），否则中文列表会按英文名乱序
+    const locale = sortLocale();
+    filteredExercises.sort((a, b) => displayName(a).localeCompare(displayName(b), locale));
 
     renderExercises();
   }
@@ -343,11 +380,16 @@
 
   /**
    * 渲染单个动作卡片
+   *
+   * 主标题 = 中文名（没有中文名就显示英文，不伪造）；副标题 = 另一种语言的名字，
+   * 这样"训练计划里的中文动作"和这里的卡片能对上。
    */
   function renderExerciseCard(exercise) {
     const gifUrl = window.exerciseDataset.getGifUrl(exercise);
     const bodyPartName = getDisplayName('bodyPart', exercise.body_part);
     const equipmentName = getDisplayName('equipment', exercise.equipment);
+    const title = displayName(exercise);
+    const subtitle = exercise.name_zh ? exercise.name : '';
 
     return `
       <div class="exercise-card panel reveal" data-exercise-id="${exercise.id}">
@@ -355,7 +397,8 @@
           <img src="${gifUrl}" alt="${exercise.name}" loading="lazy" />
         </div>
         <div class="exercise-card-content">
-          <h3 class="exercise-card-title">${exercise.name}</h3>
+          <h3 class="exercise-card-title">${title}</h3>
+          ${subtitle ? `<p class="exercise-card-subtitle">${subtitle}</p>` : ''}
           <div class="exercise-card-meta">
             <span class="exercise-badge">${bodyPartName}</span>
             <span class="exercise-badge secondary">${equipmentName}</span>
@@ -379,34 +422,42 @@
 
   /**
    * 显示动作详情
+   *
+   * 详情（分步说明）不在首屏索引里，第一次点开时才拉 `exercises-detail.json`；
+   * 所以这里先开卡片、再 await，说明区先给一句"加载中"。
    */
-  function showExerciseDetail(exerciseId) {
+  async function showExerciseDetail(exerciseId) {
     const exercise = allExercises.find(e => e.id === exerciseId);
     if (!exercise) return;
 
     const gifUrl = window.exerciseDataset.getGifUrl(exercise);
-    const instructions = window.exerciseDataset.getInstructions(exercise);
 
     elements.modalGif.src = gifUrl;
-    elements.modalName.textContent = exercise.name;
+    // 主标题与副标题：中文名优先，另一种语言退到副标题（没有中文名时副标题为空）
+    elements.modalName.textContent = displayName(exercise);
+    if (elements.modalNameEn) {
+      elements.modalNameEn.textContent = exercise.name_zh ? exercise.name : '';
+    }
     elements.modalBodyPart.textContent = getDisplayName('bodyPart', exercise.body_part);
     elements.modalTarget.textContent = getDisplayName('target', exercise.target);
     elements.modalEquipment.textContent = getDisplayName('equipment', exercise.equipment);
 
-    // 处理说明 - 可能是字符串或数组
-    let instructionSteps = [];
-    if (typeof instructions === 'string') {
-      instructionSteps = [instructions];
-    } else if (Array.isArray(instructions)) {
-      instructionSteps = instructions;
-    }
-
-    elements.modalInstructions.innerHTML = instructionSteps.map(step =>
-      `<li>${step}</li>`
-    ).join('');
+    elements.modalInstructions.innerHTML = `<li>${t('library_detail_loading')}</li>`;
+    if (elements.modalNote) elements.modalNote.textContent = '';
 
     elements.exerciseModal.classList.add('active');
     document.body.style.overflow = 'hidden';
+
+    await window.exerciseDataset.loadDetails();
+    if (!elements.exerciseModal.classList.contains('active')) return; // 等待期间被关掉了
+
+    const steps = window.exerciseDataset.getInstructionSteps(exercise);
+    elements.modalInstructions.innerHTML = steps.length
+      ? steps.map(step => `<li>${step}</li>`).join('')
+      : `<li>${t('library_detail_unavailable')}</li>`;
+    if (elements.modalNote && steps.length) {
+      elements.modalNote.textContent = t('library_detail_lang_note');
+    }
   }
 
   /**

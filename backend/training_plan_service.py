@@ -114,7 +114,10 @@ def generate_plan(
     if fitness_level not in INTENSITY_BASELINE:
         fitness_level = "中级"
 
-    base_intensity = INTENSITY_BASELINE[fitness_level]
+    # 强度基线单独留一份：base_intensity 随后会被 intensity_modifier 乘掉，
+    # 而反馈调整重算未来会话时需要"未缩放的基线"（见 rematerialize_future_sessions）。
+    intensity_baseline = INTENSITY_BASELINE[fitness_level]
+    base_intensity = intensity_baseline
     template = TRAINING_TEMPLATES[goal]
 
     # 将字符串 user_id 转换为 UUID
@@ -191,7 +194,23 @@ def generate_plan(
         plan.rest_days_per_week = recommendations['rest_days']
         plan.intensity_modifier = recommendations['intensity_modifier']
         plan.volume_modifier = recommendations['volume_modifier']
-        plan.genetic_adjustment = _build_adjustment_metadata(recommendations)
+        plan.genetic_adjustment = _build_adjustment_metadata(
+            recommendations,
+            generation_inputs={
+                'fitness_level': fitness_level,
+                'intensity_baseline': intensity_baseline,
+                'available_days_per_week': available_days_per_week,
+                'duration_weeks': duration_weeks,
+            },
+        )
+
+    # 训练量系数：作用于生成动作的"组 × 次"总量（无基因数据时为 1.0）。
+    # 以前它只写进 plan.volume_modifier 供展示，生成动作时完全没被读过，
+    # 于是规则说"训练量 -15%"时组数一次都没变。
+    if recommendations and recommendations.get('volume_modifier') is not None:
+        volume_modifier = recommendations['volume_modifier']
+    else:
+        volume_modifier = 1.0
 
     session.add(plan)
     session.flush()
@@ -226,16 +245,18 @@ def generate_plan(
             ]
 
             exercises_data = _build_exercises_data(
-                session, adjusted_exercises, week_intensity
+                session, adjusted_exercises, week_intensity, volume_modifier
             )
 
             # 第一周第一次训练添加支持肌群训练
             if recommendations and week == 1 and session_idx == 0:
+                support_sets, support_reps = _scale_volume(3, 12, volume_modifier)
                 for support_ex in recommendations.get('support_exercises', []):
                     exercises_data.append({
                         'name': support_ex,
-                        'sets': 3,
-                        'reps': 12,
+                        'modality': MODALITY_STRENGTH,
+                        'sets': support_sets,
+                        'reps': support_reps,
                         'weight': 0,
                         'note': '基因建议：支持肌群训练'
                     })
@@ -266,17 +287,26 @@ def generate_plan(
     return plan
 
 
-def _build_adjustment_metadata(recommendations: dict) -> dict:
+def _build_adjustment_metadata(recommendations: dict, generation_inputs: Optional[dict] = None) -> dict:
     """把解释文本与规则元数据合并成计划里的 ``genetic_adjustment``。
 
     解释由 :class:`GeneticExplainer` 生成（LLM 或模板）；其余字段是**可追溯性**：
     规则库版本、被质量门控拦下的位点、占比覆盖冲突、被夹紧的数值、限制与就医提示。
     都放在同一个 JSON 列里，避免为此改表结构（``create_all()`` 不会给旧表加列）。
+
+    ``baseline_parameters`` 是基因基线的**数值快照**（见 :func:`_genetic_baseline_parameters`）：
+    没有它，"基因当初把强度设成多少"在反馈调整覆盖 ``plan.*`` 之后就查不回来了。
+
+    ``generation_inputs`` 记录**生成参数**（强度基线 / 可用天数 / 周数）：
+    反馈调整要把新参数重新落到未来会话上时必须用它复算某一周的强度
+    （见 :func:`rematerialize_future_sessions`），否则只能瞎猜。
     """
     explanation = dict(recommendations.get('explanation') or {})
     explanation.update({
         'rules_version': recommendations.get('rules_version'),
         'triggered_rules': recommendations.get('triggered_rules', []),
+        'baseline_parameters': _genetic_baseline_parameters(recommendations),
+        'generation_inputs': dict(generation_inputs or {}),
         'quality_gate': recommendations.get('quality_gate', {}),
         'conflicts': recommendations.get('conflicts', []),
         'clamps_applied': recommendations.get('clamps_applied', []),
@@ -291,15 +321,116 @@ def _build_adjustment_metadata(recommendations: dict) -> dict:
     return explanation
 
 
+def _scale_volume(planned_sets: int, planned_reps: int, volume: float) -> tuple:
+    """把训练量系数作用到"组 × 次"的**总量**上，返回整数 ``(组数, 每组次数)``。
+
+    **为什么不是简单地乘组数**：组数只能是整数，取整会把系数整个吃掉或过度放大。
+    实测（``planned_sets=3, planned_reps=12``）：
+
+    - ``round(3 × 0.85) == 3`` → 该规则**完全没生效**（这正是本函数要修的缺陷类型）；
+    - ``floor(3 × 0.85) == 2`` → -15% 被放大成 -33%。
+
+    所以先按系数定组数，余量交给每组次数吸收，使实际总量贴近 ``volume``；
+    ``volume=1.0`` 时输出与旧实现逐位一致（调用方可放心复用）。
+    """
+    volume = 1.0 if volume is None else float(volume)
+    if volume <= 0:
+        volume = 1.0
+
+    target_volume = planned_sets * planned_reps * volume
+    sets = max(1, int(round(planned_sets * volume)))
+    reps = max(1, int(round(target_volume / sets)))
+    return sets, reps
+
+
+def _prescribe(intensity: float, volume: float = 1.0) -> dict:
+    """由强度系数与训练量系数得到动作处方（组数 / 每组次数 / RPE / 强度）。
+
+    ⚠️ **生成与"反馈后重算未来会话"必须共用这一个公式**：:func:`_build_exercises_data`
+    与 :func:`rematerialize_future_sessions` 都调用它。分成两份实现的话，
+    同一条规则在"新计划"和"调整后的老计划"上会算出不同的组数。
+
+    ⚠️ **只适用于力量动作**。有氧（跑步/骑行/跳绳…）走 :func:`_cardio_prescription`：
+    给跑步写"3 组 × 10 次"是**错误信息**，用户会照着做（产品 2026-10-17 报的就是这个）。
+    """
+    planned_sets = int(3 + intensity * 2)
+    planned_reps = int(10 + (1 - intensity) * 5)
+    sets, reps = _scale_volume(planned_sets, planned_reps, volume)
+    return {
+        'sets': sets,
+        'reps': reps,
+        'rpe': round(6 + intensity * 3, 1),
+        'intensity': intensity,
+    }
+
+
+#: 处方类型。训练执行页据此决定"这一项怎么记成绩"：
+#: 力量 = 组 × 次（可选重量），有氧 = 时长 / 距离 / 心率区，活动度 = 时长（无重量、无心率区）。
+MODALITY_STRENGTH = "strength"
+MODALITY_CARDIO = "cardio"
+MODALITY_MOBILITY = "mobility"
+
+#: ⚠️ `ExerciseLibrary.category` 的取值**是英文**（compound / isolation / cardio / core），
+#: 不是动作库页面那套中文（器械/自重/有氧）—— 两个数据源不同，别只匹配中文。
+CARDIO_CATEGORIES = frozenset({"cardio", "有氧"})
+MOBILITY_CATEGORIES = frozenset({"mobility", "stretch", "flexibility", "拉伸", "活动度"})
+
+#: 兜底：老计划里的动作没有 `modality` 字段，执行页靠这张表（+ 名称关键词）认有氧。
+#: 与 `_cardio_prescription` 一样属于"数据是旧的就别装作新的"的兼容层。
+CARDIO_EXERCISE_NAMES = frozenset({
+    "跑步", "快走", "骑行", "跳绳", "游泳", "椭圆机", "动感单车", "划船机", "爬楼机", "开合跳",
+})
+
+
+def _modality_for(exercise) -> str:
+    """动作类别 → 处方类型。认不出的一律按力量记（宁可多给组次，也别把力量动作变成"有氧"）。"""
+    category = (getattr(exercise, "category", None) or "").strip().lower()
+    if category in CARDIO_CATEGORIES:
+        return MODALITY_CARDIO
+    if category in MOBILITY_CATEGORIES:
+        return MODALITY_MOBILITY
+    return MODALITY_STRENGTH
+
+
+def _cardio_prescription(intensity: float, *, mobility: bool = False) -> dict:
+    """有氧 / 活动度处方：**时长** + **目标心率区**（距离由用户按实际填，不预设）。
+
+    强度越高 → 时间略短、心率区更高。有氧的"强度系数"含义与力量不同（这里是强度而非组数），
+    所以不能套 `_prescribe`。
+
+    Returns:
+        ``{"duration_minutes": int, "target_zone": "Z2" | "Z2-Z3" | "Z3" | None}``
+    """
+    if mobility:
+        # 拉伸/活动度不谈强度也不谈心率区，只给一个时长
+        return {"duration_minutes": 10, "target_zone": None}
+
+    clamped = min(max(float(intensity or 0.7), 0.7), 1.0)
+    duration = int(round(40 - (clamped - 0.7) * 25))  # 0.7 → 40 分钟；1.0 → 33 分钟
+    if clamped < 0.8:
+        zone = "Z2"
+    elif clamped < 0.9:
+        zone = "Z2-Z3"
+    else:
+        zone = "Z3"
+    return {"duration_minutes": max(15, duration), "target_zone": zone}
+
+
+
 def _build_exercises_data(
     session: Session,
     exercise_names: list,
     intensity: float,
+    volume: float = 1.0,
     unresolved: set = None,
 ) -> list:
     """Build exercise data with intensity parameters.
 
     Args:
+        intensity: 强度系数（决定组数基数与每组次数方向），来自计划强度调整。
+        volume: 训练量系数（``plan.volume_modifier``）。作用在"组 × 次"的总量上，
+            见 :func:`_scale_volume`；``1.0`` 表示不调整。**此前该系数只写库与展示、
+            从未影响生成的动作**，规则说"训练量 -15%"时组数一次都没变过。
         unresolved: 传入集合时，把"动作库里查不到的名字"记录进去。查不到的动作会被**移除**
             （而不是塞一条没有 id 的空动作）；把它记下来是为了让上层能说明原因，
             而不是让动作静默消失。
@@ -314,20 +445,43 @@ def _build_exercises_data(
                 unresolved.add(raw_name)
             continue
 
-        base_sets = 3
-        base_reps = 10
+        # 处方（组数/次数/RPE/强度）统一由 _prescribe 给出：生成与反馈重算共用同一公式。
+        # 有氧动作换 `_cardio_prescription`（时长/心率区），不再给"组 × 次"。
+        modality = _modality_for(exercise)
 
-        rpe = 6 + intensity * 3
+        if modality in (MODALITY_CARDIO, MODALITY_MOBILITY):
+            cardio = _cardio_prescription(intensity, mobility=(modality == MODALITY_MOBILITY))
+            exercises_data.append({
+                "exercise_id": str(exercise.id),
+                "exercise_name": exercise.name,
+                "name": exercise.name,  # 前端需要的字段
+                "modality": modality,
+                "duration_minutes": cardio["duration_minutes"],
+                "target_zone": cardio["target_zone"],
+                # 组数/次数/重量对这类动作没有意义 → 显式 None，前端据此不渲染那些输入框
+                "sets": None,
+                "reps": None,
+                "weight": None,
+                "rpe": None,
+                "intensity": intensity,
+                "difficulty": exercise.difficulty_level,
+            })
+            continue
+
+        prescription = _prescribe(intensity, volume)
 
         exercises_data.append({
             "exercise_id": str(exercise.id),
             "exercise_name": exercise.name,
             "name": exercise.name,  # 前端需要的字段
-            "sets": int(base_sets + intensity * 2),
-            "reps": int(base_reps + (1 - intensity) * 5),
-            "rpe": round(rpe, 1),
-            "intensity": intensity,
+            "modality": MODALITY_STRENGTH,
+            "sets": prescription['sets'],
+            "reps": prescription['reps'],
+            "rpe": prescription['rpe'],
+            "intensity": prescription['intensity'],
             "difficulty": exercise.difficulty_level
+            # ⚠️ 刻意不给 `weight`：建议重量需要 1RM / 体重 / 器械，系统没有这些数据。
+            # 以前这里若给个常数（60kg）用户会照着练 —— 重量只能由用户自己填。
         })
 
     return exercises_data
@@ -449,6 +603,27 @@ def _plan_parameters(plan: TrainingPlan) -> dict:
     return {field: getattr(plan, field) for field in _PLAN_PARAMETER_FIELDS}
 
 
+def _genetic_baseline_parameters(recommendations: dict) -> dict:
+    """基因基线的**数值快照**（键与 :data:`_PLAN_PARAMETER_FIELDS` 一致）。
+
+    背景：``genetic_adjustment`` 原本只记溯源（命中规则 / 质量门控 / 冲突 / 解释），
+    **一个数值都没有**；而反馈调整会按设计覆盖 ``plan.aerobic_ratio`` 等五列。
+    于是"基因当初把强度设成多少"在反馈调整之后就查不到了 —— 重跑引擎可以反推，
+    但那依赖规则代码不变（改规则会递增 ``RULES_VERSION``，旧版实现不保留），因此不可复现。
+    这里在生成时把基线数值钉进同一个 JSON，让"溯源不可变"同时覆盖"数值不可变"。
+
+    注意：``recommendations`` 里的休息日字段叫 ``rest_days``，落库字段叫 ``rest_days_per_week``。
+    """
+    from_recommendations = {
+        'aerobic_ratio': recommendations.get('aerobic_ratio'),
+        'strength_ratio': recommendations.get('strength_ratio'),
+        'rest_days_per_week': recommendations.get('rest_days'),
+        'intensity_modifier': recommendations.get('intensity_modifier'),
+        'volume_modifier': recommendations.get('volume_modifier'),
+    }
+    return {field: from_recommendations.get(field) for field in _PLAN_PARAMETER_FIELDS}
+
+
 def build_feedback_profile(
     session: Session,
     plan_id: str,
@@ -505,6 +680,240 @@ def build_feedback_profile(
         'interpreter_notes': signals.get('notes'),
     }
     return profile
+
+
+def _session_week(session_date: datetime, plan: TrainingPlan) -> int:
+    """会话属于计划的第几周。
+
+    与 `generate_plan` 的 ``session_date = 起点 + (week-1)*7 + session_idx`` 对应，
+    所以用日期差反推即可，不依赖会话的迭代顺序。
+    """
+    start = plan.started_at or plan.created_at
+    if not start or not session_date:
+        return 1
+    return max(1, (session_date.date() - start.date()).days // 7 + 1)
+
+
+def recompute_plan_current_week(
+    session: Session,
+    plan: TrainingPlan,
+    *,
+    today: Optional[datetime] = None,
+) -> int:
+    """按"今天"重算 `plan.current_week`（改期之后必须调）。
+
+    以前 `current_week` 只在生成时写一次、之后除了按周推进就再也不动 —— 于是把计划
+    整体挪一周之后，页面还显示"第 1 周"。这里用同一个 `_session_week` 反推，
+    与生成时的口径一致（`(今天 - 起点) // 7 + 1`），并夹在 `[1, duration_weeks]` 内。
+    """
+    today = today or datetime.utcnow()
+    week = _session_week(today, plan)
+    return max(1, min(int(plan.duration_weeks or week), week))
+
+
+def _normalize_weekdays(weekdays) -> list:
+    """校验并归一化"每周训练日"（ISO 星期：周一=1 … 周日=7）。"""
+    if weekdays is None:
+        return []
+    if not isinstance(weekdays, (list, tuple)):
+        raise ValueError("weekdays 必须是数组（1=周一 … 7=周日）")
+    if not weekdays:
+        raise ValueError("请至少选择一个训练日")
+
+    normalized = []
+    for value in weekdays:
+        try:
+            day = int(value)
+        except (TypeError, ValueError):
+            raise ValueError("weekdays 里只能是 1-7 的整数")
+        if not 1 <= day <= 7:
+            raise ValueError("weekdays 里只能是 1-7 的整数")
+        if day not in normalized:
+            normalized.append(day)
+
+    if len(normalized) > 7:
+        raise ValueError("一周只有 7 天")
+    return sorted(normalized)
+
+
+def _parse_plan_date(value) -> "datetime.date":
+    """解析 `YYYY-MM-DD`（拒绝其他格式，避免把 2026-13-01 这类当成有效日期）。"""
+    from datetime import date
+
+    if isinstance(value, datetime):
+        return value.date()
+    if isinstance(value, date):
+        return value
+    text = str(value or "").strip()
+    if not text:
+        raise ValueError("开始日期不能为空")
+    try:
+        return datetime.strptime(text[:10], "%Y-%m-%d").date()
+    except ValueError:
+        raise ValueError("开始日期格式不对（应为 YYYY-MM-DD）")
+
+
+def _weekday_dates(start: "datetime.date", weekdays: list, count: int) -> list:
+    """从 `start` 起按星期几铺 `count` 个日期（含 start 当天）。"""
+    from datetime import date, timedelta as _timedelta
+
+    dates = []
+    cursor = start
+    guard = 0
+    while len(dates) < count:
+        if cursor.isoweekday() in weekdays:
+            dates.append(cursor)
+        cursor = cursor + _timedelta(days=1)
+        guard += 1
+        if guard > 366 * 3:  # 三年都排不下：训练日选得太少/数据异常
+            raise ValueError("按现在的训练日排不下这些训练，请多选几天")
+    return dates
+
+
+def reschedule_plan_sessions(
+    session: Session,
+    plan_id: str,
+    user_id: str,
+    *,
+    start_date=None,
+    weekdays=None,
+    today: Optional[datetime] = None,
+) -> dict:
+    """给一份计划**改期**：只动"未完成 + 今天及以后"的会话，处方一个字不动。
+
+    两种模式（产品 2026-10-17 定稿）：
+
+    * **只给 `start_date`** → 整体**平移**（保持相对间隔与星期几），`plan.started_at` 一起挪；
+    * **给了 `weekdays`**（可带 `start_date`）→ 把未来的会话**重排**到这些星期几上，
+      从锚点日往后铺；锚点 = `start_date`，否则取"计划起点与今天中较晚的那个"。
+
+    为什么只动未完成 + 未来：已完成的会话是历史记录，改期会与训练统计、反馈、周进度
+    全部对不上；过去的未完成会话（漏练的）也不该被挪到未来 —— 那是"补练"，不是"改期"。
+    """
+    from datetime import date, datetime as _dt, timedelta as _timedelta
+
+    plan = session.query(TrainingPlan).filter_by(id=_as_uuid(plan_id)).first()
+    if not plan or (user_id is not None and str(plan.user_id) != str(user_id)):
+        raise ValueError("训练计划不存在或无权访问")
+
+    normalized_weekdays = _normalize_weekdays(weekdays)
+    anchor = _parse_plan_date(start_date) if start_date else None
+    if anchor is None and not normalized_weekdays:
+        raise ValueError("请提供新的开始日期或每周训练日")
+
+    today = today or datetime.utcnow()
+    today_date = today.date()
+
+    sessions = sorted(plan.training_sessions, key=lambda row: row.session_date)
+    movable = [row for row in sessions
+               if not row.completed and row.session_date and row.session_date.date() >= today_date]
+    frozen = len(sessions) - len(movable)
+
+    if not movable:
+        return {
+            "moved": 0,
+            "frozen": frozen,
+            "current_week": plan.current_week,
+            "first_date": None,
+            "last_date": None,
+        }
+
+    if normalized_weekdays:
+        base = plan.started_at.date() if plan.started_at else today_date
+        start = anchor or max(base, today_date)
+        for row, new_day in zip(movable, _weekday_dates(start, normalized_weekdays, len(movable))):
+            row.session_date = datetime.combine(new_day, row.session_date.time())
+    else:
+        base = (plan.started_at.date() if plan.started_at
+                else (sessions[0].session_date.date() if sessions else today_date))
+        delta = (anchor - base).days
+        for row in movable:
+            row.session_date = row.session_date + _timedelta(days=delta)
+
+    if anchor is not None:
+        # 起点跟着走：`_session_week` 用 started_at 反推周次，不挪它就会整体错一周
+        plan.started_at = _dt.combine(anchor, _dt.min.time())
+
+    plan.current_week = recompute_plan_current_week(session, plan, today=today)
+    session.commit()
+
+    updated = sorted(movable, key=lambda row: row.session_date)
+    return {
+        "moved": len(updated),
+        "frozen": frozen,
+        "current_week": plan.current_week,
+        "first_date": updated[0].session_date.strftime('%Y-%m-%d') if updated else None,
+        "last_date": updated[-1].session_date.strftime('%Y-%m-%d') if updated else None,
+    }
+
+
+def rematerialize_future_sessions(
+    session: Session,
+    plan: TrainingPlan,
+    recommendations: dict,
+    *,
+    cutoff: Optional[datetime] = None,
+) -> dict:
+    """把调整后的参数**落到"未完成 + 今天及以后"的会话**上；已完成的历史一律不动。
+
+    **为什么必须做**：``plan.*`` 只是"当前生效值"，而用户在计划页
+    （``{sets} 组 × {reps} 次``）与训练页（"目标: {sets}组 × {reps}次"）看到的数字
+    读的是 ``training_sessions.exercises``。只改 ``plan.*`` 就会出现
+    "卡片说训练量 0.70、动作列表还是按 0.80 算的" —— 反馈调整等于没发生。
+
+    只重算**处方**（组数/次数/RPE/强度），**保留**动作名、已应用的动作替换、
+    ``weight`` / ``note`` 等附加字段（替换目标缺失时那些字段是唯一线索）。
+
+    Returns:
+        ``{'rewritten': int, 'session_ids': [...], 'skipped_reason': str|None}``。
+        缺少生成期输入时**显式跳过并给出原因**（老计划 / 无基因数据的计划），不猜。
+        **调用方负责 ``session.commit()``**。
+    """
+    metadata = plan.genetic_adjustment if isinstance(plan.genetic_adjustment, dict) else {}
+    inputs = metadata.get('generation_inputs') or {}
+    intensity_baseline = inputs.get('intensity_baseline')
+    if intensity_baseline is None:
+        # 没有基线就算不出某一周的强度：generate_plan 的强度是
+        # min(基线 × 强度系数 + (周-1)×0.05, 1.0)，那个加法项不随系数缩放，
+        # 所以不能拿会话里存着的旧强度按比例缩放（会算错）。
+        return {'rewritten': 0, 'session_ids': [], 'skipped_reason': 'missing_generation_inputs'}
+
+    intensity_modifier = recommendations.get('intensity_modifier')
+    volume = recommendations.get('volume_modifier')
+    if intensity_modifier is None or volume is None:
+        return {'rewritten': 0, 'session_ids': [], 'skipped_reason': 'missing_parameters'}
+
+    # 按**日期**比较而不是时间戳：计划生成时第一次训练就落在"现在"，
+    # 用 datetime 比较会因为它比调用时刻早几秒而被误判成"过去"。
+    cutoff_date = (cutoff or datetime.utcnow()).date()
+    targets = [
+        row for row in (
+            session.query(TrainingSession)
+            .filter_by(training_plan_id=plan.id, completed=False)
+            .all()
+        )
+        if row.session_date and row.session_date.date() >= cutoff_date
+    ]
+    targets.sort(key=lambda row: row.session_date)
+
+    rewritten = []
+    for row in targets:
+        week = _session_week(row.session_date, plan)
+        week_intensity = min(intensity_baseline * intensity_modifier + (week - 1) * 0.05, 1.0)
+        prescription = _prescribe(week_intensity, volume)
+
+        updated = []
+        for item in (row.exercises or []):
+            entry = dict(item) if isinstance(item, dict) else item
+            if isinstance(entry, dict):
+                entry.update(prescription)
+            updated.append(entry)
+        row.exercises = updated
+        rewritten.append(str(row.id))
+
+    # 刻意**不提交**：调用方要把计划参数与审计日志一起提交，
+    # 这里先提交会出现"参数已落库、日志没写"的空档。
+    return {'rewritten': len(rewritten), 'session_ids': rewritten, 'skipped_reason': None}
 
 
 def apply_feedback_adjustment(
@@ -591,6 +1000,19 @@ def apply_feedback_adjustment(
     plan.intensity_modifier = recommendations['intensity_modifier']
     plan.volume_modifier = recommendations['volume_modifier']
 
+    # 把新参数**物化到"未完成 + 未来"的会话**上。
+    # 只改 plan.* 是不够的：用户看到的组数/次数读的是 training_sessions.exercises，
+    # 不重算就会出现"卡片说训练量 0.70、动作列表还是按旧值算的"（反馈等于没发生）。
+    # 已完成的会话是历史记录，一律不动。
+    rematerialized = rematerialize_future_sessions(session, plan, recommendations)
+    if rematerialized['skipped_reason']:
+        print(
+            f"ℹ️  未能重算未来会话（{rematerialized['skipped_reason']}）："
+            "参数已更新，但会话内容保持不变"
+        )
+    elif rematerialized['rewritten']:
+        print(f"✅ 已按新参数重算 {rematerialized['rewritten']} 个未来会话")
+
     new_parameters = _plan_parameters(plan)
     log = TrainingAdjustmentLog(
         id=uuid4(),
@@ -611,6 +1033,9 @@ def apply_feedback_adjustment(
             'clamps_applied': recommendations['clamps_applied'],
             'conflicts': recommendations['conflicts'],
             'explanation': explanation,
+            # 这次调整把新参数落到了多少个未完成会话上；为 0 时看 skipped_reason
+            'sessions_rewritten': rematerialized['rewritten'],
+            'rewrite_skipped_reason': rematerialized['skipped_reason'],
         },
         applied=True,
     )
@@ -643,6 +1068,9 @@ def apply_feedback_adjustment(
         'halt_recommended': recommendations['halt_recommended'],
         'rules_version': recommendations['rules_version'],
         'adjustment_log_id': str(log.id),
+        # 新参数是否真的落到了未来会话上（前端可据此提示"已按新参数更新未来 N 次训练"）
+        'sessions_rewritten': rematerialized['rewritten'],
+        'rewrite_skipped_reason': rematerialized['skipped_reason'],
     }
 
 
@@ -1005,7 +1433,7 @@ def _build_science(rule_ids: list, genetic_report: Optional[dict]) -> list:
                 'phenotype': locus.get('phenotype'),
                 'category': locus.get('category'),
                 'evidence_strength': locus.get('evidence_strength'),
-                # 归一化后的引用列表（面板里 23/29 个位点原本是字符串）
+                # 归一化后的引用列表（归一化前面板里 23/29 个位点原本是字符串）
                 'references': locus.get('references') or [],
                 # 不属于引用的证据说明（如"候选基因研究，结果不一致"）
                 'evidence_note': locus.get('evidence_note') or '',
@@ -1031,6 +1459,9 @@ def build_optimization_report(session: Session, plan_id: str) -> dict:
 
     * ``genetic``：计划生成时的基因优化（``plan.genetic_adjustment``，不可变基线）；
     * ``feedback``：之后每一次练后反馈带来的微调（``TrainingAdjustmentLog``，取最近一次）。
+
+    ⚠️ 数值返回**两套**，不要混用：``genetic_baseline_parameters`` 是基因基线
+    （生成时钉下、反馈不得改写），``current_parameters`` 是当前生效值（反馈会合法改写它）。
 
     Args:
         session: 数据库会话
@@ -1123,6 +1554,19 @@ def build_optimization_report(session: Session, plan_id: str) -> dict:
 
     current = _plan_parameters(plan)
 
+    # 基因基线数值：优先用生成时钉下的快照（`genetic_adjustment.baseline_parameters`）。
+    # 老计划没有这个字段，此时只有在"从未发生过任何调整"的前提下当前值才**必然**等于基线 ——
+    # 这是可证明的推断而不是猜测：会改写 plan.* 的只有三处，generate_plan（即基线本身，不写日志）
+    # 与 adjust_plan_parameters / apply_feedback_adjustment（两处都必定写 TrainingAdjustmentLog）。
+    # 所以"没有任何日志"⇒"plan.* 自生成后没被改过"。有日志又没有快照 → 返回 None，不伪造。
+    baseline_source = genetic_meta.get('baseline_parameters')
+    if baseline_source is None and genetic_meta and latest is None:
+        baseline_source = current
+    baseline = (
+        {field: baseline_source.get(field) for field in _PLAN_PARAMETER_FIELDS}
+        if baseline_source else None
+    )
+
     return {
         'plan_id': str(plan.id),
         'goal': plan.primary_goal,
@@ -1146,6 +1590,13 @@ def build_optimization_report(session: Session, plan_id: str) -> dict:
         'current_parameters_display': {
             field: _format_parameter(field, value) for field, value in current.items()
         },
+        # 基因基线（生成时钉下、之后不可变）与当前生效值分开返回：
+        # 这样页面既能说清"基因给了什么"，又能说清"现在实际是多少"。
+        'genetic_baseline_parameters': baseline,
+        'genetic_baseline_parameters_display': (
+            {field: _format_parameter(field, value) for field, value in baseline.items()}
+            if baseline else None
+        ),
         'changes': changes,
         'safety': safety,
         'quality_gate': genetic_meta.get('quality_gate') or {},

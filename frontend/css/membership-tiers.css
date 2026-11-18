@@ -1,0 +1,299 @@
+/**
+ * 「我的」页 · 三张权益卡片的主题色
+ * ============================================================================
+ * **只管** `#free-tier-card` / `#premium-tier-card` / `#professional-tier-card`
+ * 这三张卡片，页面上其它区块一律不动（标题、资料卡、统计卡、Tab、表单都保持原样）。
+ * 独立文件，不覆盖 styles.css；所有规则都挂在 `body.profile-page` 下，别的页面不受影响。
+ *
+ * 一套主题 = 5 个值（在下面的 --t-* 里声明一次，正文只引用）：
+ *   --t-surface  块面（**首页四张长卡片**用的那三个 `--brand-*` 实色）
+ *   --t-text     该块面上的正文色 = 深墨 `--brand-ink`
+ *   --t-muted    辅助信息（**不能**比正文更浅，见下）
+ *   --t-line     纸边 / 分隔线
+ *   --t-accent   强调件（等级名、价格、按钮、标记、胶带）= 同上的深墨
+ *
+ * ⚠️ 配色（产品 2026-10-17 二次定稿）：三张卡直接取**首页四张小卡片的黄 / 蓝 / 绿**，
+ *    顺序与首页 01/02/03 一致：Free = 黄 `#ebbd59`、Premium = 蓝 `#5c9eb5`、
+ *    Professional = 绿 `#719560`。块面文字一律深墨 `#2b1a10`（与首页卡片同一套规则）。
+ *    实测（sRGB 线性化，见文件末尾的复算方法）：黄 9.50 / 蓝 5.57 / 绿 4.90:1 —— 全部 ≥4.5。
+ *
+ * ⚠️ **`--t-muted` 在这里只能等于正文色**：辅助信息原本靠"同色降透明度"，但这三个块面
+ *    上的天花板是绿卡的 4.90:1 —— 叠任何透明度都会掉到 4.5 以下（实测 ink@0.85 只剩
+ *    4.02 / 3.80 / 3.16，ink@0.75 只剩 3.42 / 3.80 / 5.27）。层级改由**字号/字重/位置**承担，
+ *    不要为了"看起来灰一点"把它调浅 —— 那是拿可读性换层次。
+ *    描边/图形（≥3:1）用 ink@0.75：黄 5.27 / 蓝 3.80 / 绿 3.42，三条都过。
+ *
+ * ⚠️ 米白"当前"印章压在这三个块面上：黄 1.57 / 蓝 2.68 / 绿 3.05:1。
+ *    比原来的浅纸底（约 1.0–1.2）好一些，但黄卡上仍然很弱 —— 这是产品**已知并接受**的代价
+ *    （见第四节印章规则的注释，要提升可读性就加一圈 0.35px 深棕底描边）。
+ */
+
+body.profile-page {
+  /* ── 主题 A：Free / 品牌黄（首页 01 那张卡同色）──────────────────
+     实测：正文 9.50:1 / 描边 5.27:1 —— 三张卡里最亮的一张 */
+  --t-free-surface: var(--brand-yellow);
+  --t-free-text: var(--brand-ink);
+  --t-free-muted: var(--brand-ink);          /* 不能更浅，见文件头 */
+  --t-free-line: rgba(43, 26, 16, 0.75);
+  --t-free-accent: var(--brand-ink);
+
+  /* ── 主题 B：Premium / 品牌蓝（首页 02 那张卡同色）
+     实测：正文 5.57:1 / 描边 3.80:1 */
+  --t-premium-surface: var(--brand-blue);
+  --t-premium-text: var(--brand-ink);
+  --t-premium-muted: var(--brand-ink);
+  --t-premium-line: rgba(43, 26, 16, 0.75);
+  --t-premium-accent: var(--brand-ink);
+
+  /* ── 主题 C：Professional / 品牌绿（首页 03 那张卡同色）
+     实测：正文 4.90:1 / 描边 3.42:1 —— **正文 4.90 是三张卡的天花板**，
+     所以 muted / accent 都不能再降透明度（降了就是 4.5 以下）。 */
+  --t-pro-surface: var(--brand-green);
+  --t-pro-text: var(--brand-ink);
+  --t-pro-muted: var(--brand-ink);
+  --t-pro-line: rgba(43, 26, 16, 0.75);
+  --t-pro-accent: var(--brand-ink);
+
+  /* 默认取 Free 那一套，防止漏配 tiers 时出现"无色卡" */
+  --t-surface: var(--t-free-surface);
+  --t-text: var(--t-free-text);
+  --t-muted: var(--t-free-muted);
+  --t-line: var(--t-free-line);
+  --t-accent: var(--t-free-accent);
+
+  /* 状态标记（"当前"）不再用主题色：它是一枚**米白印章**，
+     三张卡上完全相同 —— "当前"是状态，不是身份。色值写在第四节的印章规则里。 */
+}
+
+/* ══ 一、把每张卡片绑定到自己的主题（含倾角）══════════════════════════ */
+
+body.profile-page #free-tier-card {
+  --t-surface: var(--t-free-surface);
+  --t-text: var(--t-free-text);
+  --t-muted: var(--t-free-muted);
+  --t-line: var(--t-free-line);
+  --t-accent: var(--t-free-accent);
+  --rot: -0.6deg;
+}
+
+body.profile-page #premium-tier-card {
+  --t-surface: var(--t-premium-surface);
+  --t-text: var(--t-premium-text);
+  --t-muted: var(--t-premium-muted);
+  --t-line: var(--t-premium-line);
+  --t-accent: var(--t-premium-accent);
+  --rot: 0.5deg;
+}
+
+body.profile-page #professional-tier-card {
+  --t-surface: var(--t-pro-surface);
+  --t-text: var(--t-pro-text);
+  --t-muted: var(--t-pro-muted);
+  --t-line: var(--t-pro-line);
+  --t-accent: var(--t-pro-accent);
+  --rot: -0.4deg;
+}
+
+/* ══ 二、卡片本体：只有纸色和描边跟主题走 ═════════════════════════════
+   `!important` 是必要的：professional 那张在 my.html 里带内联
+   `style="border: 2px solid var(--accent)"`，内联样式只能这样盖。
+   不改尺寸/圆角/排版 —— 这次只换颜色。 */
+
+body.profile-page .membership-card {
+  background: var(--t-surface);
+  border: 1px solid var(--t-line) !important;
+  color: var(--t-text);
+  border-radius: var(--radius-lg);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 253, 247, 0.55),
+    0 1px 2px rgba(36, 26, 20, 0.15),
+    0 4px 9px rgba(36, 26, 20, 0.1);
+  transform: rotate(var(--rot, 0deg));
+  transition: transform var(--duration-fast) var(--ease-out),
+              box-shadow var(--duration-fast) var(--ease-out);
+  overflow: visible;                       /* 胶带 / 标记要能溢出纸边 */
+}
+
+body.profile-page .membership-card:hover {
+  transform: rotate(var(--rot, 0deg)) translateY(-2px);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 253, 247, 0.55),
+    0 2px 3px rgba(36, 26, 20, 0.15),
+    0 9px 18px rgba(36, 26, 20, 0.13);
+}
+
+/* ⚠️ `styles.css` 的 `.panel::before` 在每张 .panel 顶部画了 4px 五色 `--brand-stripe`
+   （棕/红/黄/蓝/绿）。主题色卡片上再压一条彩虹接缝会打架，所以这三张卡把它换成
+   **主题色胶带，斜贴在左上角**（位置逐卡微调，见第二节末尾）。
+   ⚠️ 也刻意**不加**"左上角主题色小横条"：一条卡上同时出现胶带和横条就是两个装饰，
+   按 CLAUDE.md 的约定一张纸只用一个固定件。 */
+body.profile-page .membership-card::before {
+  content: "";
+  position: absolute;
+  top: -9px;
+  left: 20px;
+  width: 62px;
+  height: 18px;
+  transform: rotate(-6deg);
+  background: var(--t-accent);
+  border-left: 1px dashed rgba(255, 253, 247, 0.7);
+  border-right: 1px dashed rgba(255, 253, 247, 0.7);
+  box-shadow: 0 1px 2px rgba(36, 26, 20, 0.12);
+  pointer-events: none;
+  z-index: 4;
+}
+
+/* 三张卡不是"同一张图换色"：胶带位置也各挪一点，避免看起来像模板 */
+body.profile-page #free-tier-card::before { left: 20px; transform: rotate(-6deg); }
+body.profile-page #premium-tier-card::before { left: 132px; transform: rotate(4deg); }
+body.profile-page #professional-tier-card::before { left: 58px; width: 74px; transform: rotate(-4.5deg); }
+
+/* ══ 三、卡片内部：等级名 / 说明 / 价格 / 功能列表 ════════════════════
+   ⚠️ `my.html` 里这些 `<li>`「无类名」，只能按层级写选择器
+   （`.membership-card ul > li`），不要去匹配文案。 */
+
+body.profile-page .membership-card h4 {
+  color: var(--t-text);
+}
+
+/* 等级说明（"基础训练功能 / 个性化训练 / 基因优化训练"）。
+   ⚠️ 选择器**不能**写成 `.membership-header p`：Free 卡片的说明包在一个**没有类名**的
+   `<div style="display:flex…">` 里（只有 Premium / Professional 用了 `.membership-header`），
+   写成 `.membership-header p` 会漏掉 Free 那张。实测过。
+   必须 !important：`my.html` 给它们写了内联 `color: var(--muted)`。 */
+body.profile-page .membership-card p {
+  color: var(--t-muted) !important;
+}
+
+/* 价格：跟着主题走，用衬线显示（本页唯一用衬线的数字） */
+body.profile-page .membership-card .membership-header > div:last-child > div:first-child {
+  color: var(--t-accent);
+  font-family: var(--font-serif);
+}
+
+body.profile-page .membership-card .membership-header > div:last-child > div:last-child {
+  color: var(--t-muted) !important;
+}
+
+body.profile-page .membership-card ul {
+  /* ⚠️ 必须 !important：`my.html` 给这两个列表写了内联 `color: var(--muted)`（深棕，给浅底用的）。 */
+  color: var(--t-text) !important;
+}
+
+/* 列表项：手绘短横线，颜色取主题色（比圆点更像手写清单） */
+body.profile-page .membership-card ul > li {
+  list-style: none;
+  position: relative;
+  padding-left: var(--space-5);
+}
+
+body.profile-page .membership-card ul > li::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0.72em;
+  width: 12px;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--t-accent);
+  opacity: 0.6;
+  transform: rotate(-4deg);
+}
+
+/* `my_professional_feature_1/2` 用 <strong> 包着，别让浏览器默认加粗变黑 */
+body.profile-page .membership-card ul > li strong {
+  color: var(--t-accent);
+  font-weight: 600;
+}
+
+/* ══ 四、按钮与标记 ═══════════════════════════════════════════════════ */
+
+/* 升级按钮：描边/文字取主题色，悬停才落成实心主题色 */
+body.profile-page .membership-card .sketch-btn,
+body.profile-page .membership-card .sketch-btn-solid {
+  background: transparent;
+  border: 1.5px solid var(--t-accent);
+  color: var(--t-accent);
+  transition: background var(--duration-fast) var(--ease-out),
+              color var(--duration-fast) var(--ease-out);
+}
+
+body.profile-page .membership-card .sketch-btn:hover:not(:disabled),
+body.profile-page .membership-card .sketch-btn-solid:hover {
+  background: var(--t-accent);
+  border-color: var(--t-accent);
+  color: var(--text-inverse);
+  transform: none;                         /* 不做位移，保持纸感安静 */
+  box-shadow: none;
+}
+
+/* 当前等级的按钮由 my-app.js 整体收起（避免和右边的"当前"重复），这里不再处理 */
+
+/* "当前" = 一枚**复古橡皮图章**（白色线稿，拟物）：
+   · 外圈：**不规则波浪边**（基圆 r=38，三段正弦 9/5/21 波叠加 → 手工刻的抖动感），
+     线宽 1.3 比内圈细一档，不跟文字抢；**不是几何正圆**。
+   · 环绕文字：`<textPath>` 贴上弧 `CURRENT`（r=27，7px 无衬线）；下弧 `SPORTIF` 同规格。
+   · 中央：粗衬线「当前」+ 上下各一颗小十字星。
+   · 颜色：统一米白 `#f7f2e6`，整体 `opacity 0.92`（墨迹不均）；**全线稿、无填充、
+     无渐变、无阴影、无发光**（产品明确要求）。
+   · 全部画在**一个 data URI SVG** 里（CSS 背景图）：不加 DOM、不引图片文件、不动 data-i18n
+     —— 元素里原有的"当前"用 `color: transparent` 隐去（字形由 SVG 负责），
+     文字仍留在 DOM 里，读屏与"CSS 未加载"时都还读得到。
+   ⚠️ **几何自检**：环绕文字字母顶 (y=11.6) 与波浪谷底 (y=8.4) 之间必须留净空 (>1.5px)。
+     改外圈/文字半径后要重算 —— 上一版 r=29.4 时就压住了字。
+   ⚠️ 三张卡上的标记带**内联 color**（Free 用 accent、其余用 success-text），
+   要压掉就必须 !important（配合 transparent）。
+   ⚠️ 位置：绝对定位在卡片**右下角**（该处只有功能列表，不会压到左下角的升级按钮）。
+   ⚠️ 已知代价：米白线稿压在卡片自己的浅色底上对比很弱（参考图那种清晰度来自深色底）。
+     早先产品从"纯米白 / 加暗底描边 / 加深色底衬"里选了纯米白（浅纸底时代）。
+     ℹ️ 块面换成黄/蓝/绿后，整枚印章改用 `invert(1)` 翻成近黑墨（见下方规则，对三个块面
+        11.05 / 6.48 / 5.70:1）—— 上面那条"浅底上看不清"的代价不再存在。 */
+body.profile-page .membership-card .tier-current-marker {
+  --stamp-svg: url("data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20viewBox=%220%200%2088%2088%22%20width=%2288%22%20height=%2288%22%20fill=%22none%22%20stroke=%22%23f7f2e6%22%20stroke-width=%221.5%22%20stroke-linecap=%22round%22%20stroke-linejoin=%22round%22%20opacity=%220.92%22%3E%3Cpath%20d=%22M83.61%2044.00%20L84.04%2047.15%20L82.77%2050.14%20L81.07%2052.90%20L79.67%2055.59%20L77.88%2058.04%20L75.93%2060.27%20L74.93%2062.96%20L74.53%2066.18%20L73.34%2069.06%20L71.33%2071.33%20L69.24%2073.55%20L66.86%2075.47%20L63.84%2076.38%20L60.82%2077.02%20L58.32%2078.58%20L55.85%2080.48%20L53.03%2081.63%20L50.09%2082.44%20L47.09%2083.31%20L44.00%2083.13%20L41.05%2081.49%20L38.31%2079.91%20L35.53%2079.26%20L32.74%2078.66%20L29.98%2077.85%20L26.88%2077.60%20L23.47%2077.50%20L20.64%2076.16%20L18.63%2073.71%20L16.73%2071.27%20L14.88%2068.87%20L13.64%2066.06%20L12.46%2063.33%20L10.38%2061.13%20L8.14%2058.85%20L7.02%2056.02%20L6.62%2052.97%20L6.19%2049.99%20L6.44%2046.96%20L7.61%2044.00%20L8.27%2041.19%20L7.71%2038.25%20L7.17%2035.16%20L7.39%2032.10%20L7.67%2028.95%20L8.22%2025.77%20L10.13%2023.25%20L13.04%2021.51%20L15.55%2019.70%20L17.59%2017.59%20L19.88%2015.76%20L22.19%2013.98%20L24.13%2011.58%20L26.32%209.30%20L29.24%208.36%20L32.37%208.20%20L35.29%207.73%20L38.20%207.37%20L41.13%207.54%20L44.00%207.13%20L47.01%205.73%20L50.20%204.85%20L53.28%205.36%20L56.22%206.38%20L59.06%207.63%20L61.38%209.89%20L63.18%2012.70%20L65.31%2014.67%20L67.99%2015.92%20L70.47%2017.53%20L72.67%2019.51%20L75.13%2021.38%20L77.26%2023.62%20L78.09%2026.63%20L78.35%2029.77%20L79.30%2032.53%20L80.52%2035.23%20L81.26%2038.10%20L82.20%2040.99%20L83.61%2044.00%20Z%22%20stroke-width=%221.3%22/%3E%3Cdefs%3E%3Cpath%20id=%22arcTop%22%20d=%22M17.0%2044.0%20A27.0%2027.0%200%200%201%2071.0%2044.0%22/%3E%3Cpath%20id=%22arcBot%22%20d=%22M71.0%2044.0%20A27.0%2027.0%200%200%201%2017.0%2044.0%22/%3E%3C/defs%3E%3Cg%20stroke=%22none%22%20fill=%22%23f7f2e6%22%20font-family=%22Helvetica,Arial,sans-serif%22%20font-size=%227%22%20letter-spacing=%222.4%22%20text-anchor=%22middle%22%3E%3Ctext%3E%3CtextPath%20href=%22%23arcTop%22%20startOffset=%2250%25%22%3ECURRENT%3C/textPath%3E%3C/text%3E%3Ctext%3E%3CtextPath%20href=%22%23arcBot%22%20startOffset=%2250%25%22%3ESPORTIF%3C/textPath%3E%3C/text%3E%3C/g%3E%3Cpath%20d=%22M44%2023.5v5M42%2026h5%22%20stroke-width=%221.2%22/%3E%3Ctext%20x=%2244%22%20y=%2244%22%20text-anchor=%22middle%22%20dy=%225%22%20stroke=%22none%22%20fill=%22%23f7f2e6%22%20font-family=%22Georgia,serif%22%20font-size=%2217%22%20font-weight=%22700%22%20letter-spacing=%221%22%3E当前%3C/text%3E%3Cpath%20d=%22M44%2059.5v5M42%2062h5%22%20stroke-width=%221.2%22/%3E%3C/svg%3E");
+
+  position: absolute;
+  right: 26px;
+  bottom: 22px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 110px;
+  height: 110px;
+  padding: 0;
+  border: 0;
+  background: var(--stamp-svg) center / 100% 100% no-repeat;
+  clip-path: ellipse(49% 47% at 50% 50%);
+  transform: rotate(-8deg);
+  /* ⚠️ 印章图形是**写死的米白线稿**（data-URI 里 stroke=#f7f2e6，CSS 变量改不了）。
+     块面从"浅纸底"换成黄/蓝/绿之后，米白压上去只有 1.57 / 2.68 / 3.05:1（几乎看不见），
+     所以整枚印章 `invert(1)` 翻成近黑墨 `#080d19` —— 对三个块面是 11.05 / 6.48 / 5.70:1，
+     与卡片正文（深墨）同一色系，反而更像"盖上去的章"。 */
+  filter: invert(1);
+  /* 镂空：元素里原有的"当前"两个字不可见 —— 字形由 SVG 的描边负责，
+     文字仍留在 DOM 里，读屏与"CSS 未加载"时都还读得到（不动 data-i18n）。 */
+  color: transparent !important;
+  font-size: 0;
+  line-height: 0;
+  pointer-events: none;
+  z-index: 3;
+}
+
+/* "推荐"角标：跟 Professional 的主题色走（颜色不再靠内联/默认） */
+body.profile-page .membership-card .membership-badge-ribbon {
+  background: var(--t-accent);
+  color: var(--text-inverse);
+}
+
+/* ══ 五、窄屏：三张卡在窄屏下不再错落（避免纸边互相压字）══════════════ */
+@media (max-width: 720px) {
+  body.profile-page .membership-card {
+    --rot: 0deg;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body.profile-page .membership-card {
+    transition: none;
+  }
+}

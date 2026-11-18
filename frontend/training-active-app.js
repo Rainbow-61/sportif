@@ -32,6 +32,52 @@
   let restDuration = 90; // 默认90秒
   let sessionTimerInterval = null;
 
+  // ── 处方类型（strength / cardio / mobility）────────────────────────────────
+  //
+  // 后端从 `ExerciseLibrary.category` 算 `modality` 写进会话的每个动作（2026-10-17）。
+  // 老计划的会话里**没有**这个字段，所以还要按动作名兜底 —— 否则一条"跑步 4组×10次"
+  // 会继续被渲染成力量动作。判据只影响"怎么记成绩"，不影响任何训练数值。
+  const CARDIO_EXERCISE_NAMES = new Set([
+    '跑步', '快走', '骑行', '跳绳', '游泳', '椭圆机', '动感单车', '划船机', '爬楼机', '开合跳',
+  ]);
+
+  function modalityOf(exercise) {
+    const declared = exercise && exercise.modality;
+    if (declared === 'cardio' || declared === 'mobility' || declared === 'strength') {
+      return declared;
+    }
+    // 兼容老数据：`sets/reps` 都没有 + 名字在名单里 → 有氧
+    if (exercise && !exercise.sets && !exercise.reps) {
+      return CARDIO_EXERCISE_NAMES.has(exercise.name) ? 'cardio' : 'strength';
+    }
+    return CARDIO_EXERCISE_NAMES.has(exercise && exercise.name) ? 'cardio' : 'strength';
+  }
+
+  /** 有氧 / 活动度都是"一段"，没有组数。 */
+  function isDurationBased(exercise) {
+    const modality = modalityOf(exercise);
+    return modality === 'cardio' || modality === 'mobility';
+  }
+
+  /** 这个动作算几"段"：力量 = 组数，有氧/活动度 = 1。进度条与完成判断都靠它。 */
+  function plannedBlocks(exercise) {
+    if (!exercise) return 1;
+    if (isDurationBased(exercise)) return 1;
+    return Number(exercise.sets) > 0 ? Number(exercise.sets) : 1;
+  }
+
+  /** 把处方类型写到容器上：CSS 用它切换"显示组×次还是显示时长/距离"。 */
+  function applyModality(exercise) {
+    if (elements.container) elements.container.dataset.modality = modalityOf(exercise);
+
+    // 按钮文案跟着处方走：有氧做完一次就是做完了，没有"本组"可谈
+    if (elements.completeBtn) {
+      elements.completeBtn.textContent = isDurationBased(exercise)
+        ? t('active_complete_block', '完成本次')
+        : t('active_complete_set', '完成本组');
+    }
+  }
+
   // DOM元素
   const elements = {
     overallProgress: document.getElementById('overallProgress'),
@@ -42,13 +88,18 @@
     exerciseGif: document.getElementById('exerciseGif'),
     exerciseName: document.getElementById('exerciseName'),
     exerciseSpecs: document.getElementById('exerciseSpecs'),
+    exerciseModality: document.getElementById('exerciseModality'),
     targetMuscles: document.getElementById('targetMuscles'),
+    container: document.querySelector('.training-container'),
     restTimer: document.getElementById('restTimer'),
     restDisplay: document.getElementById('restDisplay'),
     restProgress: document.getElementById('restProgress'),
     dataInput: document.getElementById('dataInput'),
     actualReps: document.getElementById('actualReps'),
     actualWeight: document.getElementById('actualWeight'),
+    actualDuration: document.getElementById('actualDuration'),
+    actualDistance: document.getElementById('actualDistance'),
+    zoneHint: document.getElementById('zoneHint'),
     rpeSlider: document.getElementById('rpeSlider'),
     rpeValue: document.getElementById('rpeValue'),
     painLevel: document.getElementById('painLevel'),
@@ -101,17 +152,10 @@
       renderCurrentExercise();
     } catch (error) {
       console.error('Failed to load session:', error);
-      // 如果API失败，使用mock数据
-      currentSession = getMockSession();
-      sessionStartTime = new Date();
-
-      if (!currentSession || !currentSession.exercises || currentSession.exercises.length === 0) {
-        alert(t('active_session_invalid', '训练会话数据错误'));
-        window.location.href = 'training-plan.html';
-        return;
-      }
-
-      renderCurrentExercise();
+      // ⚠️ 绝不回退到 mock 会话：那会让用户照着假处方训练，
+      // 而练后反馈会真实写回计划参数（training_adjustment_logs + 重排未来会话）。
+      alert(t('active_session_load_failed', '训练数据加载失败，请返回计划页重试'));
+      window.location.href = 'training-plan.html';
     }
   }
 
@@ -123,9 +167,14 @@
    * 这里不碰实际次数/重量/RPE/疼痛输入框，避免把用户已填的值重置掉。
    */
   function renderExerciseTexts(exercise) {
+    const modality = modalityOf(exercise);
+    const blocks = plannedBlocks(exercise);
+
     // 更新进度
-    const totalSets = currentSession.exercises.reduce((sum, ex) => sum + ex.sets, 0);
-    const completedSets = currentSession.exercises.slice(0, currentExerciseIndex).reduce((sum, ex) => sum + ex.sets, 0) + currentSet;
+    const totalSets = currentSession.exercises.reduce((sum, ex) => sum + plannedBlocks(ex), 0);
+    const completedSets = currentSession.exercises
+      .slice(0, currentExerciseIndex)
+      .reduce((sum, ex) => sum + plannedBlocks(ex), 0) + currentSet;
     const progress = Math.round((completedSets / totalSets) * 100);
 
     elements.overallProgress.style.width = `${progress}%`;
@@ -133,23 +182,42 @@
       current: currentExerciseIndex + 1,
       total: currentSession.exercises.length,
     });
-    elements.setProgress.textContent = t('active_set_progress', '第 {current}/{total} 组', {
-      current: currentSet + 1,
-      total: exercise.sets,
-    });
+    // 有氧没有"组"，说"段"才不会让人以为还要做几组
+    elements.setProgress.textContent = isDurationBased(exercise)
+      ? t('active_block_progress', '第 {current}/{total} 段', { current: currentSet + 1, total: blocks })
+      : t('active_set_progress', '第 {current}/{total} 组', { current: currentSet + 1, total: blocks });
 
     // 更新动作信息
     elements.exerciseName.textContent = exercise.name;
-    elements.exerciseSpecs.textContent = exercise.weight
-      ? t('active_target_spec_weight', '目标: {sets}组 × {reps}次 @ {weight}kg', {
-        sets: exercise.sets,
-        reps: exercise.reps,
-        weight: exercise.weight,
-      })
-      : t('active_target_spec', '目标: {sets}组 × {reps}次', {
-        sets: exercise.sets,
-        reps: exercise.reps,
+
+    if (modality === 'cardio') {
+      elements.exerciseSpecs.textContent = exercise.target_zone
+        ? t('active_target_spec_cardio_zone', '目标: {minutes} 分钟 · 心率区 {zone}', {
+          minutes: exercise.duration_minutes, zone: exercise.target_zone,
+        })
+        : t('active_target_spec_cardio', '目标: {minutes} 分钟', { minutes: exercise.duration_minutes });
+    } else if (modality === 'mobility') {
+      elements.exerciseSpecs.textContent = t('active_target_spec_mobility', '目标: {minutes} 分钟活动度', {
+        minutes: exercise.duration_minutes,
       });
+    } else {
+      // ⚠️ 力量动作的目标里**不带重量**：重量要 1RM / 体重 / 器械，系统没有这些数据，
+      // 以前那句 "@ 60kg" 纯粹是示例值，用户会照着练。
+      elements.exerciseSpecs.textContent = exercise.rpe
+        ? t('active_target_spec_rpe', '目标: {sets}组 × {reps}次 · RPE {rpe}', {
+          sets: exercise.sets, reps: exercise.reps, rpe: exercise.rpe,
+        })
+        : t('active_target_spec', '目标: {sets}组 × {reps}次', {
+          sets: exercise.sets, reps: exercise.reps,
+        });
+    }
+
+    // 处方类型角标（力量不显示：CSS 里 [data-modality="strength"] 会隐藏它）
+    if (elements.exerciseModality) {
+      elements.exerciseModality.textContent = modality === 'cardio'
+        ? t('active_modality_cardio', '有氧')
+        : (modality === 'mobility' ? t('active_modality_mobility', '活动度') : '');
+    }
 
     // 更新目标肌群（translateMuscle 按当前语言返回，切换语言后同样需要重跑）
     if (exercise.target_muscles && exercise.target_muscles.length > 0) {
@@ -170,13 +238,27 @@
     }
 
     renderExerciseTexts(exercise);
+    applyModality(exercise);
 
     // 加载动作GIF
     loadExerciseGif(exercise.name);
 
     // 预填充数据
-    elements.actualReps.value = exercise.reps || '';
-    elements.actualWeight.value = exercise.weight || '';
+    if (isDurationBased(exercise)) {
+      // 有氧/活动度：时长预填处方值（用户按实际改），距离留空由用户填
+      elements.actualDuration.value = exercise.duration_minutes || '';
+      elements.actualDistance.value = '';
+      if (elements.zoneHint) {
+        elements.zoneHint.textContent = exercise.target_zone
+          ? t('active_zone_hint', '目标心率区 {zone}', { zone: exercise.target_zone })
+          : '';
+      }
+    } else {
+      elements.actualReps.value = exercise.reps || '';
+      // ⚠️ 重量**不预填**：`exercise.weight` 只有"基因建议补的辅助动作"才是 0，
+      // 其余动作根本没有建议重量。以前这里会填一个 60 的占位值，看起来像系统建议。
+      elements.actualWeight.value = '';
+    }
     elements.rpeSlider.value = 7;
     elements.rpeValue.textContent = 7;
     elements.painLevel.value = 0;
@@ -237,38 +319,61 @@
    */
   function completeSet() {
     const exercise = currentSession.exercises[currentExerciseIndex];
-
-    // 验证输入
-    const reps = parseInt(elements.actualReps.value);
-    const weight = parseFloat(elements.actualWeight.value) || 0;
     const rpe = parseInt(elements.rpeSlider.value);
     const pain = parseInt(elements.painLevel.value);
-
-    if (!reps || reps < 0) {
-      alert(t('active_require_reps', '请输入有效的完成次数'));
-      return;
-    }
+    const blocks = plannedBlocks(exercise);
 
     // 保存数据
     if (!exercise.completedSets) {
       exercise.completedSets = [];
     }
 
-    exercise.completedSets.push({
-      setNumber: currentSet + 1,
-      reps: reps,
-      weight: weight,
-      rpe: rpe,
-      pain: pain,
-      timestamp: new Date().toISOString()
-    });
+    if (isDurationBased(exercise)) {
+      // 有氧 / 活动度：记录时长（+ 可选距离），**不记次数与重量**
+      const duration = parseFloat(elements.actualDuration.value);
+      const distance = parseFloat(elements.actualDistance.value);
+
+      if (!duration || duration <= 0) {
+        alert(t('active_require_duration', '请输入实际训练时长（分钟）'));
+        return;
+      }
+
+      exercise.completedSets.push({
+        blockNumber: currentSet + 1,
+        duration_minutes: Math.round(duration),
+        distance_km: Number.isFinite(distance) && distance > 0 ? Number(distance.toFixed(2)) : null,
+        target_zone: exercise.target_zone || null,
+        modality: modalityOf(exercise),
+        rpe: rpe,
+        pain: pain,
+        timestamp: new Date().toISOString(),
+      });
+    } else {
+      // 力量：组数 × 次数，重量可留空（空 = 自重 / 没记录，不写成 0 冒充数据）
+      const reps = parseInt(elements.actualReps.value);
+      const weight = parseFloat(elements.actualWeight.value);
+
+      if (!reps || reps <= 0) {
+        alert(t('active_require_reps', '请输入有效的完成次数'));
+        return;
+      }
+
+      exercise.completedSets.push({
+        setNumber: currentSet + 1,
+        reps: reps,
+        weight: Number.isFinite(weight) && weight > 0 ? weight : null,
+        rpe: rpe,
+        pain: pain,
+        timestamp: new Date().toISOString()
+      });
+    }
 
     console.log('✅ 完成一组:', exercise.completedSets[exercise.completedSets.length - 1]);
 
     // 进入下一组或下一个动作
     currentSet++;
 
-    if (currentSet >= exercise.sets) {
+    if (currentSet >= blocks) {
       // 完成当前动作，进入下一个
       currentExerciseIndex++;
       currentSet = 0;
@@ -480,43 +585,6 @@
     });
   }
 
-  /**
-   * Mock数据
-   */
-  function getMockSession() {
-    return {
-      id: 'session-001',
-      date: '2024-09-23',
-      type: '胸部训练',
-      exercises: [
-        {
-          name: '卧推',
-          sets: 4,
-          reps: 10,
-          weight: 60,
-          rest_seconds: 120,
-          target_muscles: ['胸肌', '三头肌']
-        },
-        {
-          name: '上斜哑铃推举',
-          sets: 3,
-          reps: 12,
-          weight: 20,
-          rest_seconds: 90,
-          target_muscles: ['胸肌上部', '三角肌前束']
-        },
-        {
-          name: '飞鸟',
-          sets: 3,
-          reps: 15,
-          weight: 15,
-          rest_seconds: 60,
-          target_muscles: ['胸肌']
-        }
-      ]
-    };
-  }
-
   // 当DOM加载完成后初始化
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', init);
@@ -530,6 +598,7 @@
     const exercise = currentSession && currentSession.exercises[currentExerciseIndex];
     if (exercise) {
       renderExerciseTexts(exercise);
+      applyModality(exercise); // 按钮文案（完成本组 / 完成本次）也是 JS 写的，得重跑
       // #exerciseGif 带 data-i18n="loading"，updateI18n() 会把它复位成"加载中…"，得把图找回来
       loadExerciseGif(exercise.name);
     }

@@ -4,6 +4,10 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title data-i18n="title_genes">sportif | 基因档案</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&family=Noto+Serif+SC:wght@400;600&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400..900;1,400..900&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="styles.css">
   <!-- 拟物层：变量（光影/纹理）→ 组件（档案文件夹）。
        两个文件只补充 styles.css 没有的东西，颜色仍以 styles.css 的 :root 为准。 -->
@@ -34,8 +38,8 @@
           <button class="lang-btn" data-lang="zh">中</button>
         </div>
         <a class="profile-pill" href="my.html">
-          <span class="avatar">A</span>
-          <span>User</span>
+          <span class="avatar">—</span>
+          <span class="profile-pill__name">—</span>
         </a>
       </div>
     </header>
@@ -46,10 +50,15 @@
     </nav>
 
     <!-- 主内容区 -->
-    <main class="archive-desk archive-desk--wide" id="genes-main">
+    <main class="archive-desk archive-desk--wide" id="genes-main" aria-busy="true">
       <!-- 动态渲染内容，由 genes-app.js 控制 -->
-      <div class="loading-state">
+      <div class="loading-state loading-state--animated">
+        <span class="loading-state__pulse" aria-hidden="true"></span>
         <p data-i18n="loading">加载中...</p>
+        <span class="skeleton-block skeleton-line" aria-hidden="true"></span>
+        <span class="skeleton-block skeleton-line skeleton-line--short" aria-hidden="true"></span>
+        <span class="skeleton-block skeleton-card skeleton-card--figure" aria-hidden="true"></span>
+        <span class="skeleton-block skeleton-card skeleton-card--panel" aria-hidden="true"></span>
       </div>
     </main>
   </div>

@@ -25,11 +25,18 @@ users
 ├── email: String(255) - 唯一，必填
 ├── password_hash: String(255) - 必填
 ├── phone: String(20) - 唯一，可空
+├── nickname: String(40) - 可空（NULL = 用户还没设过；页面回退显示邮箱前缀，不回填）
 ├── created_at: DateTime - 必填
 ├── updated_at: DateTime - 可空
 ├── last_login: DateTime - 可空
-└── language: String(10) - 默认 "zh_CN"
+├── language: String(10) - 默认 "zh_CN"
+├── status: String(20) - 默认 "active"
+├── email_verified_at: DateTime - 可空
+└── password_changed_at: DateTime - 可空（改密码后旧令牌全部失效）
 ```
+
+> ⚠️ `nickname` 是**后加的列**，`create_all()` 不会给已有表加列：
+> 已部署的库要先跑 `cd backend && python migrations/add_user_nickname.py`。
 
 **创建示例**:
 ```python
@@ -137,24 +144,59 @@ job = AnalysisJob(
 ```python
 derived_reports
 ├── id: UUID (PK)
+├── user_id: UUID (FK → users.id) - 必填
+├── genetic_file_id: UUID (FK → genetic_files.id) - 必填
 ├── analysis_job_id: UUID (FK → analysis_jobs.id) - 必填
 ├── report_type: String(50) - 必填
-├── summary: JSON - 可空 (类别评分)
-├── findings: JSON - 可空 (SNP 详情)
-├── recommendations: JSON - 可空
-├── generated_at: DateTime - 必填
-└── version: String(20) - 可空
+├── report_version: String(20) - 必填
+├── generated_at: DateTime - 必填（首次生成时间；重新解读不改它）
+├── panel_version: String(50) - 可空（产生当前 findings 的面板版本）
+├── evidence_db_version: String(50) - 可空
+├── model_version: String(50) - 可空
+├── population_reference: String(100) - 可空
+├── summary: JSON - 可空（类别评分：{category: {score, count}}）
+├── findings: JSON - 可空（SNP 详情；历史上是**双重编码**的字符串，读取要解到 list）
+└── reinterpret_history: JSON - 可空（每次「重新解读」追加一条，见下）
+```
+
+> ⚠️ **报告是快照**：`findings` / `summary` 在分析那一刻从面板抄出来，所以面板增删位点或改写
+> 文案**不会**回头看已生成的报告（症状：面板删掉 ACE 后 `genes.html` 仍显示 rs1799752）。
+> 补这件事的是 `POST /api/v1/genetic/reports/<report_id>/reinterpret`（或 `reinterpret_report.py`）：
+> 用现役面板**就地更新同一份报告**，并把旧快照存进 `reinterpret_history`。
+
+`reinterpret_history` 每条记录的形状：
+
+```json
+{
+  "reinterpreted_at": "2026-10-16T05:12:00+00:00",
+  "analysis_job_id": "本次重新解读的 job",
+  "previous_analysis_job_id": "上一次的 job",
+  "from_panel_version": "3.0.0",
+  "to_panel_version": "3.0.2",
+  "previous_findings_count": 29,
+  "new_findings_count": 28,
+  "removed_loci": ["ACE (rs1799752)"],
+  "added_loci": [],
+  "previous_target_snps_count": 29,
+  "new_target_snps_count": 28,
+  "previous_findings": ["…完整旧 findings（审计用，故条目较大）…"],
+  "previous_summary": {"power": {"score": 3.8, "count": 1}}
+}
 ```
 
 **创建示例**:
 ```python
 report = DerivedReport(
     id=uuid4(),
+    user_id=user.id,
+    genetic_file_id=genetic_file.id,
     analysis_job_id=job.id,
-    report_type="sports_genetic_profile",
+    report_type="sports_performance",
+    report_version="2.0",
+    panel_version=panel.version,
     summary=json.dumps(category_scores),
     findings=json.dumps(snp_details),
-    generated_at=datetime.utcnow()
+    generated_at=datetime.now(timezone.utc),
 )
 ```
 

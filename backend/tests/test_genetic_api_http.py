@@ -209,3 +209,35 @@ def test_legacy_upload_rejects_free_user(client, free_user):
 
     assert response.status_code == 403
     assert response.get_json()["error"]["code"] == "MEMBERSHIP_REQUIRED"
+
+
+# --------------------------------------------------------------- 重新解读端点
+
+
+def test_reinterpret_requires_auth(client):
+    """重新解读是写操作（就地改报告），未登录必须 401。"""
+    response = client.post(f"/api/v1/genetic/reports/{uuid4()}/reinterpret")
+    assert response.status_code == 401
+
+
+def test_reinterpret_unknown_report_is_rejected(client, premium_user):
+    """不存在的报告统一回「不存在或无权访问」，不泄露归属。"""
+    response = client.post(
+        f"/api/v1/genetic/reports/{uuid4()}/reinterpret", headers=_auth(premium_user)
+    )
+
+    assert response.status_code == 400
+    payload = response.get_json()
+    assert payload["success"] is False
+    assert payload["error"]["code"] == "INVALID_REQUEST"
+    assert "无权访问" in payload["error"]["message"]
+
+
+def test_reinterpret_malformed_report_id_is_rejected(client, premium_user):
+    """报告 ID 不是 UUID 时给 INVALID_REQUEST，而不是 500。"""
+    response = client.post(
+        "/api/v1/genetic/reports/not-a-uuid/reinterpret", headers=_auth(premium_user)
+    )
+
+    assert response.status_code == 400
+    assert response.get_json()["error"]["code"] == "INVALID_REQUEST"

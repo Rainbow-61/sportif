@@ -22,4 +22,16 @@ window.SPORTIF_I18N_PAGE = Object.assign(window.SPORTIF_I18N_PAGE || {}, {
     zh: '基于常见训练部位为你推荐',
     en: 'Selected for you based on commonly trained body parts',
   },
+
+  // 动作详情：说明来自公开数据集（只有英文）—— 先把"正在读"和"读不到"说清楚，
+  // 再明确告诉用户这段说明是英文原文（不假装有中文翻译）。
+  'library_detail_loading': { zh: '正在读取动作说明…', en: 'Loading instructions…' },
+  'library_detail_unavailable': {
+    zh: '这个动作暂时没有说明文本',
+    en: 'No instructions available for this exercise yet',
+  },
+  'library_detail_lang_note': {
+    zh: '说明来自公开动作数据集，目前只有英文原文。',
+    en: 'Instructions come from the public exercise dataset and are English-only for now.',
+  },
 });

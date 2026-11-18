@@ -42,6 +42,9 @@ import {
     bodyMapHint: document.getElementById('bodyMapHint'),
     bodyMapLegend: document.getElementById('bodyMapLegend'),
     bodyMapStatus: document.getElementById('bodyMapStatus'),
+    //: 加载骨架所在的容器（`#bodyMapLoading` 的父级）。渲染完给它加 `is-ready`
+    //: 由 CSS 收起骨架 —— 不删节点，这样"刷新数据"时还能再显示回来。
+    bodyMapStage: document.querySelector('.body-map-stage'),
   };
 
   function currentLang() {
@@ -93,6 +96,8 @@ import {
     if (!window.apiClient || !window.apiClient.token) {
       console.warn('用户未登录，显示空状态');
       renderBodyMap();
+      // renderBodyMap 在 !bodyMap 时会直接返回，骨架得在这里兜底收掉
+      hideBodyMapSkeleton();
       return;
     }
 
@@ -221,7 +226,11 @@ import {
 
   /** 依据当前数据重建模型并刷新地图。 */
   function renderBodyMap() {
-    if (!bodyMap) return;
+    if (!bodyMap) {
+      // 地图模块没起来（依赖缺失/初始化失败）：也要收掉骨架，否则会一直"加载中"
+      hideBodyMapSkeleton();
+      return;
+    }
 
     model = buildMuscleMapModel({
       sessions: trainingHistory,
@@ -231,6 +240,19 @@ import {
     });
     bodyMap.render(model);
     renderStatus();
+    hideBodyMapSkeleton();
+  }
+
+  /**
+   * 收起加载骨架。
+   *
+   * 三条路径都要收：地图渲染成功、地图模块没起来（`!bodyMap`）、以及未登录。
+   * 少收一条就会留下一块"永远在加载"的骨架 —— 比没有骨架更像坏了。
+   */
+  function hideBodyMapSkeleton() {
+    if (elements.bodyMapStage) {
+      elements.bodyMapStage.classList.add('is-ready');
+    }
   }
 
   function renderStatus() {

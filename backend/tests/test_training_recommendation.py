@@ -57,15 +57,14 @@ def test_knee_protection():
 def test_endurance_bias():
     """测试耐力倾向规则"""
     print("=" * 80)
-    print("🧪 测试 3: 耐力倾向规则 (ACTN3 TT + ACE II)")
+    print("🧪 测试 3: 耐力倾向规则 (ACTN3 TT)")
     print("=" * 80)
 
     engine = TrainingRecommendationEngine()
 
     genetic_profile = {
         'snp_details': [
-            {'gene': 'ACTN3', 'user_genotype': 'TT', 'rsid': 'rs1815739'},
-            {'gene': 'ACE', 'user_genotype': 'II', 'rsid': 'rs1799752'}
+            {'gene': 'ACTN3', 'user_genotype': 'TT', 'rsid': 'rs1815739'}
         ]
     }
 

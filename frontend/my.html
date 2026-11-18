@@ -7,6 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&family=Noto+Serif+SC:wght@400;600&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400..900;1,400..900&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="styles.css">
   <!-- 三张权益卡片的三套主题色（只作用于下面那三张卡；独立文件，不覆盖 styles.css） -->
   <link rel="stylesheet" href="css/membership-tiers.css">
@@ -14,7 +15,7 @@
   <script src="data/api-client.js"></script>
 </head>
 <body class="profile-page training-page">
-<div class="splash-screen" id="splashScreen" aria-hidden="true">
+<div class="splash-screen" id="splashScreen" data-splash="always" aria-hidden="true">
         <div class="splash-screen__inner">
             <p class="splash-screen__eyebrow">gene-guided athletic insight</p>
             <h1 class="splash-screen__wordmark" aria-label="sportif">
@@ -96,7 +97,10 @@
 
       <!-- Tab 导航 -->
       <div class="mode-toggle" style="margin-bottom: 1.5rem;">
-        <button class="mode-btn active" data-tab="membership">
+        <button class="mode-btn active" data-tab="profile">
+          <span data-i18n="my_tab_profile">个人资料</span>
+        </button>
+        <button class="mode-btn" data-tab="membership">
           <span data-i18n="my_tab_membership">权益管理</span>
         </button>
         <button class="mode-btn" data-tab="settings">
@@ -109,10 +113,118 @@
 
       <!-- Tab 内容 -->
       <div id="tabContent">
+        <!-- 个人资料（默认落地页，产品 2026-10-17）：身体基本信息 + 伤病史。
+             ⚠️ 和「账户设置」里的"账户信息"是两回事：那边是账号（昵称/邮箱/密码），
+             这边是身体与健康。混成一列会变成一条又长又难找的表单。
+             数据来源 `GET/POST /api/v1/profiles/`（注意尾斜杠，跟随 308 会丢 Authorization）。 -->
+        <div id="profileTab" class="tab-panel">
+          <!-- 需要就医确认时显示：心血管 / 近 12 个月手术 -->
+          <div class="panel profile-alert" id="profileRiskBanner" hidden>
+            <p class="profile-alert__title" data-i18n="my_profile_risk_title">需要先获得医生许可</p>
+            <p class="profile-alert__body" data-i18n="my_profile_risk_body">资料里有心血管或近 12 个月手术记录。生成新的训练计划前，请先请医生确认，然后勾选下面的「已获医生许可」。</p>
+          </div>
+
+          <div class="panel" style="margin-bottom: 1rem;">
+            <h3 data-i18n="my_profile_basic">身体基本信息</h3>
+            <div class="profile-grid">
+              <div class="form-group">
+                <label for="profileHeight" data-i18n="my_profile_height">身高（cm）</label>
+                <input type="number" id="profileHeight" class="sketch-input" min="100" max="250" step="0.5" inputmode="decimal">
+              </div>
+              <div class="form-group">
+                <label for="profileWeight" data-i18n="my_profile_weight">体重（kg）</label>
+                <input type="number" id="profileWeight" class="sketch-input" min="30" max="300" step="0.1" inputmode="decimal">
+              </div>
+              <div class="form-group">
+                <label for="profileBmi" data-i18n="my_profile_bmi">BMI</label>
+                <input type="text" id="profileBmi" class="sketch-input profile-readonly" readonly
+                       placeholder="填身高体重后自动计算" data-i18n-placeholder="my_profile_bmi_placeholder">
+              </div>
+              <div class="form-group">
+                <label for="profileAge" data-i18n="my_profile_age">年龄</label>
+                <input type="number" id="profileAge" class="sketch-input" min="10" max="100" step="1" inputmode="numeric">
+              </div>
+              <div class="form-group">
+                <label for="profileGender" data-i18n="my_profile_gender">性别</label>
+                <select id="profileGender" class="sketch-input">
+                  <option value="" data-i18n="my_profile_unset">未填写</option>
+                  <option value="male" data-i18n="my_profile_gender_male">男</option>
+                  <option value="female" data-i18n="my_profile_gender_female">女</option>
+                  <option value="other" data-i18n="my_profile_gender_other">其他</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="profileLevel" data-i18n="my_profile_level">训练水平</label>
+                <select id="profileLevel" class="sketch-input">
+                  <option value="" data-i18n="my_profile_unset">未填写</option>
+                  <option value="beginner" data-i18n="my_profile_level_beginner">初级</option>
+                  <option value="intermediate" data-i18n="my_profile_level_intermediate">中级</option>
+                  <option value="advanced" data-i18n="my_profile_level_advanced">高级</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <span class="profile-label" data-i18n="my_profile_goals">训练目标（可多选）</span>
+              <div class="profile-goals" id="profileGoals">
+                <label class="profile-goal"><input type="checkbox" value="增肌"><span data-i18n="my_goal_muscle">增肌</span></label>
+                <label class="profile-goal"><input type="checkbox" value="减脂"><span data-i18n="my_goal_fat">减脂</span></label>
+                <label class="profile-goal"><input type="checkbox" value="力量"><span data-i18n="my_goal_strength">力量</span></label>
+                <label class="profile-goal"><input type="checkbox" value="耐力"><span data-i18n="my_goal_endurance">耐力</span></label>
+                <label class="profile-goal"><input type="checkbox" value="康复"><span data-i18n="my_goal_rehab">康复</span></label>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label for="profileExperience" data-i18n="my_profile_experience">运动经历</label>
+              <textarea id="profileExperience" class="sketch-input" rows="3" maxlength="2000"
+                        placeholder="练过什么、练了多久、有没有长期项目" data-i18n-placeholder="my_profile_experience_placeholder"></textarea>
+            </div>
+          </div>
+
+          <div class="panel" style="margin-bottom: 1rem;">
+            <h3 data-i18n="my_profile_health">健康与伤病史</h3>
+            <p class="profile-hint" data-i18n="my_profile_health_hint">只登记影响训练安全的信息，不收集用药记录。可留空。</p>
+
+            <div class="form-group">
+              <span class="profile-label" data-i18n="my_profile_injuries">伤病史 / 手术</span>
+              <div id="injuryList" class="injury-list"></div>
+              <button type="button" class="sketch-btn" id="addInjuryBtn" data-i18n="my_profile_add_injury">+ 添加一条</button>
+            </div>
+
+            <div class="form-group">
+              <span class="profile-label" data-i18n="my_profile_cardio">心血管</span>
+              <label class="profile-check"><input type="checkbox" id="medCardioDiagnosed"><span data-i18n="my_profile_cardio_diagnosed">确诊心血管疾病</span></label>
+              <label class="profile-check"><input type="checkbox" id="medCardioFamily"><span data-i18n="my_profile_cardio_family">家族史</span></label>
+              <label class="profile-check"><input type="checkbox" id="medCardioRestricted"><span data-i18n="my_profile_cardio_restricted">医生限制过运动强度</span></label>
+            </div>
+
+            <div class="form-group">
+              <span class="profile-label" data-i18n="my_profile_respiratory">呼吸系统</span>
+              <label class="profile-check"><input type="checkbox" id="medAsthma"><span data-i18n="my_profile_asthma">哮喘</span></label>
+              <label class="profile-check"><input type="checkbox" id="medExerciseInduced"><span data-i18n="my_profile_exercise_induced">运动诱发不适</span></label>
+            </div>
+
+            <div class="form-group">
+              <label class="profile-check"><input type="checkbox" id="medClearance"><span data-i18n="my_profile_clearance">已获医生许可（勾选后才能生成新的训练计划）</span></label>
+            </div>
+
+            <div class="form-group">
+              <label for="medNote" data-i18n="my_profile_med_note">其他需要教练/系统知道的情况</label>
+              <textarea id="medNote" class="sketch-input" rows="3" maxlength="1000"></textarea>
+            </div>
+          </div>
+
+          <div class="profile-actions">
+            <button class="sketch-btn sketch-btn--primary" id="saveProfileBtn" data-i18n="my_save">保存</button>
+            <span class="profile-status" id="profileStatus" role="status"></span>
+          </div>
+        </div>
+
         <!-- 权益管理：三张卡片直接排下来，**页面上不再有小标题**（原来的两个 h3 已删）——
              卡片自己已经说清等级、价格与功能，两个标题只是把同一块内容切成两半。
              等级标记统一由 my-app.js 幂等显隐，见 `updateMembershipDisplay()` 的注释。 -->
-        <div id="membershipTab" class="tab-panel">
+        <div id="membershipTab" class="tab-panel" style="display: none;">
                   <!-- 三张权益卡叠成一副牌（滚动/触摸/方向键切换）：外层容器由
              css/membership-stack.css + js/membership-stack.js 接管 -->
         <div class="tier-stack" id="tierStack" role="group" aria-label="权益等级">

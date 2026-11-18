@@ -341,6 +341,42 @@ def get_report(report_id: str):
         return APIResponse.error(ErrorCode.INTERNAL_ERROR, str(e))
 
 
+@genetic_bp.route('/reports/<report_id>/reinterpret', methods=['POST'])
+@jwt_required()
+def reinterpret_report(report_id: str):
+    """Re-interpret an existing report against the **live** gene panel.
+
+    报告是快照：``findings`` / ``summary`` 在分析那一刻从面板抄出来，所以面板增删位点或
+    改写文案都不会回头看已经生成的报告（真实的症状：面板删掉 ACE 之后，``genes.html``
+    仍显示 ACE rs1799752，因为页面渲染的是库里那份 ``panel_version = 3.0.0`` 的旧报告）。
+
+    这里用现役面板重跑一次并**就地更新同一份报告**（旧内容完整进
+    ``reinterpret_history``）。与 ``/files/<id>/analyze`` 一样在后台线程跑：
+    整份 VCF 要解密+单遍扫描，分钟级，不能占着请求；用 ``GET /genetic/jobs/<job_id>``
+    轮询进度，完成后同一个 job 会指回这份报告。
+    """
+    try:
+        user_id = UUID(get_jwt_identity())
+        db = current_app.db
+        service = GeneticAnalysisServiceV2(db)
+
+        job = service.reinterpret_report(user_id=user_id, report_id=UUID(report_id))
+
+        return APIResponse.success({
+            'job_id': str(job.id),
+            'report_id': report_id,
+            'status': job.status,
+            'progress': job.progress or 0,
+            'current_step': job.current_step,
+            'started_at': job.started_at.isoformat()
+        })
+
+    except ValueError as e:
+        return APIResponse.error(ErrorCode.INVALID_REQUEST, str(e))
+    except Exception as e:
+        return APIResponse.error(ErrorCode.INTERNAL_ERROR, str(e))
+
+
 @genetic_bp.route('/panel/<rsid>', methods=['GET'])
 @jwt_required()
 def get_panel_locus(rsid: str):

@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title data-i18n="auth_verify_title">sportif | 邮箱验证</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&family=Noto+Serif+SC:wght@400;600&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400..900;1,400..900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body class="login-page">
+  <div class="lando-grain"></div>
+
+  <div class="login-shell">
+    <div class="login-card">
+      <div class="brand-block login-brand">
+        <div class="brand-mark sketch-mark">S</div>
+        <div>
+          <p class="brand-name">sportif</p>
+          <p class="brand-subtitle" data-i18n="login_subtitle">个性化训练系统</p>
+        </div>
+      </div>
+
+      <div class="language-selector" style="margin: 1.5rem 0;">
+        <button class="lang-btn" data-lang="en">EN</button>
+        <button class="lang-btn" data-lang="zh">中</button>
+      </div>
+
+      <h1 style="font-size: 1.25rem; margin: 0 0 1rem;" data-i18n="auth_verify_title">邮箱验证</h1>
+
+      <p id="statusMessage" style="font-size: 0.95rem; margin: 0 0 1.5rem;"
+         data-i18n="auth_verify_pending">正在验证…</p>
+
+      <div class="login-footer">
+        <p><a href="index.html" data-i18n="auth_go_home">前往首页</a></p>
+      </div>
+    </div>
+  </div>
+
+  <script src="i18n/auth.js"></script>
+  <script src="script.js"></script>
+  <script src="data/api-client.js"></script>
+  <script>
+    (function () {
+      'use strict';
+
+      const status = document.getElementById('statusMessage');
+      const token = new URLSearchParams(window.location.search).get('token');
+
+      function setStatus(key) {
+        status.textContent = window.t(key);
+      }
+
+      if (!token) {
+        setStatus('auth_verify_bad_token');
+        return;
+      }
+
+      window.apiClient.confirmEmailVerification(token).then(function (result) {
+        if (result && result.ok) {
+          setStatus('auth_verify_done');
+        } else if (result && result.code === 'INVALID_TOKEN') {
+          setStatus('auth_verify_failed');
+        } else {
+          setStatus('auth_verify_failed');
+        }
+      }).catch(function () {
+        setStatus('auth_verify_failed');
+      });
+    })();
+  </script>
+</body>
+</html>

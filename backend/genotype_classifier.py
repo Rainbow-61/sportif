@@ -283,8 +283,8 @@ def infer_from_info(
 
 
 # Standard nucleotide complement, used to recognise a panel written on the
-# opposite (transcript) strand.  Non-nucleotide alleles such as I/D or a
-# symbolic ALT map to themselves.
+# opposite (transcript) strand.  Any non-nucleotide allele (e.g. a symbolic
+# ALT) maps to itself.
 COMPLEMENT: Dict[str, str] = {
     "A": "T",
     "T": "A",
@@ -316,12 +316,8 @@ def is_nucleotide(allele: Optional[str]) -> bool:
 def sort_genotype(allele_a: str, allele_b: str) -> str:
     """Build the canonical two-allele key used by the gene panel.
 
-    Indels (the ACE I/D polymorphism) keep their GT order because sorting
-    ``D``/``I`` would silently turn ``ID`` into ``DI``, a key the panel does not
-    define.
+    Always sorted, so ``C``/``T`` and ``T``/``C`` collapse onto the same key.
     """
-    if allele_a in ("I", "D") or allele_b in ("I", "D"):
-        return allele_a + allele_b
     return "".join(sorted([allele_a, allele_b]))
 
 
@@ -364,7 +360,6 @@ ORIENTATION_FORWARD = "forward"
 ORIENTATION_SWAPPED = "swapped"
 ORIENTATION_REVERSE = "reverse_complement"
 ORIENTATION_MISMATCH = "mismatch"
-ORIENTATION_ID_POLYMORPHISM = "id_polymorphism"
 
 
 def resolve_orientation(
@@ -388,16 +383,6 @@ def resolve_orientation(
         vcf_alt: the record's ALT for the called allele (``None`` for a
             reference-only call).
     """
-    if panel_ref in ("I", "D") or panel_alt in ("I", "D"):
-        return AlleleOrientation(
-            orientation=ORIENTATION_ID_POLYMORPHISM,
-            panel_ref=panel_ref,
-            panel_alt=panel_alt,
-            vcf_ref=vcf_ref,
-            vcf_alt=vcf_alt,
-            notes=("面板使用 I/D 插入缺失记法，跳过 REF/ALT 一致性校验",),
-        )
-
     if vcf_alt is None:
         # No ALT allele in the record: only the REF can be compared.
         if panel_ref == vcf_ref:

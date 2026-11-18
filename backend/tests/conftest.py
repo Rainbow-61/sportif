@@ -65,6 +65,7 @@ def user_factory(flask_app):
         DerivedReport,
         GeneticConsent,
         GeneticFile,
+        Profile,
         TrainingAdjustmentLog,
         TrainingFeedback,
         TrainingPlan,
@@ -90,6 +91,9 @@ def user_factory(flask_app):
             ).delete(synchronize_session=False)
         db.session.query(TrainingSession).filter_by(user_id=user_id).delete()
         db.session.query(TrainingPlan).filter_by(user_id=user_id).delete()
+        # ⚠️ profiles 必须一起删：漏了它，上一个用例留下的资料行会活到下一个用例，
+        # 于是 `db.session.query(Profile).first()` 拿到的是**别人**的资料。
+        db.session.query(Profile).filter_by(user_id=user_id).delete()
         db.session.query(DerivedReport).filter_by(user_id=user_id).delete()
         db.session.query(AnalysisJob).filter_by(user_id=user_id).delete()
         db.session.query(GeneticConsent).filter_by(user_id=user_id).delete()

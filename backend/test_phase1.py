@@ -136,7 +136,12 @@ class TestAuthentication:
         assert response.status_code == 401
 
     def test_login_user_not_found(self, client):
-        """Test login with non-existent user."""
+        """Unknown address must be indistinguishable from a wrong password.
+
+        This used to assert 404, which made the endpoint an account-enumeration
+        oracle: anyone could check whether an address is registered without
+        knowing its password.
+        """
         response = client.post(
             "/api/v1/auth/login",
             json={
@@ -144,7 +149,8 @@ class TestAuthentication:
                 "password": "Password@123"
             }
         )
-        assert response.status_code == 404
+        assert response.status_code == 401
+        assert json.loads(response.data)["error"]["code"] == "INVALID_CREDENTIALS"
 
 
 class TestMembership:

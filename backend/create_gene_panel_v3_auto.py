@@ -1,6 +1,16 @@
 """
 合并 gene_panel.json 和 gene_panel_v2.json，创建 gene_panel_v3.json
 自动查询缺失的染色体位置信息（通过 Ensembl REST API）
+
+🛑 **已废弃，不要再运行**（2026-10-16）。
+`gene_panel_v3.json` 现在是**人工维护**的现役面板（文案契约见
+`GENETIC_ANALYSIS_LOGIC.md`「文案字段契约」）。重跑本脚本会：
+  ① 用 `gene_panel.json` + `gene_panel_v2.json` 重新生成整个面板，把人工写好的
+     `genotype_effects` 文案（含四层模板文案与 `待补充` 清单）全部覆盖回旧版本
+     —— 而 v2 里还留着 `"混合特征：…与…"` 那批机器拼接的残句；
+  ② 把 `version` 写回 `3.0.0`（前端同意书的版本号与它对齐，会被守门测试抓）；
+  ③ 依赖本开发环境不可达的 Ensembl REST API（见 CLAUDE.md「运行与测试」）。
+需要改面板请直接编辑 `gene_panel_v3.json`，或（若确实要重新合并）+ 逐条人工补文案。
 """
 import json
 import urllib.request

@@ -19,12 +19,13 @@
 >
 > - VCF 解析与质量检查：`vcf_parser.py`（GQ / FILTER / 覆盖率）
 > - 基因分析引擎与报告生成：`genetic_analysis_engine.py`
-> - 基因面板：已从 6 个位点扩展到 **29 个位点 / 8 个类别**（`gene_panel_v3.json`）
-> - 分析 API 与报告查询：`routes/genetic_v2.py`（9 个端点）
-> - 基因→训练计划的条件化推荐：`training_recommendation/`（13 条规则 + LLM 解释）
+> - 基因面板：已扩展到 **28 个位点 / 8 个类别**（`gene_panel_v3.json`）
+> - 分析 API 与报告查询：`routes/genetic_v2.py`（10 个端点）
+> - 基因→训练计划的条件化推荐：`training_recommendation/`（21 条规则 + LLM 解释，四层）
 >
-> 真正仍然缺失的是：异步任务队列（当前为同步分析）、对象存储、真实人群频率数据
-> （面板中 `population_frequency_east_asian` 全部为空）、Alembic 数据库迁移。
+> 真正仍然缺失的是：对象存储、**完整**的真实人群频率数据（28 个位点中仅 5 个有
+> `population_frequency_east_asian`）、Alembic 数据库迁移。
+> （异步分析已落地：后台线程 + `AnalysisJob.progress`。）
 >
 > 因此：**§1.1 / §十一 的百分比不可信，其余章节作为规划仍有参考价值，请以代码为准。**
 

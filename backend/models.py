@@ -16,19 +16,55 @@ class User(Base):
     email = Column(String(255), unique=True, nullable=False, index=True)
     password_hash = Column(String(255), nullable=False)
     phone = Column(String(20), unique=True, nullable=True)
+    #: Display name picked by the user on 「我的」. NULL means "not chosen yet";
+    #: the UI then falls back to the local part of the email *at render time*
+    #: instead of writing that guess into the database (see ``my-app.js``).
+    nickname = Column(String(40), nullable=True)
     created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
     updated_at = Column(DateTime, nullable=True, onupdate=datetime.utcnow)
     last_login = Column(DateTime, nullable=True)
     language = Column(String(10), default="zh_CN")
     status = Column(String(20), default="active")
+    #: NULL until the user proves control of the mailbox. Enforcement is opt-in
+    #: (REQUIRE_EMAIL_VERIFICATION) so the app stays usable before SMTP exists.
+    email_verified_at = Column(DateTime, nullable=True)
+    #: Bumped on every password change/reset. ``app.py`` rejects any JWT issued
+    #: before this instant - that is what actually revokes old sessions, since
+    #: the JWT blocklist has no storage of its own.
+    password_changed_at = Column(DateTime, nullable=True)
 
     profiles = relationship("Profile", back_populates="user", cascade="all, delete-orphan")
+    auth_tokens = relationship("AuthToken", back_populates="user", cascade="all, delete-orphan")
     training_plans = relationship("TrainingPlan", back_populates="user", cascade="all, delete-orphan")
     genetic_files = relationship("GeneticFile", back_populates="user", cascade="all, delete-orphan")
     training_sessions = relationship("TrainingSession", back_populates="user", cascade="all, delete-orphan")
     community_posts = relationship("CommunityPost", back_populates="user", cascade="all, delete-orphan")
     memberships = relationship("Membership", back_populates="user", cascade="all, delete-orphan")
     body_map_data = relationship("BodyMapData", cascade="all, delete-orphan")
+
+
+class AuthToken(Base):
+    """Single-use token for password reset and email verification.
+
+    Only the SHA-256 of the token is stored: a leaked database dump must not hand
+    out working reset links. One table serves both flows via ``purpose``.
+    """
+
+    __tablename__ = "auth_tokens"
+
+    PURPOSE_PASSWORD_RESET = "password_reset"
+    PURPOSE_EMAIL_VERIFY = "email_verify"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid4)
+    user_id = Column(UUID(as_uuid=True), ForeignKey("users.id"), nullable=False, index=True)
+    purpose = Column(String(30), nullable=False)
+    token_hash = Column(String(64), nullable=False, index=True)
+    expires_at = Column(DateTime, nullable=False)
+    used_at = Column(DateTime, nullable=True)
+    created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
+    requested_ip = Column(String(45), nullable=True)
+
+    user = relationship("User", back_populates="auth_tokens")
 
 
 class Profile(Base):
@@ -43,6 +79,10 @@ class Profile(Base):
     fitness_level = Column(String(20), nullable=True)
     current_goals = Column(JSON, default=list)
     sports_experience = Column(Text, nullable=True)
+    #: 伤病史 / 心血管 / 呼吸 / 自由备注。**不含用药**（产品 2026-10-17 决定）。
+    #: 只存原始结构：哪些情况要拦计划由 `profile_service.medical_risk_flags()` 现算，
+    #: 判据改了不用回填历史行。
+    medical_history = Column(JSON, nullable=True)
     created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
     updated_at = Column(DateTime, nullable=True, onupdate=datetime.utcnow)
 

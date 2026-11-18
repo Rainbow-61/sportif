@@ -36,38 +36,45 @@ export const CROP_VIEWBOX = '190 30 640 1500';
 const DIAGRAM_CACHE = new Map(); // key -> Promise<diagram>
 
 /**
- * 三层配色（页面是浅色纸张主题，卡片底 #fafaf8）：
- *   ① 身体轮廓：中间调灰蓝，必须明显比卡片底深 —— 原来的 #f4f7fb/#dce3ee 对卡片底
- *      只有 1.03/1.24 的对比度，等于看不见人形（而且和"未训练"的 #dde3ec 完全同色）。
+ * 三层配色（页面是**纸白**卡片 `--surface` #fcf6e5，不再是冷白 #fafaf8）：
+ *   ① 身体轮廓：**暖砂**中间调，必须明显比卡片底深 —— 原来的冷灰蓝 #c9d3e0/#a9b6c9 压暖牛皮纸上
+ *      是另一套色系（"冷暖打架"）。实测算过：对卡片底 1.60 / 2.11:1。
  *      注意不能选深色：LOAD 色阶最低端是 #1e293b，深色身体会让"低负荷"再次隐形。
- *   ② 轮廓描边：原来轮廓只有 fill、没有 stroke，所以边界只能靠底色差；
- *      肌肉有描边、身体没有，正是"看得见肌肉、看不见轮廓"的原因。
- *   ③ 未训练肌肉比身体更亮（EMPTY_MUSCLE_COLOR，对轮廓下沿 ≥1.5），三层信息才分得开。
+ *   ② 轮廓描边：改成**深墨**（rgba(43,26,16,.55)）—— 纸张语言里所有轮廓都是墨线，冷蓝描边最出戏。
+ *   ③ 未训练肌肉比身体更亮（EMPTY_MUSCLE_COLOR = #f4f0e4 暖白，对轮廓 1.52 / 2.00:1），
+ *      三层信息才分得开。
  *
  * 导出给测试做对比度守门（`body-map-render.test.mjs`）。
  */
 export const BODY_PALETTE = {
-  top: '#c9d3e0',
-  bottom: '#a9b6c9',
-  outlineStroke: 'rgba(29, 93, 142, 0.45)',
+  top: '#cfc4ad',
+  bottom: '#b6ab93',
+  outlineStroke: 'rgba(43, 26, 16, 0.55)',
   outlineStrokeWidth: '1',
-  /** 布局/配色基准：地图所在卡片的底色（`--panel`）。 */
-  surface: '#fafaf8',
+  /** 选中描边：品牌红（原来是橙色 #f46c0b，与纸面无关色）。 */
+  selectedStroke: '#8c261e',
+  /** 布局/配色基准：地图所在纸片的底色（`--surface`）。 */
+  surface: '#fcf6e5',
 };
 
 const NEUTRAL_TOP = BODY_PALETTE.top;
 const NEUTRAL_BOTTOM = BODY_PALETTE.bottom;
 const OUTLINE_STROKE = BODY_PALETTE.outlineStroke;
 const OUTLINE_STROKE_WIDTH = BODY_PALETTE.outlineStrokeWidth;
-const STROKE = 'rgba(29, 93, 142, 0.35)';
-const STROKE_SELECTED = '#f46c0b';
-const FALLBACK_SCALE = ['#bcd4ec', '#7fb2dd', '#f0a35e', '#e8722f'];
+/**
+ * 肌肉之间的分隔线：深墨。暖色系里"肌肉填充 ≈ 身体亮度"的那一档（黄段只有 1.30:1）
+ * 靠这条描边保证"看得见肌肉"，所以它必须够重。
+ */
+const STROKE = 'rgba(43, 26, 16, 0.55)';
+const STROKE_SELECTED = BODY_PALETTE.selectedStroke;
+/** 色阶模块加载失败时的兜底色阶：仍按 turbo 的可见顺序取 4 档（别退回另一套色系）。 */
+const FALLBACK_SCALE = ['#0ea5e9', '#22c55e', '#facc15', '#ef4444'];
 
 /**
  * 斜纹叠加层：**该部位近期有不适反馈**（不是基因风险）。
  *
- * 为什么不用描边：整张图按 `CROP_VIEWBOX`(高 1500) 缩放到 600–1200px 显示，
- * 缩放系数只有 **0.4–0.8**，0.7 的描边在屏幕上仅 0.3–0.5 像素（亚像素，抗锯齿后基本消失），
+ * 为什么不用描边：整张图按 `CROP_VIEWBOX`(高 1500) 缩放到 560–960px 显示，
+ * 缩放系数只有 **0.37–0.64**，0.7 的描边在屏幕上仅 0.3–0.5 像素（亚像素，抗锯齿后基本消失），
  * 虚线更会糊成一片。
  *
  * 为什么斜纹不再表示基因风险：面板里的风险类基因（`injury_risk`）**全是胶原/软骨/骨关节**
@@ -78,13 +85,18 @@ const FALLBACK_SCALE = ['#bcd4ec', '#7fb2dd', '#f0a35e', '#e8722f'];
  * 与悬停卡片里的「不适反馈」同一份数据（`body_map_service.get_heatmap_data` 的 `avg_discomfort`）。
  *
  * 双色交替的理由不变：纹理不随缩放变细，深/浅两色**交替**使得无论肌肉底色是近白
- * （未训练 `#eef2f7`）还是近黑（刚开练的低分位），至少有一半条纹可见；
+ * （未训练）还是近黑（刚开练的低分位），至少有一半条纹可见；
  * 透明度压得低，底下的负荷色仍能读出来。
+ *
+ * ⚠️ 颜色是**墨 + 纸白**（原来是深蓝 + 白）：斜纹要像"记号笔在纸上划的"，
+ *    图例样本（`css/physique.css` 的 `.risk-sample`）必须逐字一致，测试会比对这些值。
  */
 const HATCH_PATTERN_ID = 'mm-discomfort-hatch';
-const HATCH_DARK = 'rgba(15, 76, 117, 0.45)';
+const HATCH_DARK = 'rgba(43, 26, 16, 0.42)';
 const HATCH_LIGHT = 'rgba(255, 255, 255, 0.62)';
-const HATCH_TILE = 12; // SVG 单位；配合 0.4–0.8 的缩放约合 5–10 屏幕像素
+/** 导出给测试：图例样本的斜纹颜色必须与这里一致（防止"图例说谎"再次发生）。 */
+export const HATCH_COLORS = { dark: HATCH_DARK, light: HATCH_LIGHT };
+const HATCH_TILE = 12; // SVG 单位；配合 0.37–0.64 的缩放约合 4–8 屏幕像素
 /**
  * 打斜纹的最低不适均值（0-10，`avg_discomfort`）。
  * `> 0` 与悬停卡片的判定一致（有记录就标）；想更保守就抬高，例如 3 = 轻中度以上。
@@ -228,7 +240,8 @@ export function createBodyMap({
     hoverKey: null,
     destroyed: false,
     current: null,
-    legendNodes: null,
+    legendChips: null,
+    renderedLegendColors: '',
   };
 
   // 每个实例自己持有已构建的 SVG（避免多实例之间互相抢节点）
@@ -244,11 +257,9 @@ export function createBodyMap({
   function useColorModule(mod) {
     if (mod && typeof mod.getMuscleHeatColor === 'function') {
       state.heatColorFor = (score) => mod.getMuscleHeatColor(score, 'LOAD');
-      state.legendCss = mod.getColorScaleCss('LOAD', '90deg');
     } else {
       state.heatColorFor = (score) =>
         FALLBACK_SCALE[Math.min(FALLBACK_SCALE.length - 1, Math.floor(score / 26))];
-      state.legendCss = `linear-gradient(90deg, ${FALLBACK_SCALE.join(', ')})`;
     }
   }
 
@@ -495,34 +506,53 @@ export function createBodyMap({
     if (legend && model) renderLegend();
   }
 
+  /**
+   * 图例：**5 个色块 + 分档数字**（产品 2026-10-17 定稿，取代"一条渐变 + 两端文字"）。
+   *
+   * 为什么值得换：渐变条只能表达"深色 = 练得多"，说不出"多少算多"；分档把 0–100 切成五段，
+   * 用户能对着卡片里的负荷分读。
+   *
+   * ⚠️ 色块颜色**必须取自渲染用的同一个函数**（state.heatColorFor），这样图例永远不会
+   *    和地图讲两套话（这一页曾经出现过"图例画橙虚线、地图画淡蓝虚线"）。
+   */
+  const LEGEND_BANDS = [
+    { score: 10, label: '0–20' },
+    { score: 30, label: '20–40' },
+    { score: 50, label: '40–60' },
+    { score: 70, label: '60–80' },
+    { score: 90, label: '80–100' },
+  ];
+
   function renderLegend() {
     if (!legend) return;
-    let bar = legend.querySelector('.muscle-map-legend-bar');
+    let chips = state.legendChips;
 
-    if (!bar) {
+    if (!chips) {
       legend.innerHTML = '';
-      bar = document.createElement('div');
-      bar.className = 'muscle-map-legend-bar';
-      legend.appendChild(bar);
-
-      const scale = document.createElement('div');
-      scale.className = 'muscle-map-legend-scale';
-      const low = document.createElement('span');
-      low.textContent = t('physique_legend_low_load', '近期负荷低');
-      const high = document.createElement('span');
-      high.textContent = t('physique_legend_high_load', '近期负荷高');
-      scale.appendChild(low);
-      scale.appendChild(high);
-      legend.appendChild(scale);
-      // 语言切换时只改这两段文本（图例仍在图的上方），不重建图例 DOM。
-      state.legendNodes = { low, high };
+      chips = LEGEND_BANDS.map((band) => {
+        const item = document.createElement('li');
+        item.className = 'physique-legend__step';
+        const chip = document.createElement('span');
+        chip.className = 'physique-legend__chip';
+        chip.setAttribute('aria-hidden', 'true');
+        const text = document.createElement('span');
+        text.textContent = band.label;
+        item.appendChild(chip);
+        item.appendChild(text);
+        legend.appendChild(item);
+        return chip;
+      });
+      state.legendChips = chips;
     }
 
-    // 色阶模块是异步到的，第一次画的是兜底色阶；这里只在真的变化时更新。
-    if (state.legendCss && state.renderedLegendCss !== state.legendCss) {
-      bar.style.background = state.legendCss;
-      state.renderedLegendCss = state.legendCss;
-    }
+    // 色阶模块是异步到的：第一次画的是兜底色阶，这里只在真的变化时更新 5 个色块（不重建 DOM）
+    const colors = LEGEND_BANDS.map((band) => (state.heatColorFor ? state.heatColorFor(band.score) : ''));
+    const signature = colors.join('|');
+    if (signature === state.renderedLegendColors) return;
+    chips.forEach((chip, index) => {
+      chip.style.background = colors[index] || '';
+    });
+    state.renderedLegendColors = signature;
   }
 
   const api = {
@@ -548,7 +578,7 @@ export function createBodyMap({
       if (next === state.lang) return;
       state.lang = next;
       updateAriaLabels();
-      updateLegendLabels();
+      // 图例是数字分档（0–20 … 80–100），与语言无关，不需要跟着切
     },
     select(payload) {
       state.selected = payload || null;
@@ -575,14 +605,6 @@ export function createBodyMap({
         path.setAttribute('aria-label', surfaceLabel(groupLabel(group, state.lang), side));
       });
     });
-  }
-
-  /** 图例两端文字（在图的**上方**，位置不变，只换文本）。 */
-  function updateLegendLabels() {
-    const nodes = state.legendNodes;
-    if (!nodes) return;
-    nodes.low.textContent = t('physique_legend_low_load', '近期负荷低');
-    nodes.high.textContent = t('physique_legend_high_load', '近期负荷高');
   }
 
   // 先渲染一帧（兜底色阶），拿到 core 的色阶后只更新填充色，不重建 SVG。

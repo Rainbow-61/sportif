@@ -36,7 +36,6 @@ GENOTYPES = {
     'COL1A1': 'GT',
     'COL5A1': 'TT',
     'ACTN3': 'CC',
-    'ACE': 'DD',
     'IL6': 'GG',
 }
 

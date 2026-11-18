@@ -6,16 +6,18 @@ from flask_jwt_extended import jwt_required, get_jwt_identity
 from datetime import datetime
 
 from api_response import APIResponse, ErrorCode
-from models import User, TrainingPlan, TrainingSession
+from models import User, TrainingPlan, TrainingSession, Profile
+from profile_service import medical_risk_flags, requires_medical_clearance
 from training_plan_service import (
     generate_plan, get_plan_with_sessions, get_next_week_plan, adjust_plan_parameters,
     apply_feedback_adjustment, build_feedback_profile, latest_adjustment,
-    build_optimization_report,
+    build_optimization_report, reschedule_plan_sessions,
 )
 from training_session_service import (
     record_training_session, submit_feedback, get_user_training_history,
     analyze_week_feedback, get_training_session_by_id,
     update_training_session, serialize_training_session,
+    get_user_training_stats,
 )
 from body_map_service import (
     initialize_body_map, get_body_map, mark_training_focus, record_feedback_regions,
@@ -91,6 +93,22 @@ def create_training_plan():
 
     db = current_app.db
 
+    # 病史护栏：确诊心血管疾病 / 医生限制运动 / 12 个月内手术 → 先生成不了计划。
+    # 用户可在「我的 → 个人资料」勾选"已获医生许可"放行（可撤销），见 profile_service。
+    # 拦在生成之前：生成会写计划 + 会话，事后再拦就要回滚两处。
+    profile = db.query(Profile).filter(Profile.user_id == user_id).first()
+    if profile is not None:
+        history = profile.medical_history or {}
+        flags = medical_risk_flags(history)
+        if requires_medical_clearance(history, flags=flags):
+            return APIResponse.error(
+                "MEDICAL_CLEARANCE_REQUIRED",
+                "资料里有需要医生确认的情况（心血管或近 12 个月手术），请先获得医生许可，"
+                "并在「我的 → 个人资料」勾选已获医生许可后再生成计划",
+                {"risk_flags": flags},
+                status_code=409,
+            )
+
     try:
         # 将用户的其他 active 计划改为 paused
         print(f"user_id (UUID): {user_id}, type: {type(user_id)}")
@@ -157,6 +175,10 @@ def get_training_plan(plan_id):
     # 添加基因优化信息
     if plan:
         plan_data['plan']['genetic_optimization'] = {
+            # ⚠️ 下面这五个数值是**当前生效值**（与计划实际使用的一致），**不是**基因基线：
+            # 反馈调整会合法改写 plan.<field>。它们在这里的用途是"优化接口不可用时的降级回退"
+            # （前端 renderRationaleParameters 优先用 /optimization 的 current_parameters_display）。
+            # 基因基线（生成时钉下、反馈不得改写）单独放在 baseline_parameters 里。
             'enabled': plan.genetic_adjustment is not None,
             'aerobic_ratio': plan.aerobic_ratio,
             'strength_ratio': plan.strength_ratio,
@@ -170,6 +192,8 @@ def get_training_plan(plan_id):
         plan_data['plan']['genetic_optimization'].update({
             'rules_version': metadata.get('rules_version'),
             'triggered_rules': metadata.get('triggered_rules', []),
+            # 基因基线数值快照；老计划（改造前生成）为 None
+            'baseline_parameters': metadata.get('baseline_parameters'),
             'quality_gate': metadata.get('quality_gate', {}),
             'conflicts': metadata.get('conflicts', []),
             'clamps_applied': metadata.get('clamps_applied', []),
@@ -506,6 +530,35 @@ def get_next_week(plan_id):
     })
 
 
+@training_bp.route("/plans/<plan_id>/reschedule", methods=["POST"])
+@jwt_required()
+def reschedule_plan(plan_id):
+    """给计划改期：整份平移（`start_date`）或按每周训练日重排（`weekdays`）。
+
+    只动"未完成 + 今天及以后"的会话；已完成的记录与过去的漏练一律不碰（见
+    `reschedule_plan_sessions` 的说明）。
+    """
+    user_id_str = get_jwt_identity()
+    db = current_app.db
+    data = request.get_json(silent=True) or {}
+
+    try:
+        result = reschedule_plan_sessions(
+            db,
+            plan_id,
+            user_id_str,
+            start_date=data.get("start_date"),
+            weekdays=data.get("weekdays"),
+        )
+    except ValueError as error:
+        message = str(error)
+        if "不存在或无权访问" in message:
+            return APIResponse.error(ErrorCode.NOT_FOUND, message)
+        return APIResponse.error(ErrorCode.INVALID_REQUEST, message)
+
+    return APIResponse.success(result)
+
+
 @training_bp.route("/sessions", methods=["GET"])
 @jwt_required()
 def get_sessions():
@@ -579,6 +632,8 @@ def update_session(session_id):
             duration_minutes=data.get("duration_minutes", data.get("duration")),
             exercises=data.get("exercises"),
             notes=data.get("notes"),
+            # 改期：只传日期也行（会保留原时段），已完成的训练会被服务层拒掉
+            session_date=data.get("session_date", data.get("date")),
         )
     except ValueError as e:
         message = str(e)
@@ -709,6 +764,26 @@ def submit_session_feedback(session_id):
     except Exception as e:
         code, msg, status = ErrorCode.INTERNAL_ERROR
         return APIResponse.error(code, f"{msg}: {str(e)}", status_code=status)
+
+
+@training_bp.route("/stats", methods=["GET"])
+@jwt_required()
+def get_training_stats():
+    """「我的」页四个数据卡的真实数据源（训练天数 / 完成训练 / 累计时长 / 连续天数）。
+
+    以前这四个数字是前端写死的 mock（45 天 / 68 次 / 82 小时 / 7 天）。现在由
+    ``get_user_training_stats()`` 从已完成会话聚合，前端不再有任何 fallback 数字。
+    """
+    user_id_str = get_jwt_identity()
+    db = current_app.db
+
+    try:
+        user_id = uuid.UUID(user_id_str)
+    except (ValueError, TypeError):
+        code, msg, status = ErrorCode.INVALID_REQUEST
+        return APIResponse.error(code, msg, status_code=status)
+
+    return APIResponse.success(get_user_training_stats(db, str(user_id)))
 
 
 @training_bp.route("/history", methods=["GET"])

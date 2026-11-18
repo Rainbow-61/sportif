@@ -17,17 +17,28 @@ window.SPORTIF_I18N_PAGE = Object.assign(window.SPORTIF_I18N_PAGE || {}, {
   active_progress: { zh: '动作 {current}/{total}', en: 'Exercise {current}/{total}' },
   active_set_progress_sample: { zh: '第 1/4 组', en: 'Set 1/4' },
   active_set_progress: { zh: '第 {current}/{total} 组', en: 'Set {current}/{total}' },
+  active_block_progress: { zh: '第 {current}/{total} 段', en: 'Block {current}/{total}' },
 
-  // 动作展示
-  active_exercise_sample: { zh: '卧推', en: 'Bench press' },
-  active_target_spec_sample: { zh: '目标: 4组 × 10次 @ 60kg', en: 'Target: 4 sets × 10 reps @ 60kg' },
+  // 动作展示（⚠️ 名称/目标/肌群由 JS 按真实会话渲染，HTML 里不放 data-i18n —— 否则切语言
+  //    会把静态示例「卧推 / 4组×10次 @60kg」写回去，页面看起来就像 mock 数据）
   active_target_spec: { zh: '目标: {sets}组 × {reps}次', en: 'Target: {sets} sets × {reps} reps' },
-  active_target_spec_weight: {
-    zh: '目标: {sets}组 × {reps}次 @ {weight}kg',
-    en: 'Target: {sets} sets × {reps} reps @ {weight}kg',
+  active_target_spec_rpe: {
+    zh: '目标: {sets}组 × {reps}次 · RPE {rpe}',
+    en: 'Target: {sets} sets × {reps} reps · RPE {rpe}',
   },
-  active_muscle_chest: { zh: '胸肌', en: 'Chest' },
-  active_muscle_triceps: { zh: '三头肌', en: 'Triceps' },
+  // 有氧/活动度：只有时长与心率区，没有组数、没有重量
+  active_target_spec_cardio_zone: {
+    zh: '目标: {minutes} 分钟 · 心率区 {zone}',
+    en: 'Target: {minutes} min · zone {zone}',
+  },
+  active_target_spec_cardio: { zh: '目标: {minutes} 分钟', en: 'Target: {minutes} min' },
+  active_target_spec_mobility: {
+    zh: '目标: {minutes} 分钟活动度',
+    en: 'Target: {minutes} min mobility',
+  },
+  active_modality_cardio: { zh: '有氧', en: 'Cardio' },
+  active_modality_mobility: { zh: '活动度', en: 'Mobility' },
+  active_zone_hint: { zh: '目标心率区 {zone}', en: 'Target zone {zone}' },
   active_gif_empty: { zh: '暂无示例', en: 'No preview available' },
   active_gif_failed: { zh: '加载失败', en: 'Failed to load' },
 
@@ -38,6 +49,14 @@ window.SPORTIF_I18N_PAGE = Object.assign(window.SPORTIF_I18N_PAGE || {}, {
   active_actual_reps: { zh: '实际次数', en: 'Actual reps' },
   active_unit_reps: { zh: '次', en: 'reps' },
   active_actual_weight: { zh: '实际重量', en: 'Actual weight' },
+  active_weight_hint: {
+    zh: '不填也可以 —— 系统不会替你估一个重量。',
+    en: 'Leave blank if unknown — the system never guesses a weight.',
+  },
+  active_actual_duration: { zh: '实际时长', en: 'Actual duration' },
+  active_unit_minutes: { zh: '分钟', en: 'min' },
+  active_actual_distance: { zh: '距离（可选）', en: 'Distance (optional)' },
+  active_unit_km: { zh: '公里', en: 'km' },
   active_rpe_label: { zh: 'RPE (主观疲劳度)', en: 'RPE (perceived exertion)' },
   active_rpe_scale: { zh: '轻松 ← → 力竭', en: 'Easy ← → Failure' },
   active_pain_label: { zh: '疼痛等级', en: 'Pain level' },
@@ -46,12 +65,18 @@ window.SPORTIF_I18N_PAGE = Object.assign(window.SPORTIF_I18N_PAGE || {}, {
   // 操作按钮 / 总时长
   active_skip: { zh: '跳过', en: 'Skip' },
   active_complete_set: { zh: '完成本组', en: 'Complete set' },
+  active_complete_block: { zh: '完成本次', en: 'Complete block' },
   active_end: { zh: '结束训练', en: 'End session' },
   active_total_duration: { zh: '总训练时长:', en: 'Total training time:' },
 
   // 阻塞提示（alert / confirm）
   active_session_missing: { zh: '未找到训练会话', en: 'Training session not found' },
   active_session_invalid: { zh: '训练会话数据错误', en: 'Invalid training session data' },
+  active_session_load_failed: { zh: '训练数据加载失败，请返回计划页重试', en: 'Could not load your training data. Please go back to the plan and try again.' },
+  active_require_duration: {
+    zh: '请输入实际训练时长（分钟）',
+    en: 'Please enter the actual duration in minutes',
+  },
   active_require_reps: { zh: '请输入有效的完成次数', en: 'Please enter a valid rep count' },
   active_skip_confirm: { zh: '确定要跳过这个动作吗？', en: 'Skip this exercise?' },
   active_end_confirm: {

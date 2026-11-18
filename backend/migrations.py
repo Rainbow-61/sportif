@@ -249,17 +249,63 @@ EXERCISE_SEED = [
 ]
 
 
+#: 模型里**后加**、老库可能缺的列。
+#:
+#: `create_all()` 只建**不存在的表**，绝不会给已有表加列 —— 而 `app.py` 每次启动都会
+#: `create_all()` + `run_migrations_flask()`，看起来"迁移跑过了"，其实缺的列一列都没补。
+#: 2026-10-17 就踩在这上面：`profiles.medical_history` 只写了独立迁移脚本、没跑，
+#: 于是「我的 → 个人资料」GET/POST 全 500（前端只看到 "Request failed"）。
+#: 现在把这些列并进启动迁移，老库启动一次就自愈。
+_MISSING_COLUMNS = (
+    ("users", "nickname", "VARCHAR(40)"),
+    ("users", "email_verified_at", "DATETIME"),
+    ("users", "password_changed_at", "DATETIME"),
+    ("profiles", "medical_history", "JSON"),
+)
+
+
+def ensure_missing_columns(db) -> list:
+    """给已存在的表补上模型新增的列（幂等）。返回实际新增的 ``"table.column"``。
+
+    用原生 ``ALTER TABLE``：SQLAlchemy 没有"加列"的可移植 API，而 SQLite / PostgreSQL
+    都接受这条 DDL。缺表时跳过 —— 那张表由 ``create_all()`` 建，自带全部列。
+    """
+    from sqlalchemy import inspect, text
+
+    inspector = inspect(db.engine)
+    added = []
+
+    for table, column, ddl_type in _MISSING_COLUMNS:
+        try:
+            existing = {col["name"] for col in inspector.get_columns(table)}
+        except Exception:  # 表还不存在（首次建库）
+            continue
+        if column in existing:
+            continue
+        db.session.execute(text(f"ALTER TABLE {table} ADD COLUMN {column} {ddl_type}"))
+        added.append(f"{table}.{column}")
+
+    if added:
+        db.session.commit()
+        print(f"✓ 补列: {', '.join(added)}")
+
+    return added
+
+
 def run_migrations_flask(db):
     """
     Run migrations using Flask-SQLAlchemy's db.session.
     This is called from app.py during startup.
 
-    **幂等补齐**：不只"空库才播种"。已存在的数据库也要补上
-    ``EXERCISE_SEED`` 里新增的动作（例如 2026-10-10 为修复"动作替换落不了地"
-    而补的 ``哑铃推举``）——否则新动作永远进不了老库，规则里的替换会继续失效。
+    **幂等补齐**：不只"空库才播种"。已存在的数据库也要：
+    ① 补上模型后加的列（:func:`ensure_missing_columns`，见那里的注释）；
+    ② 补上 ``EXERCISE_SEED`` 里新增的动作（例如 2026-10-10 为修复"动作替换落不了地"
+       而补的 ``哑铃推举``）—— 否则新动作永远进不了老库，规则里的替换会继续失效。
     """
     from uuid import uuid4
     from datetime import datetime
+
+    ensure_missing_columns(db)
 
     # Define muscle groups (Chinese + English)
     muscle_groups_data = [

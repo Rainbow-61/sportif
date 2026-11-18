@@ -16,12 +16,16 @@ Internet ──TLS──> nginx :443 ──┬── /assets/, /node_modules/@mu
 ```
 /srv/sportif/
 ├── backend/{app.py, ..., venv/, instance/, data/}
-├── frontend/{index.html, ..., node_modules/@musclemap/}
-└── deploy/{gunicorn.conf.py, sportif.service, nginx-sportif.conf, backup.sh, smoke_test.py, init_db.py}
+├── frontend/{index.html, ..., data/exercises.json, node_modules/@musclemap/, assets/exercises/*.gif}
+└── deploy/{gunicorn.conf.py, sportif.service, nginx-sportif.conf, backup.sh, sync_assets.sh,
+            smoke_test.py, init_db.py}
 /etc/sportif/sportif.env      # 密钥与配置，root:sportif 0640
 /var/backups/sportif/         # 备份
 /srv/sportif/var/tmp/         # 上传期临时明文目录（0700）
 ```
+
+> ⚠️ `frontend/assets/`（1324 个动作 GIF）与 `frontend/node_modules/` **不在 git 里**，
+> 必须额外同步 —— 见第 2 步。这是首次部署最常漏的一环。
 
 ---
 
@@ -69,13 +73,33 @@ sudo -u sportif -H bash -lc '
 '
 ```
 
-⚠️ **`frontend/node_modules` 必须一起部署**。身体地图直接从磁盘取
-`frontend/node_modules/@musclemap/{assets,core}/dist`（见 `frontend/body-map-musclemap.js`）。
-只装生产依赖即可，**不需要 Node 运行时**：
+### ⚠️ 两个不在 git 里的目录（首次部署最容易漏）
+
+`git clone` / `git pull` **不足以**得到可运行的站点：
+
+| 路径 | 体积 | 为什么不在 git 里 |
+| --- | --- | --- |
+| `frontend/assets/` | 1324 个动作 GIF，约 123 MB | `.gitignore` 明确排除，不随代码版本化 |
+| `frontend/node_modules/` | 只有 `@musclemap/*`，约 0.5 MB | 是依赖，应安装而不是提交 |
+
+**`frontend/data/exercises.json`（16.7 MB）是在 git 里的。** 于是漏掉 `assets/` 时的症状很隐蔽：
+动作库的**数据正常加载、1324 张图全部 404**，页面看起来"半坏"而不是明显报错，日志里也没有异常。
+
+`node_modules` 在服务器上安装即可，**不需要 Node 运行时**：
 
 ```bash
 sudo -u sportif -H bash -lc 'cd /srv/sportif/frontend && npm ci --omit=dev'
 ```
+
+`assets/` 必须从开发机同步（在**本机**运行，不是服务器上）：
+
+```bash
+./deploy/sync_assets.sh user@host:/srv/sportif --verify-url https://你的域名
+```
+
+脚本会：rsync 增量同步（没有 rsync 时退回 tar over ssh）、比对远端 GIF 数量、
+逐个确认身体地图与动作库的运行时文件真的存在，并可选地用 HTTP 取一张**真实 GIF** 验证
+（不是只看目录，因为目录存在不等于文件存在）。首次部署、以及每次改动动作库后都必须跑。
 
 ⚠️ 如果 `pip` 装不上 `psycopg2-binary`（Python 版本没有对应的 wheel），
 改用 `sudo apt install -y libpq-dev && pip install psycopg2`。
@@ -142,7 +166,7 @@ backend/venv/bin/python deploy/smoke_test.py --base https://你的域名
 
 # 覆盖基因链路（需要 Premium/Professional 账号，Free 账号上传会被拒）
 backend/venv/bin/python deploy/smoke_test.py --base https://你的域名 \
-    --email you@example.com --password '...' --vcf ../test_panel_29_hg38.vcf
+    --email you@example.com --password '...' --vcf ../test_panel_hg38.vcf
 ```
 
 手工关键路径（上传 500MB 级别的真实 VCF 才算真正验证）：
@@ -151,7 +175,12 @@ backend/venv/bin/python deploy/smoke_test.py --base https://你的域名 \
 2. 生成训练计划 → 打开 `training-plan.html` 看"最后微调/安全限制/科学依据"
 3. 上传 VCF → 质检 → 提交同意 → 分析 → 查看报告（`genes.html`）
 4. 打开 `physique.html` 确认身体地图出图（不出图 = `frontend/node_modules` 没部署）
-5. 跑一次训练 → 提交反馈 → 应用调整（`POST /plans/<id>/apply-adjustment`）
+5. 打开 `exercise-library.html` 确认动作 GIF 真的显示（破图 = `frontend/assets/` 没同步）
+6. 跑一次训练 → 提交反馈 → 应用调整（`POST /plans/<id>/apply-adjustment`）
+
+> `smoke_test.py` 已覆盖第 4、5 步的**资源可达性**（它会从 `exercises.json` 里解析出一个真实
+> GIF 文件名再请求它，并逐个确认身体地图的运行时文件存在），所以日常发布不必手工点这两页；
+> 只有在排查"到底哪张图坏了"时才需要人工看。
 
 ---
 
@@ -189,18 +218,28 @@ sudo systemctl start sportif
 
 ```bash
 # 升级
-sudo -u sportif -H bash -lc 'cd /srv/sportif && tar czf /var/backups/sportif/release_$(date -u +%Y%m%dT%H%M%SZ).tgz backend frontend deploy'
+# 快照当前版本以便回滚。⚠️ 排除 assets/ 与 node_modules/：它们不随代码版本变化
+# （各自 123 MB / 0.5 MB），每次都打包会让 /var/backups 迅速吃满磁盘，
+# 而它们在服务器上本来就还在原地。
+sudo -u sportif -H bash -lc 'cd /srv/sportif && tar czf /var/backups/sportif/release_$(date -u +%Y%m%dT%H%M%SZ).tgz --exclude=frontend/assets --exclude=frontend/node_modules backend frontend deploy'
 # → 同步新代码 → 更新依赖 → 初始化（幂等）→ 重启 → 冒烟
 sudo -u sportif -H bash -lc '/srv/sportif/backend/venv/bin/pip install -r /srv/sportif/backend/requirements.txt'
 sudo -u sportif -H bash -lc 'set -a; . /etc/sportif/sportif.env; set +a; /srv/sportif/backend/venv/bin/python /srv/sportif/deploy/init_db.py'
 sudo systemctl restart sportif
 backend/venv/bin/python deploy/smoke_test.py --base https://你的域名
 
-# 回滚
+# 仅在动作库有变动时（在开发机跑）
+./deploy/sync_assets.sh user@host:/srv/sportif --verify-url https://你的域名
+
+# 回滚（assets/node_modules 未动，无需恢复；代码回退即可）
 sudo systemctl stop sportif
 sudo tar -xzf /var/backups/sportif/release_<STAMP>.tgz -C /srv/sportif
 sudo systemctl start sportif
 ```
+
+> 因为回滚快照不含 `assets/`，**动作库的变更要单独考虑回滚**：如果新版本同时换了 GIF，
+> 回滚代码后图片仍是新的。这种耦合很少见，但发生时要手工把旧 `assets/` 同步回去
+> （或从备份的 `data_*.tar` 之外单独留一份 assets 快照）。
 
 注意 `create_all()` **不会给已存在的表加列**。若新版本加了字段（例如
 `analysis_jobs.progress` / `current_step`），必须先手工 `ALTER TABLE`，否则查询直接报
@@ -247,6 +286,7 @@ sudo systemctl start sportif
 | 上传到一半连接被重置 | `proxy_read_timeout` / `gunicorn timeout` 太短 |
 | `database is locked` | `DB_TYPE=sqlite` 却开了多个 worker |
 | 页面正常但身体地图空白 | `frontend/node_modules/@musclemap` 没部署 |
+| 动作库有数据、图片全是破图 | `frontend/assets/` 没同步（**不在 git 里**）→ 跑 `deploy/sync_assets.sh` |
 | 报告全是"未检出"/推定参考 | `GENETIC_FILE_KEY` 与加密时不一致（换了密钥或没设） |
 | 分析一直转圈 | 任务在重启时被中断，见上表第 1 条 |
 | 中文接口报 500，日志是编码错 | 文件不是 UTF-8；`database.get_database_url()` 会把 Windows 反斜杠路径转成 `/`，Linux 上无此问题 |

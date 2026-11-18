@@ -126,7 +126,6 @@ def test_aerobic_ratio_stays_within_bounds(engine):
     """占比规则一路叠加也必须在 [MIN, MAX] 区间内，且两者互补。"""
     findings = [
         finding('ACTN3', 'TT'),
-        finding('ACE', 'II'),
         finding('FTO', 'CC'),
         finding('PPARG', 'GG'),
         finding('PPARGC1A', 'AA'),
@@ -188,7 +187,6 @@ def test_ratio_overwrite_is_recorded_as_conflict(engine):
     """多条占比规则命中时必须记录冲突，而不是静默覆盖。"""
     findings = [
         finding('ACTN3', 'CC'),
-        finding('ACE', 'DD'),
         finding('FTO', 'CC'),
     ]
     result = run(engine, findings)

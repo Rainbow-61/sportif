@@ -15,7 +15,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 import { createBodyMap } from '../body-map-musclemap.js';
-import { BODY_PALETTE, CROP_VIEWBOX } from '../body-map-musclemap.js';
+import { BODY_PALETTE, CROP_VIEWBOX, HATCH_COLORS } from '../body-map-musclemap.js';
 import { EMPTY_MUSCLE_COLOR, buildMuscleMapModel } from '../data/muscle-map-mapping.js';
 import { createNode, findAll, musclePaths, settle } from './helpers/svg-dom-stub.mjs';
 import { FRONTEND_DIR } from './helpers/dom-stub.mjs';
@@ -118,9 +118,18 @@ test('配色：人形 / 未训练肌肉 / 卡片底 三层必须可分辨', () =
     contrast(BODY_PALETTE.bottom, surface) >= 1.5,
     `人形对卡片底对比度太低（${contrast(BODY_PALETTE.bottom, surface).toFixed(2)}），会看不见轮廓`,
   );
+  // 轮廓是上深下浅的渐变，**上沿**也要单独过一遍：只看下沿会放过"上半身隐形"
+  assert.ok(
+    contrast(BODY_PALETTE.top, surface) >= 1.5,
+    `人形上沿对卡片底只有 ${contrast(BODY_PALETTE.top, surface).toFixed(2)}:1`,
+  );
   assert.ok(
     contrast(EMPTY_MUSCLE_COLOR, BODY_PALETTE.bottom) >= 1.5,
     `未训练肌肉与人形对比度太低（${contrast(EMPTY_MUSCLE_COLOR, BODY_PALETTE.bottom).toFixed(2)}），两层会糊在一起`,
+  );
+  assert.ok(
+    contrast(EMPTY_MUSCLE_COLOR, BODY_PALETTE.top) >= 1.5,
+    `未训练肌肉与人形上沿只有 ${contrast(EMPTY_MUSCLE_COLOR, BODY_PALETTE.top).toFixed(2)}:1`,
   );
 });
 
@@ -168,7 +177,7 @@ test('渲染：前/背切换与选中回调', async () => {
   frontPath.dispatch('click');
   assert.deepEqual(selected.at(-1).group, 'CHEST');
   assert.ok(frontPath.classList.contains('is-selected'), '点击后应带选中样式');
-  assert.equal(frontPath.attrs.stroke, '#f46c0b');
+  assert.equal(frontPath.attrs.stroke, BODY_PALETTE.selectedStroke, '选中描边应是品牌红');
 
   // 键盘可达
   const other = musclePaths(container).find((path) => path.attrs['data-group'] === 'BICEPS');
@@ -239,11 +248,19 @@ test('渲染：有不适反馈的部位靠 45° 双色斜纹叠加层提示（�
   assert.equal(chest.classList.contains('has-discomfort'), false);
 
   // 图例样本必须和实际渲染一致（曾经图例画橙色 1.5px 虚线、地图是淡蓝 0.7px，完全对不上）
-  const html = fs.readFileSync(path.join(FRONTEND_DIR, 'physique.html'), 'utf8');
-  const sample = /\.muscle-map-legend-note \.risk-sample\s*\{([^}]*)\}/.exec(html);
-  assert.ok(sample, '图例里应有 .risk-sample 样本');
+  const css = fs.readFileSync(path.join(FRONTEND_DIR, 'css', 'physique.css'), 'utf8');
+  const sample = /\.muscle-map-legend-note \.risk-sample\s*\{([^}]*)\}/.exec(css);
+  assert.ok(sample, '图例里应有 .risk-sample 样本（样式在 css/physique.css）');
   assert.match(sample[1], /repeating-linear-gradient\(/, '样本要用斜纹预览，不能用虚线');
   assert.doesNotMatch(sample[1], /dashed/, '样本不该再是虚线');
+  // 颜色逐字比对：样本的两条色带必须就是渲染用的 HATCH_*（改一处忘另一处 = 图例说谎）
+  const compact = sample[1].replace(/\s+/g, '');
+  Object.entries(HATCH_COLORS).forEach(([name, color]) => {
+    assert.ok(
+      compact.includes(color.replace(/\s+/g, '')),
+      `图例样本的${name}色带必须等于 HATCH_COLORS.${name}（${color}）`,
+    );
+  });
   bodyMap.destroy();
 });
 
@@ -284,8 +301,41 @@ test('斜纹图案是深浅交替的双色（任何肌肉底色上至少一半�
 
   const bands = pattern.children.filter((child) => child.tagName === 'RECT');
   assert.equal(bands.length, 2, '斜纹应由两条交替色带组成');
-  const fills = bands.map((band) => band.attrs.fill).join(' ');
-  assert.match(fills, /rgba\(15, 76, 117/, '应有深色带');
-  assert.match(fills, /rgba\(255, 255, 255/, '应有浅色带（深色带在深底色上不可见时兜底）');
+  const fills = bands.map((band) => band.attrs.fill);
+  assert.equal(fills[0], HATCH_COLORS.dark, '深色带应是墨色（纸面语言：像记号笔划的）');
+  assert.equal(fills[1], HATCH_COLORS.light, '浅色带是纸白，深底色肌肉上才看得见');
   bodyMap.destroy();
+});
+
+test('图例：5 个色块 + 分档数字，颜色取自**渲染用的同一份色阶**', async () => {
+  // 产品 2026-10-17 定稿：把"一条渐变 + 两端文字"换成 5 个色块 + 分档数字。
+  // 这两条是这个改动唯一的硬约束：档位文案固定、色块必须等于地图用的色阶。
+  const { getMuscleHeatColor } = await import('../node_modules/@musclemap/core/dist/heat-colors.js');
+
+  const container = createNode('div');
+  const legend = createNode('ol');
+  const bodyMap = createBodyMap({ container, legend });
+  bodyMap.render(buildMuscleMapModel({ sessions: [], findings: [], now: new Date() }));
+  await settle();
+  await settle(); // 第二次等色阶模块的异步 import 落地
+
+  const items = legend.children.filter((child) => child.tagName === 'LI');
+  assert.equal(items.length, 5, `图例应有 5 个分档，实际 ${items.length} 个`);
+  assert.deepEqual(
+    items.map((item) => item.children[1].textContent),
+    ['0–20', '20–40', '40–60', '60–80', '80–100'],
+    '分档文案必须是这五段（语言无关，不翻译）',
+  );
+
+  const chips = items.map((item) => item.children[0]);
+  [10, 30, 50, 70, 90].forEach((score, index) => {
+    assert.equal(
+      chips[index].style.background,
+      getMuscleHeatColor(score, 'LOAD'),
+      `第 ${index + 1} 档色块必须等于色阶在 ${score} 分处的取值（否则图例和地图讲两套话）`,
+    );
+  });
+
+  bodyMap.destroy();
+  assert.equal(container.children.length, 0, 'destroy 也要能清掉图');
 });

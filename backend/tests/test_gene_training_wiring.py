@@ -34,7 +34,7 @@ from training_recommendation.engine import TrainingRecommendationEngine  # noqa:
 #: 真实报告的基因型（gene -> user_genotype），取自 HG00759 分析报告的 findings。
 #: 数据本身来自报告，rsid/染色体/位置由现役面板补全，避免手抄导致漂移。
 REAL_GENOTYPES = {
-    "ACTN3": "CC", "SOD2": "CC", "IL6": "GG", "ACE": "DD", "ADRB2": "AG",
+    "ACTN3": "CC", "SOD2": "CC", "IL6": "GG", "ADRB2": "AG",
     "COL1A1": "GT", "CHST3": "AC", "GDF5": "CC", "COL12A1": "AG", "MMP3": "CT",
     "SMOC1": "TT", "AMPD1": "CT", "NAT2": "AA", "VEGFA": "CG", "PAPSS2": "TT",
     "PPARD": "CC", "HIF1A": "CT", "MYBPC3": "AA", "LMNA": "TT", "KCNQ1": "AG",
@@ -48,7 +48,6 @@ EXPECTED_RULE_IDS = {
     "safety_002",   # 肩关节保护（COL5A1 TT）
     "safety_003",   # 增加休息日（IL6 GG）
     "safety_008",   # 心脏风险携带（KCNQ1 AG）——2026-10-10 新增的心脏规则
-    "bias_002",     # 超级爆发力型（ACTN3 CC + ACE DD）
     "bias_004",     # 爆发力倾向
     "bias_005",     # 代谢效率高（PPARGC1A AA / PPARA GG 之一）
     "bias_006",     # 肥胖风险管理（FTO CC）

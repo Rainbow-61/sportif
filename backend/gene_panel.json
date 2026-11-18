@@ -173,62 +173,6 @@
       "evidence_note": ""
     },
     {
-      "rsid": "rs1799752",
-      "gene": "ACE",
-      "chromosome": "17",
-      "position_grch37": 61565879,
-      "position_grch38": 63488529,
-      "ref_allele": "I",
-      "alt_allele": "D",
-      "phenotype": "心血管适应能力",
-      "category": "endurance",
-      "description": "ACE 基因 I/D 多态性影响血管紧张素转换酶活性",
-      "genotype_effects": {
-        "II": {
-          "interpretation": "插入纯合子",
-          "phenotype": "耐力优势型",
-          "training_impact": "适合长时间有氧运动，心肺功能提升快",
-          "recommendations": [
-            "长距离跑步",
-            "自行车",
-            "游泳等耐力项目"
-          ]
-        },
-        "DD": {
-          "interpretation": "缺失纯合子",
-          "phenotype": "爆发力优势型",
-          "training_impact": "适合高强度短时间运动",
-          "recommendations": [
-            "HIIT",
-            "力量训练",
-            "短跑冲刺"
-          ]
-        },
-        "ID": {
-          "interpretation": "杂合子",
-          "phenotype": "平衡型",
-          "training_impact": "耐力与爆发力兼具",
-          "recommendations": [
-            "混合训练",
-            "中等强度有氧+力量"
-          ]
-        }
-      },
-      "evidence_strength": "强",
-      "population_frequency_east_asian": {
-        "I": 0.58,
-        "D": 0.42
-      },
-      "references": [
-        "PMID: 9856948",
-        "PMID: 10731132"
-      ],
-      "ref_allele_raw": "I",
-      "alt_allele_raw": "D",
-      "alt_requires_homozygous": false,
-      "evidence_note": ""
-    },
-    {
       "rsid": "rs1042713",
       "gene": "ADRB2",
       "chromosome": "5",
@@ -376,7 +320,7 @@
     "不能替代专业医学诊断",
     "需结合实际训练反馈调整"
   ],
-  "total_snps": 6,
+  "total_snps": 5,
   "reference_genome": "GRCh38/hg38",
   "lookup_method": "position_based",
   "evidence_schema_version": 2

@@ -169,7 +169,7 @@ def main() -> int:
         print(f"      ⚠️  {result['rsid']} {result['status']}: {result['interpretation']}")
 
     # Downstream effect: the training rules consume 'snp_details'.  With the
-    # lookup fixed, ACTN3 (TT) + ACE (II) now actually reach the rule engine.
+    # lookup fixed, ACTN3 (TT) now actually reaches the rule engine.
     try:
         from training_recommendation.engine import TrainingRecommendationEngine
 

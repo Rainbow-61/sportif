@@ -104,7 +104,7 @@ def test_api_response_structure():
         genetic_adjustment = {
             "summary": "根据你的 1 个基因特征进行了优化",
             "safety_alerts": [],
-            "training_bias": "超级耐力型",
+            "training_bias": "耐力倾向",
             "triggered_rules": ["ACTN3_TT_ENDURANCE"],
             "recommendations": ["增加有氧训练占比", "适当降低力量训练强度"]
         }

@@ -98,9 +98,9 @@ def test_alleles_are_plain_nucleotides_and_hom_marker_is_a_flag(panel):
     for snp in panel["snps"]:
         for field in ("ref_allele", "alt_allele"):
             allele = snp[field]
-            assert allele in ("I", "D") or (
-                len(allele) == 1 and allele.upper() in "ACGTN"
-            ), f"{snp['rsid']} has a non-nucleotide {field}={allele!r}"
+            assert len(allele) == 1 and allele.upper() in "ACGTN", (
+                f"{snp['rsid']} has a non-nucleotide {field}={allele!r}"
+            )
             assert "(Hom)" not in allele
         if snp.get("alt_requires_homozygous"):
             assert snp["genotype_effects"], snp["rsid"]
@@ -110,8 +110,7 @@ def test_genotype_effect_keys_are_valid_diploid_pairs(panel):
     for snp in panel["snps"]:
         ref, alt = snp["ref_allele"], snp["alt_allele"]
         expected = {ref + ref, alt + alt}
-        expected.add("".join(sorted([ref, alt])) if "I" not in (ref, alt) and "D" not in (ref, alt)
-                     else ref + alt)
+        expected.add("".join(sorted([ref, alt])))
         assert set(snp["genotype_effects"]) == expected, snp["rsid"]
 
 

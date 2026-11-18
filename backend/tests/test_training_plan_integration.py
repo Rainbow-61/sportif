@@ -98,14 +98,6 @@ def test_with_genetic_data():
                 "phenotype_conclusion": "慢肌纤维优势",
                 "category": "endurance",
                 "confidence_score": 0.95
-            },
-            {
-                "gene": "ACE",
-                "rsid": "rs1799752",
-                "user_genotype": "II",
-                "phenotype_conclusion": "耐力优势型",
-                "category": "endurance",
-                "confidence_score": 1.0
             }
         ]
 
@@ -134,7 +126,6 @@ def test_with_genetic_data():
         print(f"✅ 创建基因报告")
         print(f"   - COL1A1 GT (膝关节风险)")
         print(f"   - ACTN3 TT (慢肌优势)")
-        print(f"   - ACE II (耐力优势)")
 
         # 生成训练计划
         print(f"\n🏋️  生成训练计划...")

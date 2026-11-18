@@ -101,6 +101,36 @@
   /** 只有这三层属于"基因依据"；feedback 层是练后反馈，不属于本页（见文件头注释）。 */
   const LOCUS_LAYERS = ['safety', 'bias', 'recovery'];
 
+  /**
+   * 结论倾向（与 genes.html 卡片底色同源：面板 `genotype_effects[X].classification`）。
+   *
+   * 与 `genes-app.js` 的 `classificationOf()` 保持同一口径，别在这里另行判断：
+   *   · 没有得出基因型（not_called / panel_mismatch / error）→ 未得出结果，
+   *     **不是**"中性"（"没测到"与"测了没事"是两件事）；
+   *   · `effect_applies === false`（杂合携带、ALT 只在纯合时表现）→ 中性；
+   *   · 老报告没有这个字段 → 不显示（不让猜测冒充结论）。
+   *
+   * 这一页只把它当一条元信息（"结论倾向：风险"），不做色块：
+   * 分组与色标在列表页负责"一眼扫出分类"，详情页负责解释这一个位点。
+   */
+  const CLASSIFICATION_LABELS = {
+    risk: ['gene_detail_class_risk', '风险'],
+    caution: ['gene_detail_class_caution', '需留意'],
+    advantage: ['gene_detail_class_advantage', '有优势'],
+    neutral: ['gene_detail_class_neutral', '中性'],
+    not_tested: ['gene_detail_class_not_tested', '未得出结果']
+  };
+
+  function classificationOf(finding) {
+    if (!finding) return null;
+    const status = finding.status || 'detected';
+    if (status !== 'detected' && status !== 'inferred_hom_ref') return 'not_tested';
+    if (finding.effect_applies === false) return 'neutral';
+    return Object.prototype.hasOwnProperty.call(CLASSIFICATION_LABELS, finding.classification)
+      ? finding.classification
+      : null;
+  }
+
   const state = {
     rsid: null,
     reportId: null,
@@ -358,6 +388,8 @@
     const hasConfidence = finding.confidence_score !== null &&
       finding.confidence_score !== undefined && !Number.isNaN(confidence);
     const level = hasConfidence ? confidenceLevel(confidence) : null;
+    const classification = classificationOf(finding);
+    const classificationEntry = classification ? CLASSIFICATION_LABELS[classification] : null;
 
     return `
       <section class="gene-section result-section">
@@ -379,6 +411,13 @@
             <span class="result-label">${t('gene_detail_label_confidence', '结果可信度')}</span>
             <span class="result-value">
               <span class="confidence-level confidence-level--${level.tone}">${level.label}</span>
+            </span>
+          </div>` : ''}
+          ${classificationEntry ? `
+          <div class="result-item">
+            <span class="result-label">${t('gene_detail_label_classification', '结论倾向')}</span>
+            <span class="result-value">
+              <span class="valence-text valence-text--${classification}">${t(classificationEntry[0], classificationEntry[1])}</span>
             </span>
           </div>` : ''}
         </div>

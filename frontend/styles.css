@@ -54,7 +54,8 @@
   color-scheme: light;
 
   /* ── ① 品牌原色（从参考图取样，两张图共用同一套）──────────────────
-     取样脚本：design-refs/ 里两张图的量化主色（图 1 叠碗 / 图 2 海报）
+     取样来源：产品给的两张参考照片（叠碗静物 + 纸面海报）的量化主色。
+     ⚠️ 那两张参考图和 `design-refs/` 目录已在 2026-10-17 删除，色值本身留在这里，无需回查。
        蓝 #5c9eb5（图1 蓝杯 = 图2 蓝吊牌 #5d9eb4）
        黄 #ebbd59（图1 黄碗 = 图2 黄卡）
        红 #8c261e（图1 红碗 / 图2 标题红 #86251c）
@@ -85,6 +86,17 @@
   --bg-elevated: var(--brand-kraft-warm);
   --surface: var(--brand-paper);
   --surface-strong: #f3e9d2;                 /* 纸白加深一档 */
+  /* 基因位点层的台面（产品 2026-10-17 指定 #F1E4D1 米黄）。
+     ⚠️ 必须是**实色**：第一版这里是 `--accent-3`（蓝 16% 的 alpha），它会和底下的
+     牛皮纸外皮叠色成灰橄榄，28 张卡片压上去整体发脏 —— 实色之后底色不再受下面影响。 */
+  --stage-sand: #f1e4d1;
+
+  /* 结论倾向的卡片底色：**实色**（不叠台面，否则又回到"发脏"的老问题），
+     深浅以"一眼看出是哪一档、同时深棕正文仍 ≥7:1"为准。 */
+  --valence-tint-risk: #f5cfc9;
+  --valence-tint-caution: #fadfa0;
+  --valence-tint-advantage: #cfe4bf;
+  --valence-tint-none: #e6ebf2;                 /* 未检出：中性灰，不是白色 */
   --surface-warm: var(--brand-kraft);
   --surface-input: #fffdf4;
   --surface-placeholder: #d9c7a6;
@@ -203,7 +215,17 @@
 
   --font-display: "Space Grotesk", system-ui, sans-serif;
   --font-mono: "IBM Plex Mono", monospace;
-  --font-serif: "Noto Serif SC", Georgia, "Times New Roman", serif;
+
+  /* 衬线位置（标题 / 首屏字标）。Playfair Display 只覆盖拉丁字形，中文逐字回落到
+     Noto Serif SC —— 这是有意的配对（高对比 Didone 与宋体的横细竖粗同构），
+     所以顺序必须是「先拉丁、后中文」，反过来拉丁字就永远排不到 Playfair。
+     ⚠️ 为什么不是 Bodoni Moda（更像参考图的那一个）：它是带 opsz 轴的变量字体，
+        在 Chrome 里按 120–200px 渲染时字形被切、字腰多出一道细线（用无头浏览器
+        在 1x / 2x 都比对过）；Playfair Display 同属 Didone 家族但渲染干净。
+     ⚠️ 字体本身由各页 <head> 的第二个 Google Fonts link 加载（15 个页面逐字节一致，
+        `splash-brand.test.mjs` ⑧ 逐页比对全部 css2 link）；只改这个 token 而不加 link，
+        拉丁字形会静默回落到 Georgia。 */
+  --font-serif: "Playfair Display", "Noto Serif SC", Georgia, "Times New Roman", serif;
 
   /* 旋转钩子：此前只以 fallback 形式存在（var(--paper-rotate, 0deg)），
      等于永远取 0deg；显式定义后行为不变，但不再"幽灵 token"。 */
@@ -241,6 +263,17 @@ body {
 
 body.splash-active {
   overflow: hidden;
+}
+
+/* 登录后首跳的那块默认不显示：由 script.js 判定"确实刚登录"才加 `.is-visible` 打开。
+   ⚠️ 必须默认藏起来 —— 转场块本身是不透明遮罩，脚本一旦没跑（出错/被拦），
+      页面就会停在遮罩后面，永远等不到 2.9 秒后的 remove()。 */
+.splash-screen[data-splash="after-login"] {
+  display: none;
+}
+
+.splash-screen[data-splash="after-login"].is-visible {
+  display: grid;
 }
 
 .splash-screen {
@@ -292,12 +325,17 @@ body.splash-active {
   align-items: center;
   gap: 18px;
   text-align: center;
+  /* 字标放大到占满屏幕后，"sportif" 比很多窗口还宽 —— 允许它横向出血，
+     而不是换行或把页面撑出横向滚动条（转场是覆盖层，出血不影响布局）。 */
+  max-width: 100%;
+  overflow: hidden;
 }
 
 .splash-screen__eyebrow {
   margin: 0;
   font-family: var(--font-mono);
-  font-size: var(--text-xs);
+  /* 与字标同比（约为字标高度的 1/12） */
+  font-size: clamp(0.85rem, 2vw, 2rem);
   letter-spacing: 0.28em;
   text-transform: uppercase;
   color: var(--ink-faint);
@@ -315,8 +353,17 @@ body.splash-active {
   gap: 0;
   margin: 0;
   /* 略大一点 + 字距不那么规整（配合 script.js 的逐字随机旋转/升降，
-     做出"字是手工摆上去的"感觉；**不改字体族**，品牌标识仍然无衬线） */
-  font-size: clamp(3.9rem, 17.5vw, 10.5rem);
+     做出"字是手工摆上去"的感觉；**不改字体族**，品牌标识仍然无衬线） */
+  /* 字号调过四轮，**别再凭感觉改，先算**：
+       · 4.9rem（78px）= 最初的小字版；
+       · 27vw 占满 90% 视口宽 → "太大了"；
+       · 20vw 占宽约 67% → "再小 15%"；
+       · 现在 17vw（= 20vw × 0.85）占宽约 57%。
+     依据：`sportif` 在 Space Grotesk 700 下宽 **3.328em**（canvas measureText 量的），
+     所以"占视口多宽" = 3.328 × 字号 ÷ 窗口宽：17vw → 57%，20vw → 67%，27vw → 90%。
+     相对最初 78px 的倍数：1024 宽 2.2×／1440 宽 3.1×／1920 宽 3.8×。
+     下限 8.5rem（窄窗口也不至于看不出是品牌转场）、上限 18.7rem（超宽屏别失控）。 */
+  font-size: clamp(8.5rem, 17vw, 18.7rem);
   line-height: 0.9;
   letter-spacing: -0.1em;
   color: var(--ink);
@@ -1318,56 +1365,57 @@ textarea {
   border-color: var(--accent-2-text);
 }
 
+/* 卡片头：基因名（左）+ 基因型（右）同一行，rsid 单独一行 —— 28 张卡片排布一致。
+   窄列时 `.snp-header` 会自动换行（基因型落到第二行），仍然读得懂。 */
 .snp-header {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
-  align-items: center;
-  margin-bottom: var(--space-2);
+  align-items: baseline;
+  gap: 0 var(--space-2);
+  /* 卡片是 `flex-direction: column` + `align-items: flex-start`，子项默认只有内容宽；
+     不写 100% 的话 `space-between` 无处可推，基因型会紧贴基因名（右侧留一大块空白）。 */
+  width: 100%;
+  margin-bottom: 0;
 }
 
 .snp-header h3 {
   margin: 0;
-  font-size: var(--text-lg);
+  /* 16px 而不是 18px：8 个字符的基因名（PPARGC1A）要能和右侧基因型同一行放下，
+     卡片再窄就换行了 —— 而"基因名 + 基因型"必须行行一致。 */
+  font-size: var(--text-base);
+  line-height: 1.5;
 }
 
-.snp-rsid {
-  font-family: var(--font-mono);
-  font-size: var(--text-xs);
-  color: var(--muted);
-}
-
+/* 基因型是"值"，不是一句话：等宽、紧凑、不换行，贴在第一行右侧 */
 .snp-genotype {
   display: inline-block;
-  padding: var(--space-1) var(--space-3);
+  flex: none;
+  padding: 0 var(--space-2);
   background: var(--accent-3);
   border-radius: var(--radius-sm);
   font-family: var(--font-mono);
   font-size: var(--text-sm);
   font-weight: 600;
+  line-height: 1.6;
   color: var(--accent-2-text);
-  margin-bottom: var(--space-3);
+  white-space: nowrap;
+}
+
+.snp-rsid {
+  display: block;
+  margin-bottom: var(--space-2);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  color: var(--muted);
+  overflow-wrap: anywhere;
 }
 
 .snp-conclusion {
   font-size: var(--text-sm);
   color: var(--muted);
   line-height: 1.6;
-  margin: 0 0 var(--space-4);
-}
-
-.btn-link {
-  border: none;
-  background: none;
-  color: var(--accent-2-text);
-  font-size: var(--text-sm);
-  font-weight: 500;
-  cursor: pointer;
-  padding: 0;
-  transition: color var(--duration-base);
-}
-
-.btn-link:hover {
-  color: var(--accent-2-text);
+  margin: 0;
 }
 
 .recommendations-section {
@@ -1802,6 +1850,28 @@ textarea {
   color: var(--danger-text);
 }
 
+/* 结论倾向（详情页只有一行字，不做色块：分组与色标在 genes.html 列表页） */
+.valence-text {
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.valence-text--risk {
+  color: var(--danger-text-strong);
+}
+
+.valence-text--caution {
+  color: var(--accent-text);
+}
+
+.valence-text--advantage {
+  color: var(--success-text);
+}
+
+.valence-text--not_tested {
+  color: var(--ink-faint);
+}
+
 /* ② 这说明什么 */
 .meaning-grid {
   display: flex;
@@ -2083,6 +2153,80 @@ textarea {
   text-align: center;
   padding: var(--space-8) var(--space-6);
   color: var(--muted);
+  /* ⚠️ 加载文案的字体与字号**显式写死**，不要靠继承：
+     继承链的终点是 <body>（--font-display / 16px），
+     而各页自己的 <style> 里会改 body/容器的字号 —— 同一个"加载中…"在不同页面就不是同一个大小。
+     这里统一成"标签档"：等宽 + --text-sm，与 splash 的眉标同一套语言。 */
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  line-height: 1.6;
+}
+
+/* ── 加载骨架（基因档案 / 体质画像的"加载动画"）────────────────────────
+   以前这两页只显示一行静态的"加载中…"（`genes.html` 的 `.loading-state`），
+   或者干脆什么都不显示（`physique.html` 的身体地图区是空的，要等接口回来才有内容），
+   看起来就是"卡住了"。这里给一个**会呼吸的纸片骨架**。
+
+   ⚠️ 与既有 `@keyframes shimmer`（进度条那条）区分：那条会 `translateX` 位移，
+   骨架用 `opacity` 呼吸更安静，也避免一屏十几个块同时横移。 */
+.loading-state--animated {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.loading-state__pulse {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--accent);
+  /* ⚠️ 不要用 var(--skeu-shadow-1)：它在 css/variables-skeu.css 里定义，
+     而 my/基因页不一定加载那个文件 —— 本文件只保证 self-contained 的 token。 */
+  box-shadow: 0 1px 2px rgba(43, 26, 16, 0.28);
+  animation: skeletonBreathe 1.4s ease-in-out infinite;
+}
+
+.skeleton-block {
+  display: block;
+  /* ⚠️ 必须显式给宽度：骨架在 `.loading-state--animated`（flex column）里，
+     弹性项目的默认宽度是内容宽度 —— 没有内容就塌成十几像素，看着像一根竖条。 */
+  width: 100%;
+  max-width: 720px;
+  background: var(--surface-strong);
+  border: 1px solid var(--line-light);
+  border-radius: var(--radius-sm);
+  animation: skeletonBreathe 1.4s ease-in-out infinite;
+}
+
+/* 骨架行：小标签纸的宽度，居中排 */
+.skeleton-line {
+  width: 180px;
+  height: 13px;
+}
+
+.skeleton-line--wide { width: 300px; }
+.skeleton-line--short { width: 120px; }
+
+/* 骨架卡：与报告/地图同尺寸的纸片，避免内容到了之后页面跳一下 */
+.skeleton-card--figure {
+  height: clamp(320px, 46vh, 620px);
+  margin-bottom: var(--space-5);
+}
+
+.skeleton-card--panel { height: 132px; }
+.skeleton-card--panel + .skeleton-card--panel { margin-top: var(--space-4); }
+
+@keyframes skeletonBreathe {
+  0%, 100% { opacity: 0.55; }
+  50% { opacity: 0.95; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton-block,
+  .loading-state__pulse {
+    animation: none;
+  }
 }
 
 .form-group {
@@ -2216,6 +2360,242 @@ textarea {
   font-size: var(--text-2xs);
   letter-spacing: 0.14em;
   text-transform: uppercase;
+  color: var(--ink-faint);
+}
+
+/* ── 位点分组 + 结论倾向（genes.html 的「基因位点详情」层） ──────────────────
+   卡片按面板类别分组（安全类置顶），类别由分组标题承担；卡片本身只表达一件事：
+   **这个结果对你意味着什么**。所以底色一律极浅、左侧一根 3px 色条 + 一枚角标，
+   不做整块彩底 —— 本页是纸张语言，深色块面会打断它（会员卡那次的结论）。
+
+   选择器统一写成 `.gene-card.snp-card--x`（0,2,0）：`.gene-card` 的
+   background/border 规则在本文件里排在**更靠后**的位置，单类选择器会被它压掉。 */
+
+.snp-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-bottom: var(--space-2);
+}
+
+.snp-badge {
+  display: inline-block;
+  padding: 0 var(--space-1);
+  border: 1px solid var(--line-light);
+  border-radius: var(--radius-sm);
+  background: var(--surface-strong);
+  color: var(--ink-muted);
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  letter-spacing: 0.06em;
+  line-height: 1.7;
+}
+
+.snp-badge--risk {
+  border-color: var(--danger-border-2);
+  background: var(--danger-tint);
+  color: var(--danger-text-strong);
+}
+
+.snp-badge--caution {
+  border-color: var(--accent);
+  background: var(--accent-dim);
+  color: var(--accent-text);
+}
+
+.snp-badge--advantage {
+  border-color: var(--success);
+  background: var(--success-soft);
+  color: var(--success-text);
+}
+
+.snp-badge--not_tested {
+  border-style: dashed;
+  background: transparent;
+  color: var(--ink-faint);
+}
+
+/* 类别角标是"背景信息"，不是结论：虚线、无底色，不与左侧效价角标抢 */
+.snp-badge--category {
+  border-style: dotted;
+  background: transparent;
+  color: var(--ink-faint);
+}
+
+/* 每张位点卡整块就是一个 `<a>`（"点击卡片即可"，没有"查看详情"按钮）：
+   链接默认下划线要去掉，并且必须有可见的键盘焦点环 —— 去掉按钮后，
+   卡片是这一层唯一的入口，不能只有鼠标能到。 */
+.gene-card.snp-card {
+  text-decoration: none;
+  /* 中性/未分类卡片是"白纸"：台面是米黄 #F1E4D1，卡片必须自己浮起来。 */
+  background: var(--white);
+}
+
+.gene-card.snp-card:focus-visible {
+  outline: 2px solid var(--accent-2-text);
+  outline-offset: 2px;
+}
+
+/* 每张位点卡左侧一根色条（`::after` 而非 border：`.gene-card:hover` 会改
+   border-color，用边框做色条会在悬停时变色；`::before` 已被顶部品牌色条占用） */
+.gene-card.snp-card::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 3px;
+  background: var(--valence, var(--line-light));
+}
+
+/* 结论倾向的卡片底色：实色（--valence-tint-*）。**必须实色** ——
+   半透明会和底下的台面/外皮叠色，风险卡会变成一层说不清颜色的灰。
+   左侧色条同步加深，和底色一起承担"一眼看出是哪一档"。 */
+.gene-card.snp-card--risk {
+  --valence: var(--danger-line);
+  background: var(--valence-tint-risk);
+}
+
+.gene-card.snp-card--caution {
+  --valence: var(--accent-text);
+  background: var(--valence-tint-caution);
+}
+
+.gene-card.snp-card--advantage {
+  --valence: var(--success-text);
+  background: var(--valence-tint-advantage);
+}
+
+.gene-card.snp-card--neutral,
+.gene-card.snp-card--unknown {
+  --valence: var(--line-light);
+}
+
+/* 未检出：浅灰实色 + 虚色条 + 灰字。它不是"中性"——"没测到"与"测了没事"
+   必须一眼分得开，而且**不能**透明（透明会直接透出蓝底，看着像"这块没做完"） */
+.gene-card.snp-card--not_tested {
+  --valence: transparent;
+  background: var(--valence-tint-none);
+}
+
+/* 卡片里的状态行是元信息（"纯合参考（推定）"），紧跟基因型标签，不要 16px 的大间隙
+   —— 那个间距是给详情页段落用的，在卡片里会把状态行读成结论的第一句。 */
+.gene-card .snp-status {
+  margin: 0 0 var(--space-2);
+}
+
+.gene-card.snp-card--not_tested::after {
+  background: repeating-linear-gradient(
+    to bottom,
+    var(--line) 0 4px,
+    transparent 4px 8px
+  );
+}
+
+/* 未检出卡片的正文用 --ink-muted 而不是 --ink-faint：
+   在 #e6ebf2 灰底上，faint（#7d6049）只有 4.1:1，而这句话（"该位点未检出"）
+   恰恰是用户需要读清的。灰底 + 虚线色条 + 灰角标已经足够表达"这里没有结果"。 */
+.gene-card.snp-card--not_tested .snp-conclusion {
+  color: var(--ink-muted);
+}
+
+/* 卡片里的角标一律白底：卡片自己已经是有色纸，角标再叠一层同色只会糊成一片。
+   效价/类别的**文字与描边**颜色不变，所以"哪个是风险"仍然读得出。 */
+.gene-card.snp-card .snp-badge {
+  background: var(--white);
+}
+
+/* ── 分组标题 ─────────────────────────────────────────────────────────────── */
+
+.loci-group {
+  margin-top: var(--space-6);
+}
+
+/* 位点卡比通用 `.gene-index-grid`（130px）宽一档：第一行要同时放下
+   8 个字符的基因名与基因型（PPARGC1A + A/G ≈ 120px 内容宽度）。
+   150px 卡 - 28px 内边距 = 122px，正好够；再窄就会换行、排布不一致。 */
+.loci-group .gene-index-grid {
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+}
+
+.loci-group__title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-3);
+  margin: 0 0 var(--space-3);
+  padding-bottom: var(--space-1);
+  border-bottom: 1px solid var(--line-light);
+  font-size: var(--text-lg);
+  color: var(--ink);
+}
+
+.loci-group__name {
+  font-family: var(--font-serif);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.loci-group__count,
+.loci-group__tally {
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  letter-spacing: 0.06em;
+  color: var(--ink-faint);
+  font-weight: 400;
+}
+
+/* 组内小结（"风险 2 · 有优势 1"）推到右侧：不展开也知道这组有事 */
+.loci-group__tally {
+  margin-left: auto;
+  color: var(--ink-muted);
+}
+
+/* ── 图例（分组口径与"风险"的边界） ──────────────────────────────────────── */
+
+.loci-legend {
+  margin: 0 0 var(--space-5);
+  padding: var(--space-4);
+  border: 1px solid var(--line-light);
+  /* 白纸一张：台面已经是米黄，图例再铺一层米色只会整页发脏；
+     白底也让"风险只指……"这段必须被读到的说明更清楚。 */
+  background: var(--white);
+}
+
+.loci-legend__lead {
+  margin: 0 0 var(--space-3);
+  font-size: var(--text-sm);
+  color: var(--ink);
+}
+
+.loci-legend__items {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-5);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.loci-legend__item {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-size: var(--text-xs);
+  color: var(--ink-muted);
+}
+
+.loci-legend__coverage {
+  margin: var(--space-3) 0 0;
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  color: var(--ink-faint);
+}
+
+.loci-legend__note {
+  margin: var(--space-2) 0 0;
+  font-size: var(--text-xs);
+  line-height: 1.7;
   color: var(--ink-faint);
 }
 
@@ -2594,6 +2974,308 @@ html, body { max-width: 100%; overflow-x: clip; }.dashboard-grid > * { min-width
     gap: var(--space-2);
 }
 
+/* 卡片副标题：里面放"中文名 / 英文名"里没占据主标题的那一个。
+   高频动作有中文名（主标题中文、副标题英文）；数据集其余动作只有英文，
+   这时副标题为空、主标题就是英文 —— 不伪造中文名。 */
+/* ── 训练安排（改期面板）───────────────────────────────────────────────
+   生成计划后日期就不再是死的：开始日期 + 每周训练日可以改，单次训练也能在
+   详情里改期。只动"未完成 + 今天及以后"的会话（后端 `reschedule_plan_sessions`）。 */
+
+.schedule-panel {
+    display: grid;
+    gap: var(--space-4);
+    margin-bottom: var(--space-6);
+}
+
+.schedule-panel__head {
+    display: grid;
+    gap: var(--space-1);
+}
+
+.schedule-panel__head h3 {
+    margin: 0;
+    font-size: var(--text-lg);
+}
+
+.schedule-panel__hint {
+    margin: 0;
+    font-size: var(--text-xs);
+    line-height: 1.6;
+    color: var(--text-muted);
+}
+
+.schedule-panel__grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-5);
+}
+
+.schedule-field {
+    display: grid;
+    gap: var(--space-2);
+    font-size: var(--text-xs);
+    color: var(--text-muted);
+}
+
+.schedule-date {
+    padding: var(--space-2) var(--space-3);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+    background: var(--surface);
+    color: var(--text);
+    font-family: var(--font-mono);
+    font-size: var(--text-sm);
+}
+
+.weekday-picker {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1);
+}
+
+.weekday-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    padding: var(--space-1) var(--space-2);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+    background: var(--surface);
+    color: var(--text);
+    font-family: var(--font-mono);
+    font-size: var(--text-xs);
+    cursor: pointer;
+}
+
+.weekday-chip input {
+    margin: 0;
+    accent-color: var(--accent-2);
+}
+
+/* 选中态：`:has()` 让整枚 chip 变色，而不是只有那个小方框 */
+.weekday-chip:has(input:checked) {
+    border-color: var(--accent-2);
+    background: var(--accent-2);
+    color: var(--text-on-accent);
+}
+
+.schedule-panel__actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3);
+}
+
+.schedule-panel__status {
+    font-family: var(--font-mono);
+    font-size: var(--text-xs);
+    color: var(--text-muted);
+}
+
+/* 训练详情里的"日期 + 改期"一行 */
+.session-date-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+}
+
+/* ── 个人资料（「我的」默认 tab）─────────────────────────────────────────
+   身体基本信息 + 伤病史。表单分两栏（窄屏一栏），派生值（BMI）只读、跟随输入。
+   ⚠️ 这里的间距一律用 `--space-*`：`plan-tokens` 有间距离档位预算。 */
+
+.profile-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: var(--space-4);
+}
+
+/* 宽屏固定三栏：6 个字段正好两行（身高/体重/BMI，年龄/性别/水平）。
+   auto-fit 在 1280 宽下会排成 5+1，最后一行只剩一个空荡荡的输入框。 */
+@media (min-width: 720px) {
+    .profile-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+}
+
+.profile-label {
+    display: block;
+    margin-bottom: var(--space-2);
+    font-weight: 500;
+}
+
+.profile-hint {
+    margin: 0 0 var(--space-4);
+    font-size: var(--text-xs);
+    color: var(--text-muted);
+}
+
+/* BMI 是算出来的，不让手改 —— 用底色而不是 disabled 灰，避免读成"不可用" */
+.profile-readonly {
+    background: var(--overlay-weak);
+    font-family: var(--font-mono);
+}
+
+.profile-goals {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+}
+
+.profile-goal,
+.profile-check {
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    gap: var(--space-1);
+    padding: var(--space-1) var(--space-2);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+    background: var(--surface);
+    cursor: pointer;
+    font-size: var(--text-sm);
+    white-space: nowrap;
+}
+
+.profile-check {
+    display: flex;
+    margin-bottom: var(--space-2);
+}
+
+.profile-goal:has(input:checked) {
+    border-color: var(--accent-2);
+    background: var(--accent-2);
+    color: var(--text-on-accent);
+}
+
+.profile-goal input,
+.profile-check input {
+    margin: 0;
+    accent-color: var(--accent-2);
+}
+
+/* ⚠️ `.form-group input { width: 100%; padding/border… }` 是给**文本输入框**的。
+   复选框套在这几个 label 里就会被拉成横贯整行的方块，把 chip 里的文字挤没
+   （上一版截图里"增肌"只剩一个"增"）。这里按 label 收窄回来，只放开复选框尺寸。 */
+.profile-goal input[type="checkbox"],
+.profile-check input[type="checkbox"],
+.injury-row input[type="checkbox"] {
+    width: auto;
+    height: auto;
+    padding: 0;
+    border: none;
+    border-radius: 0;
+    margin: 0;
+    flex: 0 0 auto;
+}
+
+/* 需要就医确认的横幅：用警示色，但**不做动画**（这不是错误，是提示） */
+.profile-alert {
+    border: 1.5px solid var(--brand-red);
+    background: var(--valence-tint-risk);
+    color: var(--text);
+    margin-bottom: var(--space-4);
+}
+
+.profile-alert__title {
+    margin: 0 0 var(--space-1);
+    font-weight: 600;
+}
+
+.profile-alert__body {
+    margin: 0;
+    font-size: var(--text-sm);
+    line-height: 1.6;
+}
+
+.injury-list {
+    display: grid;
+    gap: var(--space-2);
+    margin-bottom: var(--space-3);
+}
+
+.injury-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+    padding: var(--space-2) var(--space-3);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+    background: var(--surface);
+}
+
+.injury-row input[data-field="area"] {
+    flex: 1 1 140px;
+    min-width: 0;
+}
+
+.injury-row input[data-field="date"] {
+    flex: 0 1 110px;
+    min-width: 0;
+    font-family: var(--font-mono);
+}
+
+.injury-row label {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    font-size: var(--text-xs);
+    color: var(--text-muted);
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.injury-row .injury-remove {
+    border: none;
+    background: none;
+    color: var(--brand-red);
+    cursor: pointer;
+    font-size: var(--text-lg);
+    line-height: 1;
+}
+
+.profile-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3);
+}
+
+.profile-status {
+    font-family: var(--font-mono);
+    font-size: var(--text-xs);
+    color: var(--text-muted);
+}
+
+.exercise-card-subtitle {
+    margin: 0 0 var(--space-3);
+    font-family: var(--font-mono);
+    font-size: var(--text-2xs);
+    line-height: 1.4;
+    letter-spacing: 0.02em;
+    color: var(--text-muted);
+    display: -webkit-box;
+    -webkit-line-clamp: 1;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+
+/* 动作详情里的英文名（副标题）与"说明为英文"的提示 */
+.exercise-modal-name-en {
+    margin: var(--space-1) 0 var(--space-4);
+    font-family: var(--font-mono);
+    font-size: var(--text-sm);
+    color: var(--text-muted);
+}
+
+.exercise-modal-note {
+    margin: var(--space-3) 0 0;
+    font-size: var(--text-2xs);
+    line-height: 1.6;
+    color: var(--text-muted);
+}
+
 .exercise-badge {
     display: inline-block;
     padding: var(--space-1) var(--space-2);
@@ -2826,6 +3508,19 @@ html, body { max-width: 100%; overflow-x: clip; }.dashboard-grid > * { min-width
     justify-content: space-between;
     align-items: flex-start;
     margin-bottom: var(--space-4);
+}
+
+/* 会员卡片底部一行：左侧"升级"按钮、右侧唯一的"当前"标记。
+   当前等级的卡片会把按钮整体收起（`.tier-current-marker` 是**唯一的**"当前"），
+   所以这里用 `justify-content: space-between` 而不是靠按钮占位。
+   ⚠️ 不要给 `.tier-current-marker` 写 `display` 规则：它会让 JS 的
+   `element.style.display = ''`（恢复默认）被样式表再次压回不可见。
+   隐藏由 HTML 的内联 `display: none` + my-app.js 显隐，这一条老约定别改。 */
+.membership-actions {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--space-4);
 }
 
 .membership-badge-ribbon {
@@ -3176,3 +3871,312 @@ h3,
 .quality-value.confidence-中 {
   color: var(--accent-text);
 }
+
+/* ========================================
+   首页：纸面海报首屏 + 四张长卡片
+   ========================================
+   结构照产品给的参考图（超大衬线字标 → 一句话 → 圆形印章 → 一条硬数据 + 出处；
+   下面 01–04 四张彩色长卡片 + 关键词标签），但**用本项目的纸面语言实现**：
+   牛皮纸底 + 纸白海报 + 没有照片、没有悬停浮层（产品 2026-10-17 决定）。
+   首屏**没有眉标小字**，区块标题也直接起头（产品 2026-10-17 二次定稿）。
+
+   ⚠️ 配色不是参考图里的墨绿/米黄，而是本项目的四块实色
+      （--brand-yellow / --brand-blue / --brand-green / --brand-red）——
+      与训练计划页四张统计卡同一套，**块面文字按面选色**：
+      黄/蓝/绿块 = 深墨（9.50 / 5.57 / 4.90:1）、红块 = 纸白（8.07:1）。
+      红字（--title）只在纸白海报上用小字以外的字号（8.07:1），压 kraft 只够大字（3.53）。
+   ⚠️ 首屏那张"纸"必须是**纸白实色**（--surface）：底下是 kraft，半透明叠色会变脏橄榄
+      （genes 页的位点卡踩过同一个坑）。
+   ⚠️ 本页不加载 css/variables-skeu.css，所以这里**不许**出现 var(--skeu-*)（plan-tokens 会抓）。 */
+
+.home-hero {
+  position: relative;
+  isolation: isolate;                 /* 印章不与页面其它层抢 z-index */
+  container-type: inline-size;        /* 字标按"海报宽度"缩放，而不是按窗口宽度 */
+  margin: 0 0 var(--space-7);
+  padding: var(--space-6) var(--space-7);
+  background: var(--surface);
+  border: 1.5px solid var(--brand-brown);
+  box-shadow: 12px 14px 0 var(--overlay-weak);
+}
+
+/* 字标 = 海报主标题。字号按海报宽度取（21cqw ≈ 占宽 60–65%），
+   `vw` 那条是不支持容器查询时的回退 —— 两条都要有，否则整条声明失效。 */
+.home-hero__wordmark {
+  margin: 0;
+  display: flex;
+  align-items: baseline;
+  white-space: nowrap;
+  padding-bottom: 0;
+  font-size: clamp(3.2rem, 13vw, 14rem);
+  font-size: clamp(3.2rem, 21cqw, 14rem);
+  font-weight: 700;
+  /* 1.05 而不是 0.9：Playfair 的 p / f 降部会掉出行盒，压到下面那句宣言上（截图实测） */
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+}
+
+/* 配色（产品 2026-10-17）：主体用**加载页同一个棕色**（--ink = --text = --brand-brown），
+   "if" 用蓝色文字档（--accent-2-text，与 splash 随机色池里的蓝同一档），
+   红只留给右下角那条硬数据。
+   ⚠️ 不许用块面色（--brand-blue / --brand-green）当文字：纸白上只有 2.77 / 3.15:1。 */
+.home-hero__sport { color: var(--ink); }
+.home-hero__if { color: var(--accent-2-text); }
+
+.home-hero__statement {
+  margin: var(--space-5) 0 0;
+  /* 宣言是整句，**不许**在"运动‖健康"之间折行（30ch 时会长成两行且断点难看）；
+     窄屏靠自然折行。 */
+  max-width: none;
+  font-family: var(--font-serif);
+  font-size: clamp(1.35rem, 2.2vw, 1.95rem);
+  font-weight: 400;
+  line-height: 1.35;
+  color: var(--success-text);         /* 绿：纸白 5.53:1 */
+}
+
+.home-hero__lede {
+  /* 与宣言之间的间距由 .home-hero__claim 的 margin-top 提供，这里不再叠加 */
+  margin: 0;
+  max-width: 48ch;
+  font-size: var(--text-base);
+  line-height: 1.7;
+  color: var(--text);                 /* 纸白 10.92:1 */
+}
+
+/* 底部数据带：硬数据在上、**文献出处紧贴其下方**（产品 2026-10-17：出处要跟着数字走，
+   不要飘在别处）；上面一条细线把"宣言区"与"证据区"分开。 */
+.home-hero__facts {
+  margin-top: var(--space-6);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--line);
+}
+
+/* 定位 + 释义 + 印章一行：印章落在字标右下的空白里，视觉上把右半边撑住 */
+.home-hero__claim {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-6);
+  margin-top: var(--space-5);
+}
+
+.home-hero__claim-text { min-width: 0; }
+
+.home-hero__stat {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-3);
+  margin: 0;
+}
+
+/* 数值位置 = 等宽（与全站「数值 → --font-mono」的位置规则一致）。
+   红是唯一"块面与文字都能用"的品牌色（纸白 8.07:1），所以这条硬数据用红。 */
+.home-hero__stat-value {
+  font-family: var(--font-mono);
+  font-size: clamp(1.9rem, 4vw, 2.9rem);
+  font-size: clamp(1.9rem, 6.2cqw, 3.1rem);
+  line-height: 1;
+  letter-spacing: -0.02em;
+  color: var(--brand-red);
+}
+
+.home-hero__stat-unit {
+  margin-left: var(--space-1);
+  font-size: clamp(0.75rem, 2vw, 1.2rem);
+  font-size: clamp(0.75rem, 3.2cqw, 1.3rem);
+  color: var(--text-muted);
+}
+
+.home-hero__stat-label {
+  font-size: var(--text-sm);
+  line-height: 1.5;
+  color: var(--text-muted);
+}
+
+.home-hero__sources {
+  margin: var(--space-2) 0 0;
+  /* 文献是一条完整引用，别让它被 58ch 挤成三行（超过 ~58ch 折行反而更难读） */
+  max-width: 72ch;
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  line-height: 1.8;
+  color: var(--text-muted);
+}
+
+.home-hero__note {
+  margin: var(--space-2) 0 0;
+  font-size: var(--text-sm);
+  line-height: 1.65;
+  color: var(--text);
+}
+
+/* 参考图里那颗"太阳"的纸面版本：一枚斜放的圆形印章（纯文字，无图片/无 SVG）。
+   ⚠️ 必须在文档流里（.home-hero__claim 的第二个 flex 项）：绝对定位会压住左边那行文献。 */
+.home-hero__stamp {
+  flex: none;
+  align-self: flex-end;
+  display: grid;
+  place-items: center;
+  width: clamp(96px, 10.5cqw, 132px);
+  height: clamp(96px, 10.5cqw, 132px);
+  margin: 0;
+  padding: var(--space-3);
+  border-radius: 50%;
+  background: var(--brand-yellow);
+  box-shadow: 0 0 0 2px var(--overlay-weak);
+  color: var(--text-on-block);        /* 深墨压黄：9.50:1 */
+  font-family: var(--font-serif);
+  font-size: clamp(0.78rem, 1.5cqw, 0.98rem);
+  line-height: 1.5;
+  letter-spacing: 0.02em;
+  text-align: center;
+  transform: rotate(-7deg);
+}
+
+/* ── 平台特色：四张长卡片 ───────────────────────────────────────── */
+
+.home-features { margin: 0 0 var(--space-8); }
+
+/* 区块标题直接起头（产品 2026-10-17：去掉「我们有什么不一样」这类眉标小字） */
+.home-features__title {
+  margin: 0 0 var(--space-6);
+  font-size: clamp(1.6rem, 3vw, 2.4rem);
+  font-weight: 400;
+  line-height: 1.15;
+  color: var(--title);                /* kraft 上的红字：大字成立（3.53:1） */
+}
+
+.feature-list {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.feature-card {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas:
+    "no text tags"
+    "no text cta";
+  align-items: center;
+  column-gap: var(--space-5);
+  row-gap: var(--space-2);
+  padding: var(--space-5) var(--space-6);
+  border: 1.5px solid var(--brand-brown);
+  text-decoration: none;
+  /* 只动 transform：滚动缩放不能改 width/height（会触发整块重排），
+     也不加 filter / backdrop-filter（大面积模糊会让整块反复栅格化）。 */
+  transform: scale(1);
+  transition: transform var(--duration-base) var(--ease-out),
+              translate var(--duration-base) var(--ease-out),
+              box-shadow var(--duration-base) var(--ease-out);
+  /* 4 个元素单独提层，代价可控；只在 JS 启用动效时才有意义（见 js/home-landing.js） */
+  will-change: transform;
+}
+
+.feature-card--yellow { background: var(--brand-yellow); color: var(--text-on-block); }
+.feature-card--blue   { background: var(--brand-blue);   color: var(--text-on-block); }
+.feature-card--green  { background: var(--brand-green);  color: var(--text-on-block); }
+.feature-card--red    { background: var(--brand-red);    color: var(--text-inverse); }
+
+/* 悬停/聚焦只**抬起**，不放大：
+   ⚠️ 这里原来是 `transform: scale(1.03)`，和"滚到中间放大 1.025"是两个缩放源 ——
+      鼠标移开后若卡片仍在中间，它就停在 1.025，看起来就是"放大了缩不回去"（用户报的 bug）。
+      现在缩放**只有** .is-centered 一个来源；抬升改用独立的 `translate` 属性，两者互不覆盖。 */
+.feature-card:hover,
+.feature-card:focus-visible {
+  translate: 0 -2px;
+  box-shadow: 8px 10px 0 var(--overlay-strong);
+}
+
+.feature-card:focus-visible {
+  outline: 3px solid var(--accent-2-text);
+  outline-offset: 3px;
+}
+
+/* 滚到屏幕中部时由 js/home-landing.js 加上（**唯一**的缩放来源） */
+.feature-card.is-centered { transform: scale(1.025); }
+
+.feature-card__no {
+  grid-area: no;
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  letter-spacing: 0.12em;
+  opacity: 0.78;                      /* 序号是辅助信息，不许抢大标题 */
+}
+
+.feature-card__text { grid-area: text; display: grid; gap: var(--space-1); }
+
+.feature-card__title {
+  font-family: var(--font-serif);
+  font-size: clamp(1.35rem, 2.2vw, 1.9rem);
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.feature-card__desc {
+  max-width: 54ch;
+  font-size: var(--text-sm);
+  line-height: 1.65;
+  opacity: 0.86;
+}
+
+.feature-card__tags {
+  grid-area: tags;
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  line-height: 1.7;
+  letter-spacing: 0.04em;
+  text-align: right;
+  opacity: 0.9;
+}
+
+.feature-card__cta {
+  grid-area: cta;
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  text-align: right;
+}
+
+/* 750px 以下：印章从"宣言右侧"回到下方居中（并排会把宣言挤成三行），
+   卡片改两列（序号 + 内容），标签与 CTA 各占一行。 */
+@media (max-width: 750px) {
+  .home-hero { padding: var(--space-5) var(--space-4); }
+  .home-hero__claim {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .home-hero__stamp {
+    align-self: center;
+    margin-top: var(--space-4);
+    transform: rotate(-4deg);
+  }
+  .feature-card {
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-areas:
+      "no text"
+      "tags tags"
+      "cta cta";
+    align-items: start;
+  }
+  .feature-card__tags,
+  .feature-card__cta { text-align: left; }
+}
+
+/* 触屏没有"悬停"，也没有"滚到中间"的鼠标感：保持静态（卡片本身可读可点）。 */
+@media (hover: none) {
+  .feature-card.is-centered { transform: none; }
+  .feature-card:hover { translate: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .feature-card { transition: none; will-change: auto; }
+  .feature-card.is-centered,
+  .feature-card:hover,
+  .feature-card:focus-visible { transform: none; translate: none; }
+}
+

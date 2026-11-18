@@ -1,0 +1,471 @@
+/**
+ * 体质画像（physique.html）—— 纸面外壳。
+ *
+ * 产品 2026-10-17 定稿：这一页原来是一块"圆角面板 + 1px 灰边 + 蓝灰身体"的独立体，
+ * 与首页海报 / 基因档案 / 我的 的纸张语言（纸白 + 1.5px 深棕描边 + 硬投影 + 等宽眉标）
+ * 完全不一套。现在外壳换成同一张纸。
+ *
+ * 分工（改之前先看这条）：
+ *   - **纸面与文字** → 本文件；
+ *   - **地图的三层配色**（身体 / 未训练 / 已训练）→ `body-map-musclemap.js` 的 BODY_PALETTE
+ *     与 `data/muscle-map-mapping.js` 的 EMPTY_MUSCLE_COLOR（成对改，测试按真实值重算对比度）；
+ *   - **LOAD 色阶** → 仍由 `@musclemap/core` 的 turbo 提供（产品 2026-10-17 决定**先不换**：
+ *     暖色阶必须把 0 分档压到墨棕才分得清"没练/练了一点"，低负荷会脏成一片）。
+ *
+ * ⚠️ 三条不能碰的约束（都是踩过的坑）：
+ *   ① 高度只走 `.muscle-map-svg` 的 `--mm-figure-height`（clamp 有上下限，窄窗口靠下限保底，
+ *      宽度按 0.4267 换算，别用 `width: 100%` 直接拉伸）；
+ *   ② 容器必须 `align-items: flex-start` + `align-self: start`，否则矮窗口下身体会被垂直居中"压"下去；
+ *   ③ 不给 `.muscle-path` 加 `transition` / `filter`（整块复杂 SVG 会反复栅格化，滚动就卡）。
+ */
+
+/* ── 一张纸 ─────────────────────────────────────────────────── */
+
+.physique-sheet {
+  padding: var(--space-6);
+  background: var(--surface);
+  border: 1.5px solid var(--brand-brown);
+  border-radius: var(--radius-lg);
+  box-shadow: 4px 4px 0 var(--overlay-weak);
+  container-type: inline-size;
+}
+
+.physique-sheet__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-4);
+  margin-bottom: var(--space-4);
+  padding-bottom: var(--space-4);
+  border-bottom: 1px solid var(--line);
+}
+
+.physique-sheet__title {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: clamp(1.35rem, 2.2vw, 1.75rem);
+  font-weight: 400;
+  line-height: 1.15;
+  color: var(--ink);
+}
+
+/* 口径行：等宽小字，和首页文献、训练计划参数行同一档 */
+.physique-sheet__meta {
+  margin: 6px 0 0;
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  letter-spacing: 0.06em;
+  color: var(--text-muted);
+}
+
+/* ── 图例：5 个色块 + 分档数字（在图的**上方**）─────────────────
+   放上面是硬约束：身体 560–960px 高，图例放下面会被推出首屏，
+   用户先看到颜色再找解释。 */
+
+.physique-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-2) var(--space-5);
+  margin-bottom: var(--space-4);
+}
+
+.physique-legend__label {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.physique-legend__steps {
+  display: flex;
+  align-items: flex-end;
+  gap: 3px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.physique-legend__step {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  color: var(--text-muted);
+}
+
+/* 色块颜色由 body-map-musclemap.js 从**渲染用的同一份色阶**写进 style，
+   这样图例永远不会和地图对不上（曾经的图例是"说了谎的样本"）。 */
+.physique-legend__chip {
+  display: block;
+  width: 46px;
+  height: 16px;
+  border: 1px solid var(--brand-brown);
+  border-radius: var(--radius-sm);
+  background: var(--line-light);
+}
+
+/* 斜纹样本：颜色与角度必须和 `body-map-musclemap.js` 的 HATCH_* 一致
+   （测试会把这里的 rgba 与导出的 HATCH_COLORS 逐字比对，改一处必须改两处）。 */
+.muscle-map-legend-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  font-size: var(--text-2xs);
+  line-height: 1.6;
+  color: var(--text-muted);
+}
+
+.muscle-map-legend-note .risk-sample {
+  display: inline-block;
+  width: 24px;
+  height: 13px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background-image: repeating-linear-gradient(
+    45deg,
+    rgba(43, 26, 16, 0.42) 0 4px,
+    rgba(255, 255, 255, 0.62) 4px 8px
+  );
+}
+
+.muscle-map-legend-note a {
+  color: var(--accent-2-text);
+  text-decoration: none;
+  border-bottom: 1px solid var(--line-light);
+}
+
+.muscle-map-legend-note a:hover {
+  border-bottom-color: var(--accent-2-text);
+}
+
+/* ── 图 + 右栏 ─────────────────────────────────────────────── */
+
+/* 图 + 右栏。
+   ⚠️ 整段限宽并居中：身体 SVG 的 viewBox 是 640 宽、人形只占中间约 250，
+   所以图列再宽也只是多出空白（实测 1280px 桌面上身体与卡片之间空出 350px）。
+   限宽后卡片紧贴身体，读起来是"一张图 + 一张便签"。 */
+.body-map-stage {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  gap: var(--space-5);
+  align-items: start;
+  max-width: 880px;
+  margin: 0 auto;
+}
+
+.physique-figure {
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  min-width: 0;
+}
+
+/* ⚠️ 必须显式给宽度：`#bodyMapContainer` 不写尺寸时是"收缩到内容"的块，
+   SVG 的 `width: min(100%, …)` 会退化成内联 SVG 的默认 300px（实测过：图只有 300 宽、703 高，
+   看起来"地图很小"其实是这一步没接上）。写死 100% 后百分比才有参照物。 */
+.physique-figure #bodyMapContainer {
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  width: 100%;
+  min-height: 0;
+}
+
+/* 高度是唯一能真正放大的杠杆（身体比例 640:1500 ≈ 0.427）：
+   矮窗口靠 560px 保底，大屏最多 960px（原来是 1200 —— 宽屏下顶天立地、右栏离得太远）。
+   ⚠️ 用 `height` 定尺寸 + `width: auto` 让内联 SVG 自己按 viewBox 比例算宽度。
+   曾经写成 `width: min(100%, calc(var(--mm-figure-height) * 0.4267))`，
+   浏览器把这条声明整条丢掉（`calc(clamp(...) * k)` 在这里不生效），
+   于是 SVG 退回内联默认的 **300px 宽**、高度只有 703px —— 图看起来"很小"的真正原因。 */
+.physique-figure .muscle-map-svg {
+  --mm-figure-height: clamp(560px, 76vh, 960px);
+  display: block;
+  height: var(--mm-figure-height);
+  width: auto;
+  max-width: 100%;
+}
+
+/* 加载骨架与图共用一个格子：骨架占住高度，数据到位后换成图，页面不跳。 */
+#bodyMapLoading {
+  display: block;
+  padding: 0;
+  text-align: left;
+}
+
+.body-map-stage.is-ready #bodyMapLoading {
+  display: none;
+}
+
+.physique-aside {
+  position: sticky;
+  top: var(--space-4);
+  align-self: start;
+  display: grid;
+  gap: var(--space-3);
+  /* contain + 合成层：卡片内容频繁变化（悬停）时不得重绘旁边的 SVG */
+  contain: layout paint;
+  transform: translateZ(0);
+}
+
+/* ── 悬停卡片：胶带贴上去的一张便签 ─────────────────────────── */
+
+.muscle-map-card {
+  position: relative;
+  padding: var(--space-5);
+  background: var(--surface);
+  border: 1.5px solid var(--brand-brown);
+  border-radius: var(--radius-lg);
+  box-shadow: 4px 4px 0 var(--overlay-weak);
+  font-size: var(--text-sm);
+}
+
+.muscle-map-card::before {
+  content: '';
+  position: absolute;
+  top: -9px;
+  left: 18px;
+  width: 54px;
+  height: 14px;
+  background: var(--brand-brown);
+  opacity: 0.85;
+  transform: rotate(-2deg);
+}
+
+.muscle-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-bottom: var(--space-3);
+}
+
+.muscle-card-eyebrow {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.muscle-card-head h3 {
+  margin: 4px 0 0;
+  font-family: var(--font-serif);
+  font-size: var(--text-lg);
+  font-weight: 400;
+  color: var(--ink);
+}
+
+.muscle-card-head h3 span {
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  font-weight: 400;
+  color: var(--text-muted);
+}
+
+.muscle-card-rows {
+  display: grid;
+  gap: 6px;
+  padding-bottom: var(--space-3);
+  border-bottom: 1px solid var(--line);
+}
+
+.muscle-card-row {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+  color: var(--text-muted);
+}
+
+.muscle-card-row strong {
+  font-weight: 600;
+  color: var(--text);
+}
+
+/* 负荷分是这张卡的主数值：等宽 + 红（全站"数值位置"的规则，红是唯一既能当块面又能当字的品牌色） */
+.muscle-card-row.is-score {
+  padding-bottom: 8px;
+  margin-bottom: 2px;
+  border-bottom: 1px dashed var(--line);
+  color: var(--text);
+  font-weight: 600;
+}
+
+.muscle-card-row.is-score strong {
+  font-family: var(--font-mono);
+  font-size: var(--text-lg);
+  color: var(--brand-red);
+}
+
+.muscle-card-row.is-score em {
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  font-style: normal;
+  font-weight: 400;
+  color: var(--text-muted);
+}
+
+.muscle-card-footnote {
+  margin: 10px 0 0;
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  line-height: 1.7;
+  color: var(--text-muted);
+}
+
+.muscle-card-section-title {
+  margin: var(--space-4) 0 6px;
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.muscle-card-genes ul {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* 基因行：左侧 3px 色条 + 极浅实色底（与基因档案页的位点卡同一套 --valence-tint-*） */
+.muscle-card-gene {
+  padding: 8px 10px;
+  background: var(--valence-tint-none);
+  border-left: 3px solid var(--accent-2-text);
+  border-radius: var(--radius-sm);
+}
+
+.muscle-card-gene.is-risk {
+  background: var(--valence-tint-caution);
+  border-left-color: var(--accent-text);
+}
+
+.muscle-card-gene.is-empty {
+  background: transparent;
+  border-left-color: var(--line-light);
+  color: var(--text-muted);
+}
+
+.muscle-card-gene .gene-name {
+  font-style: italic;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.gene-genotype,
+.gene-risk {
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+}
+
+.gene-genotype {
+  background: var(--white);
+  border: 1px solid var(--line);
+  color: var(--accent-2-text);
+}
+
+.gene-risk {
+  background: var(--valence-tint-risk);
+  color: var(--danger-text);
+}
+
+.gene-note {
+  display: block;
+  margin-top: 3px;
+  font-size: var(--text-2xs);
+  line-height: 1.6;
+  color: var(--text-muted);
+}
+
+.muscle-card-warning {
+  margin: var(--space-3) 0 0;
+  padding: 8px 10px;
+  background: var(--valence-tint-risk);
+  border-radius: var(--radius-sm);
+  font-size: var(--text-2xs);
+  line-height: 1.6;
+  color: var(--danger-text);
+}
+
+.muscle-card-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.muscle-card-close {
+  padding: 0 2px;
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: var(--text-lg);
+  line-height: 1;
+  cursor: pointer;
+}
+
+.muscle-card-close:hover {
+  color: var(--accent-2-text);
+}
+
+/* 没有选中时的提示：等宽小字，不用虚框（纸面语言里虚框=待办，这里不是） */
+.muscle-map-hint {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  line-height: 1.7;
+  letter-spacing: 0.02em;
+  text-transform: none;
+  color: var(--text-muted);
+}
+
+.physique-status {
+  margin: var(--space-4) 0 0;
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  line-height: 1.7;
+  color: var(--text-muted);
+}
+
+.physique-status p {
+  margin: 0 0 4px;
+}
+
+.physique-status p:last-child {
+  margin-bottom: 0;
+}
+
+/* ── 窄屏 ─────────────────────────────────────────────────── */
+
+@media (max-width: 1024px) {
+  .body-map-stage {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .physique-aside {
+    position: static;
+  }
+}
+
+@media (max-width: 768px) {
+  .physique-sheet {
+    padding: var(--space-4);
+  }
+
+  .physique-legend__chip {
+    width: 34px;
+    height: 14px;
+  }
+}

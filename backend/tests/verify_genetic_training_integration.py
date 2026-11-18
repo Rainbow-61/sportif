@@ -66,11 +66,10 @@ def test_2_recommendation_engine():
 
         # 场景 1: 耐力型
         print()
-        print_info("场景 1: 耐力型 (ACTN3 TT + ACE II)")
+        print_info("场景 1: 耐力型 (ACTN3 TT)")
         genetic_profile = {
             'snp_details': [
-                {'gene': 'ACTN3', 'user_genotype': 'TT'},
-                {'gene': 'ACE', 'user_genotype': 'II'}
+                {'gene': 'ACTN3', 'user_genotype': 'TT'}
             ]
         }
 
@@ -271,7 +270,6 @@ def test_5_end_to_end():
             summary=json.dumps({"endurance": {"score": 4.5}}),
             findings=json.dumps([
                 {'gene': 'ACTN3', 'user_genotype': 'TT'},
-                {'gene': 'ACE', 'user_genotype': 'II'},
                 {'gene': 'COL1A1', 'user_genotype': 'GT'}
             ]),
             generated_at=datetime.utcnow()

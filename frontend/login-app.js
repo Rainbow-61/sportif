@@ -57,7 +57,13 @@
     try {
       await window.apiClient.login(email, password);
 
-      // 登录成功，跳转到首页
+      // 登录成功：交出"可以播一次转场动画"的标记，再跳首页（index.html 的
+      // data-splash="after-login" 只在看到这个标记时播放，见 script.js）。
+      try {
+        window.sessionStorage.setItem('sportif-splash-after-login', '1');
+      } catch (storageError) {
+        // 隐私模式下 sessionStorage 可能不可用：动画不播，登录不受影响
+      }
       window.location.href = 'index.html';
     } catch (error) {
       console.error('Login error:', error);
